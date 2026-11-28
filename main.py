@@ -8,6 +8,7 @@ import pygame
 
 from game import settings as S
 from game.audio import Audio
+from game.musica import Musica
 from game.play import PlayScene
 from game.scenes import EndScene, TitleScene, TutorialScene
 from game.sprites import SpriteBank
@@ -27,6 +28,7 @@ class App:
         self.fonts = Fonts()
         self.sprites = SpriteBank()
         self.audio = Audio()
+        self.musica = Musica()
         self._flip_cache = {}
         self.running = True
         self.scene = TitleScene(self)

@@ -116,6 +116,19 @@ def scientist():
     return person((40, 55, 95), pants=(40, 50, 85), hair=(170, 170, 170), hat="fedora", book=True)
 
 
+def montoya():
+    """El entrevistador del canal: saco, lentes, canas y micrófono."""
+    s = person((52, 56, 70), pants=(45, 45, 55), hair=(200, 200, 200))
+    pygame.draw.rect(s, (235, 235, 230), (7, 13, 4, 4))
+    pygame.draw.line(s, (150, 30, 40), (9, 14), (9, 19))
+    for x, col in ((6, OUTLINE), (7, (170, 205, 230)), (8, OUTLINE), (9, OUTLINE), (10, (170, 205, 230)),
+                   (11, OUTLINE)):
+        s.set_at((x, 8), col)
+    pygame.draw.rect(s, (30, 30, 34), (14, 15, 2, 6))
+    pygame.draw.rect(s, (60, 60, 66), (13, 12, 4, 4))
+    return s
+
+
 def willy():
     return person((70, 120, 80), pants=(60, 60, 70), hair=(25, 20, 18), apron=True, hat="cap")
 
@@ -322,6 +335,7 @@ class SpriteBank:
         self.students = [[student(v, 0), student(v, 1)] for v in range(12)]
         self.scientist = scientist()
         self.willy = willy()
+        self.montoya = montoya()
         self.manchas = [manchas(0), manchas(1)]
         self.vaquita = vaquita_ghost()
         self.tombstone = tombstone()

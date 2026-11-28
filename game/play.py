@@ -11,6 +11,7 @@ from .engine3d import Camera, blit_billboard, draw_obox, draw_shadow
 from .entities import (BELIEVER, CURED, Burrita, Manchas, Monster, Pickup, Plancha, Player,
                        Student)
 from .hud import MapRenderer, draw_hud, draw_objective_arrow
+from .eventos import Eventos
 from .rumor import RumorSystem
 from .world import (GOAL, GOAL_RADIUS, HEYFIT_SPOTS, PLANCHA_SPOTS, POI, START, World)
 
@@ -52,6 +53,7 @@ class PlayScene:
         self.board_stop = None
         self.interact = None
         self.rain = [(self.rnd.uniform(0, S.WIDTH), self.rnd.uniform(0, S.HEIGHT)) for _ in range(260)]
+        self.eventos = Eventos(self)
         self.toast("Son las 12:00 pm. Examen a las 3:00 pm. ¡Sigue las flechas al Rectorado!", 5)
         self.toast("SENAMHI ya publicó (Estadio). ENFEN sale a la 1:00 pm e INDECI a la 1:40 pm.", 6)
 
@@ -103,6 +105,9 @@ class PlayScene:
     # ------------------------------------------------------------------
     def handle_event(self, ev):
         if self.ending:
+            return
+        if self.eventos.entrevista:
+            self.eventos.handle_event(ev)
             return
         if ev.type == pygame.KEYDOWN:
             if ev.key in (pygame.K_ESCAPE, pygame.K_p):
@@ -287,10 +292,15 @@ class PlayScene:
                 self.app.go_end(self.ending["win"], self.ending["reason"], self.stats, self.time)
             self.update_camera(dt)
             return
+        if self.eventos.entrevista:
+            self.eventos.update_entrevista(dt)
+            self.update_camera(dt)
+            return
 
         before = self.time
         self.time += dt
         frac = self.time / S.PLAY_SECONDS
+        self.app.musica.poner(("fase1", "fase2", "fase3")[RumorSystem.phase(frac)])
         for name in ("ENFEN", "INDECI"):
             if before < self.unlock_time(name) <= self.time:
                 place = "el profe del sombrero (Biblioteca)" if name == "ENFEN" else "el Coliseo"
@@ -307,6 +317,7 @@ class PlayScene:
         p.update(dt, self.move_vector(), self.world)
         self.world.update(dt)
         self._update_bus(dt)
+        self.eventos.update(dt)
         for s in self.students:
             s.update(dt, self.world)
         self.rumor.update(dt, frac, self.students, self.monsters, p, self.world)
@@ -493,6 +504,7 @@ class PlayScene:
             return
         if len(p.sources) == 3:
             self.ending = {"win": True, "reason": "rector", "t": 0.0}
+            self.app.musica.parar(600)
             self.audio.play("win")
             self.toast("El rector lee los comunicados oficiales: «La UNI sigue abierta. ¡Al examen!»", 4,
                        (255, 240, 150))
@@ -511,6 +523,7 @@ class PlayScene:
             reason = "hora"
         if reason:
             self.ending = {"win": False, "reason": reason, "t": 0.0}
+            self.app.musica.parar(600)
             self.audio.play("lose")
 
     def _update_effects(self, dt):
@@ -530,6 +543,7 @@ class PlayScene:
         for e in self.effects:
             if e["type"] in ("wave", "bark"):
                 self._draw_ring(surf, e)
+        self.eventos.draw_suelo(surf, cam)
 
         items = []
         self.world.collect_drawables(cam, focus, sp, items)
@@ -558,6 +572,7 @@ class PlayScene:
             items.append((self.player.y, lambda s, c: self._draw_player(s, c)))
         for pl in self.planchas:
             items.append((pl.y, lambda s, c, pl=pl: self._draw_plancha(s, c, pl)))
+        self.eventos.drawables(items)
         items.sort(key=lambda t: t[0])
         for _, fn in items:
             fn(surf, cam)
@@ -583,6 +598,7 @@ class PlayScene:
             h = S.HEIGHT - 60
             w = int(S.WORLD_W * h / S.WORLD_H)
             self.map_renderer.draw(surf, self, (S.WIDTH // 2 - w // 2, 30, w, h), labels=True)
+        self.eventos.draw_overlay(surf)
         if self.paused:
             self._draw_pause(surf)
         if self.ending:

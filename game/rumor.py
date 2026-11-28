@@ -21,6 +21,7 @@ class RumorSystem:
         self.infect_t = 0.0
         self.seek_t = 0.0
         self.tiger_spawned = False
+        self.foco = None
         self.events = []         # (tipo, datos) para sonidos y mensajes
 
     @staticmethod
@@ -84,6 +85,8 @@ class RumorSystem:
                     continue
                 crowd = sum(1 for o in believers if (o.x - s.x) ** 2 + (o.y - s.y) ** 2 < 120 ** 2)
                 p = S.INFECT_BASE * viral * (1 + 0.3 * (crowd - 1))
+                if self.foco and self.foco.collidepoint(s.x, s.y):
+                    p *= 2
                 if self.rnd.random() < p:
                     s.believe()
         # el aura de los monstruos contagia y absorbe

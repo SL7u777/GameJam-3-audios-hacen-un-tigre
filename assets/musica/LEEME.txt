@@ -1,0 +1,12 @@
+Música del juego
+
+Si en esta carpeta hay archivos con estos nombres, el juego los usa en vez de la
+música sintetizada:
+
+  titulo.ogg   menú, intro y tutorial
+  fase1.ogg    12:00 a 1:00 pm (tranquila)
+  fase2.ogg    1:00 a 2:00 pm (más tensión)
+  fase3.ogg    2:00 a 3:00 pm (el audio es viral, aparece el Tigre)
+
+También sirven .wav o .mp3. Cada archivo debe ser un loop que empalme sin corte.
+Recomendado: OGG, 44.1 kHz, volumen moderado (los efectos de sonido van encima).

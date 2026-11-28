@@ -52,6 +52,7 @@ class TitleScene(Scene):
         self.world.sprites = app.sprites
         self.cam = Camera(S.WIDTH, S.HEIGHT)
         self.cjk = ui.cjk_font(40)
+        app.musica.poner("titulo")
 
     def handle_event(self, ev):
         if ev.type == pygame.KEYDOWN:
@@ -300,6 +301,7 @@ class EndScene(Scene):
     def __init__(self, app, win, reason, stats, elapsed):
         super().__init__(app)
         self.win, self.reason, self.stats, self.elapsed = win, reason, stats, elapsed
+        app.musica.parar()
 
     def handle_event(self, ev):
         if ev.type != pygame.KEYDOWN or self.t < 0.8:
@@ -308,6 +310,19 @@ class EndScene(Scene):
             self.app.start_game()
         elif ev.key in (pygame.K_RETURN, pygame.K_ESCAPE, pygame.K_KP_ENTER):
             self.app.go_title()
+
+    def _burra(self, surf, f):
+        x = int(min(230, -260 + max(0.0, self.t - 0.8) * 320))
+        y = S.HEIGHT - 196
+        pygame.draw.rect(surf, (245, 245, 240), (x, y, 240, 56), border_radius=8)
+        pygame.draw.rect(surf, (170, 30, 40), (x, y + 38, 240, 12))
+        pygame.draw.rect(surf, S.AMARILLO, (x, y + 34, 240, 4))
+        for i in range(5):
+            pygame.draw.rect(surf, (50, 60, 75), (x + 12 + i * 44, y + 7, 34, 22), border_radius=3)
+        for wx in (x + 45, x + 195):
+            pygame.draw.circle(surf, (30, 30, 34), (wx, y + 56), 11)
+            pygame.draw.circle(surf, (150, 150, 155), (wx, y + 56), 4)
+        ui.text(surf, f, "La burrita: Chais se va a casa", (x + 120, y - 14), 15, S.AMARILLO, True, "center")
 
     def draw(self, surf):
         f, sp = self.fonts, self.app.sprites
@@ -336,6 +351,7 @@ class EndScene(Scene):
             surf.blit(img, (S.WIDTH // 2 + 120, 150))
             dog = pygame.transform.scale(sp.manchas[int(self.t * 4) % 2], (70, 50))
             surf.blit(dog, (S.WIDTH // 2 + 220, 255))
+            self._burra(surf, f)
         else:
             surf.fill((40, 12, 18))
             tg = pygame.transform.scale(sp.tiger[int(self.t * 2) % 2], (480, 320))

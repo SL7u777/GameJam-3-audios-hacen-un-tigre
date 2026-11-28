@@ -133,7 +133,7 @@ def test_lose_when_time_runs_out():
     assert play.ending and not play.ending["win"] and play.ending["reason"] == "hora"
 
 
-def _bot_game(seed, smart=True, max_t=S.PLAY_SECONDS + 5):
+def _bot_game(seed, smart=True, max_t=S.PLAY_SECONDS + 40):
     """Juega una partida con un bot sencillo; devuelve la escena al terminar."""
     play = PlayScene(app(), seed=seed)
     # ruta que haría un jugador que ya conoce el mapa
@@ -164,6 +164,8 @@ def _bot_game(seed, smart=True, max_t=S.PLAY_SECONDS + 5):
     play.move_vector = move
     t, shot = 0.0, 0.0
     while not play.ending and t < max_t:
+        if smart and play.eventos.entrevista:
+            play.eventos.responder(play.eventos.entrevista["ok"])
         play.update(1 / 30)
         t += 1 / 30
         shot += 1 / 30
@@ -179,6 +181,45 @@ def _bot_game(seed, smart=True, max_t=S.PLAY_SECONDS + 5):
             if p.wave_charges and any(math.hypot(m.x - p.x, m.y - p.y) < 150 for m in play.monsters):
                 play.wave()
     return play
+
+
+def test_lunch_queue_forms_and_slows():
+    play = _empty_play()
+    play.time = S.PLAY_SECONDS * 31 / 180
+    play.eventos.pendientes.clear()
+    play.update(1 / 60)
+    assert len(play.eventos.cola) == 11 and play.rumor.foco is not None
+    play.player.x, play.player.y = 560, 2440
+    play.update(1 / 60)
+    assert play.player.lento < 1
+
+
+def test_burra_brings_students_each_phase():
+    play = _empty_play()
+    play.eventos.pendientes.clear()
+    play.time = S.PLAY_SECONDS / 3 + 0.1
+    play.update(1 / 60)
+    assert play.eventos.burra == 1
+    for _ in range(60 * 40):
+        play.update(1 / 60)
+        if play.eventos.burra == 0:
+            break
+    assert play.eventos.burra == 0
+    assert sum(s.state == BELIEVER for s in play.students) >= 1
+
+
+def test_interview_right_answer_gives_truth():
+    play = _empty_play()
+    play.time = S.PLAY_SECONDS * 0.4
+    play.update(1 / 60)
+    e = play.eventos.entrevista
+    assert e is not None
+    t0 = play.time
+    play.eventos.responder(e["ok"])
+    for _ in range(200):
+        play.update(1 / 60)
+    assert play.player.wave_charges == 1 and play.eventos.entrevista is None
+    assert play.time - t0 < 1.0
 
 
 def test_idle_player_eventually_loses():

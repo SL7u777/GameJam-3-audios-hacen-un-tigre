@@ -108,4 +108,23 @@ SOURCE_INFO = {
     "INDECI": "INDECI: ninguna orden de evacuación para la UNI. Mantén la calma.",
 }
 
-MORAL = "Antes de reenviar, verifica: ENFEN · SENAMHI · INDECI"
+ENTREVISTAS = [
+    ("¿Quién informa oficialmente sobre El Niño costero en el Perú?",
+     ["La Comisión Multisectorial ENFEN", "El audio del grupo de la promo", "Un TikTok de mi primo"], 0),
+    ("Te llega un audio: «hoy se desborda el Rímac». ¿Qué haces?",
+     ["Lo reenvío a todos por si acaso", "Reviso SENAMHI, INDECI o ENFEN", "Le creo si me lo mandan tres"], 1),
+    ("¿Qué quiere decir «tres personas hacen un tigre»?",
+     ["Que en Lima hay tigres sueltos", "Que se necesitan tres para un examen",
+      "Que una mentira repetida parece verdad"], 2),
+    ("Si un audio dice «me lo dijo mi tío que trabaja por ahí», ¿es una fuente?",
+     ["No, no dice quién ni de dónde", "Sí, los tíos nunca fallan", "Sí, si tiene muchas reproducciones"], 0),
+]
+
+MONTOYA_INTRO = [
+    "¡Joven, joven! Una preguntita para el canal...",
+    "Estamos en la UNI con un estudiante. A ver, dígame...",
+]
+MONTOYA_BIEN = ["¡Excelente! Así piensa un ingeniero.", "¡Muy bien! Eso hay que difundirlo."]
+MONTOYA_MAL = ["Mmm... verifique sus fuentes, joven.", "Uy, eso no está bien. A investigar."]
+
+MORAL ="Antes de reenviar, verifica: ENFEN · SENAMHI · INDECI"

@@ -59,6 +59,7 @@ class Player(Entity):
         self.wave_charges = 0
         self.riding = None
         self.vaquita_blessing = False
+        self.lento = 1.0
 
     def update(self, dt, move, world):
         self.tick_speech(dt)
@@ -77,7 +78,7 @@ class Player(Entity):
             self.facing = (mx, my)
             if mx:
                 self.flip = mx < 0
-            speed = S.PLAYER_SPEED * (S.HEYFIT_BOOST_MULT if self.boost_t > 0 else 1.0)
+            speed = S.PLAYER_SPEED * (S.HEYFIT_BOOST_MULT if self.boost_t > 0 else 1.0) * self.lento
             self.x, self.y = world.move(self.x, self.y, mx * speed * dt, my * speed * dt, self.radius)
             self.anim_t += dt * (1.6 if self.boost_t > 0 else 1.0)
 
