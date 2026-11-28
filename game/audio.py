@@ -1,0 +1,94 @@
+"""Efectos de sonido sintetizados en tiempo de carga (sin archivos de audio).
+
+Si la PC no tiene dispositivo de audio, el juego sigue funcionando en silencio.
+"""
+import math
+import random
+from array import array
+
+import pygame
+
+RATE = 22050
+
+
+def _tone(freqs, dur, vol=0.4, wave="square", decay=4.0, noise=0.0, slide=0.0):
+    n = int(RATE * dur)
+    buf = array("h")
+    for i in range(n):
+        t = i / RATE
+        env = math.exp(-decay * t) * min(1.0, i / 200)
+        v = 0.0
+        for f in freqs:
+            f = f + slide * t
+            ph = (t * f) % 1.0
+            if wave == "square":
+                v += 1.0 if ph < 0.5 else -1.0
+            elif wave == "tri":
+                v += 4 * abs(ph - 0.5) - 1
+            else:
+                v += math.sin(2 * math.pi * ph)
+        v /= max(1, len(freqs))
+        if noise:
+            v = v * (1 - noise) + random.uniform(-1, 1) * noise
+        buf.append(int(max(-1, min(1, v * env * vol)) * 32767))
+    return buf
+
+
+def _concat(*parts):
+    out = array("h")
+    for p in parts:
+        out.extend(p)
+    return out
+
+
+class Audio:
+    def __init__(self):
+        self.ok = False
+        self.sounds = {}
+        try:
+            if not pygame.mixer.get_init():
+                pygame.mixer.init(RATE, -16, 1, 512)
+            self.ok = True
+        except Exception:
+            return
+        defs = {
+            "shoot": _tone([900], 0.09, 0.25, "tri", 25, noise=0.5, slide=-4000),
+            "hit": _tone([220, 330], 0.12, 0.35, "square", 18),
+            "cure": _concat(_tone([660], 0.06, 0.3, "sine", 10), _tone([990], 0.1, 0.3, "sine", 10)),
+            "pickup": _concat(_tone([880], 0.05, 0.3, "square", 8), _tone([1320], 0.08, 0.3, "square", 8)),
+            "source": _concat(*[_tone([f], 0.09, 0.3, "tri", 5) for f in (523, 659, 784, 1046)]),
+            "bark": _concat(_tone([520], 0.07, 0.5, "square", 20, noise=0.3, slide=-1500),
+                            _tone([480], 0.09, 0.5, "square", 20, noise=0.3, slide=-1500)),
+            "monster": _tone([90, 95], 0.6, 0.5, "square", 3, noise=0.2, slide=-40),
+            "gong": _tone([110, 166, 220], 1.6, 0.5, "sine", 1.6),
+            "tiger": _tone([70, 74, 140], 1.2, 0.6, "square", 1.8, noise=0.35, slide=-20),
+            "hurt": _tone([160], 0.12, 0.35, "square", 15, slide=-300),
+            "wave": _tone([300, 450], 0.5, 0.4, "sine", 4, slide=600),
+            "honk": _concat(_tone([392, 494], 0.18, 0.35, "square", 2), _tone([392, 494], 0.25, 0.35, "square", 2)),
+            "seed": _concat(_tone([1568], 0.05, 0.2, "sine", 10), _tone([1175], 0.07, 0.2, "sine", 10)),
+            "win": _concat(*[_tone([f], 0.14, 0.35, "square", 3) for f in (523, 659, 784, 1046, 784, 1046)]),
+            "lose": _concat(*[_tone([f], 0.22, 0.35, "square", 2) for f in (392, 349, 311, 262)]),
+            "blip": _tone([1200], 0.03, 0.15, "square", 30),
+        }
+        freq, _size, channels = pygame.mixer.get_init()
+        for k, buf in defs.items():
+            if freq != RATE:   # re-muestreo simple si el mezclador usa otra frecuencia
+                ratio = RATE / freq
+                buf = array("h", (buf[min(len(buf) - 1, int(i * ratio))] for i in range(int(len(buf) / ratio))))
+            if channels > 1:
+                stereo = array("h")
+                for v in buf:
+                    stereo.extend([v] * channels)
+                buf = stereo
+            try:
+                self.sounds[k] = pygame.mixer.Sound(buffer=buf.tobytes())
+            except Exception:
+                self.ok = False
+                return
+
+    def play(self, name):
+        if self.ok and name in self.sounds:
+            try:
+                self.sounds[name].play()
+            except Exception:
+                pass

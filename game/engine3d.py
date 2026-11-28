@@ -1,0 +1,249 @@
+"""Mini motor 3D por software sobre pygame.
+
+No usa OpenGL: proyecta puntos 3D con una cámara en perspectiva, recorta
+polígonos contra el plano cercano y los dibuja con el algoritmo del pintor
+(lo lejano primero). Así el campus se ve en 3D y el juego corre en cualquier
+PC que tenga pygame.
+
+Convención de coordenadas del mundo:
+    x -> este, y -> sur (como en un mapa en pantalla), z -> arriba.
+La cámara siempre se ubica al sur del objetivo mirando al norte, así el
+norte del mapa queda arriba en la pantalla y coincide con el minimapa 2D.
+"""
+import math
+
+import pygame
+
+from . import settings as S
+
+
+def shade(color, k):
+    """Oscurece/aclara un color RGB multiplicándolo por k."""
+    return (
+        max(0, min(255, int(color[0] * k))),
+        max(0, min(255, int(color[1] * k))),
+        max(0, min(255, int(color[2] * k))),
+    )
+
+
+class Camera:
+    """Cámara en perspectiva con inclinación fija que sigue a un objetivo."""
+
+    def __init__(self, width, height):
+        self.w, self.h = width, height
+        self.cx, self.cy = width / 2, height * 0.5
+        self.focal = S.CAM_FOCAL
+        length = math.hypot(S.CAM_BACK, S.CAM_HEIGHT)
+        # vector "adelante" (hacia el norte y hacia abajo)
+        self.fy, self.fz = -S.CAM_BACK / length, -S.CAM_HEIGHT / length
+        # vector "arriba" de la cámara = adelante x derecha
+        self.uy, self.uz = self.fz, -self.fy
+        self.x = self.y = 0.0
+        self.z = S.CAM_HEIGHT
+        self.tx = self.ty = 0.0
+        self.shake = 0.0
+
+    # ------------------------------------------------------------------
+    def look_at(self, tx, ty):
+        self.tx, self.ty = tx, ty
+        self.x = tx
+        self.y = ty + S.CAM_BACK
+        self.z = S.CAM_HEIGHT
+
+    def to_cam(self, x, y, z):
+        dx, dy, dz = x - self.x, y - self.y, z - self.z
+        return (dx, dy * self.uy + dz * self.uz, dy * self.fy + dz * self.fz)
+
+    def depth(self, x, y, z=0.0):
+        return (y - self.y) * self.fy + (z - self.z) * self.fz
+
+    def _screen(self, xc, yc, zc):
+        k = self.focal / zc
+        return (self.cx + xc * k, self.cy - yc * k)
+
+    def project(self, x, y, z=0.0):
+        """Devuelve (sx, sy, escala) o None si el punto está detrás."""
+        xc, yc, zc = self.to_cam(x, y, z)
+        if zc < S.CAM_NEAR:
+            return None
+        k = self.focal / zc
+        return (self.cx + xc * k, self.cy - yc * k, k)
+
+    def poly(self, pts3d):
+        """Proyecta un polígono 3D recortándolo contra el plano cercano."""
+        cam = [self.to_cam(*p) for p in pts3d]
+        if all(c[2] >= S.CAM_NEAR for c in cam):
+            return [self._screen(*c) for c in cam]
+        clipped = []
+        n = len(cam)
+        for i in range(n):
+            a, b = cam[i], cam[(i + 1) % n]
+            a_in, b_in = a[2] >= S.CAM_NEAR, b[2] >= S.CAM_NEAR
+            if a_in:
+                clipped.append(a)
+            if a_in != b_in:
+                t = (S.CAM_NEAR - a[2]) / (b[2] - a[2])
+                clipped.append(tuple(a[j] + (b[j] - a[j]) * t for j in range(3)))
+        if len(clipped) < 3:
+            return []
+        return [self._screen(*c) for c in clipped]
+
+    def unproject_ground(self, sx, sy):
+        """Punto del suelo (z=0) que se ve en el píxel (sx, sy)."""
+        xs = (sx - self.cx) / self.focal
+        ys = -(sy - self.cy) / self.focal
+        dx = xs
+        dy = ys * self.uy + self.fy
+        dz = ys * self.uz + self.fz
+        if dz >= -1e-6:
+            return None
+        t = -self.z / dz
+        return (self.x + dx * t, self.y + dy * t)
+
+    def on_screen(self, sx, sy, margin=80):
+        return -margin < sx < self.w + margin and -margin < sy < self.h + margin
+
+
+# ----------------------------------------------------------------------------
+# Primitivas de dibujo
+# ----------------------------------------------------------------------------
+def draw_poly(surf, cam, pts3d, color, outline=None):
+    pts = cam.poly(pts3d)
+    if len(pts) >= 3:
+        pygame.draw.polygon(surf, color, pts)
+        if outline:
+            pygame.draw.polygon(surf, outline, pts, 1)
+    return pts
+
+
+def ground_rect(surf, cam, x0, y0, x1, y1, color, z=0.0):
+    return draw_poly(surf, cam, [(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)], color)
+
+
+def ground_ellipse(surf, cam, cx, cy, rx, ry, color, segs=28, z=0.0):
+    pts = [
+        (cx + rx * math.cos(2 * math.pi * i / segs), cy + ry * math.sin(2 * math.pi * i / segs), z)
+        for i in range(segs)
+    ]
+    return draw_poly(surf, cam, pts, color)
+
+
+def wall_quad(x0, y0, x1, y1, z0, z1):
+    """Cuadrilátero vertical entre dos puntos del suelo."""
+    return [(x0, y0, z0), (x1, y1, z0), (x1, y1, z1), (x0, y0, z1)]
+
+
+def draw_box(surf, cam, x0, y0, x1, y1, h, color, top=None, z0=0.0, south_decor=None,
+             side_decor=None, outline=True):
+    """Caja alineada a los ejes. Dibuja sólo las caras visibles.
+
+    south_decor(surf, cam) se llama después de pintar la cara sur para
+    añadir ventanas, franjas, letreros, etc.
+    """
+    line = shade(color, 0.55) if outline else None
+    z1 = z0 + h
+    # cara oeste / este (según de qué lado está la cámara)
+    if cam.x < x0:
+        draw_poly(surf, cam, wall_quad(x0, y1, x0, y0, z0, z1), shade(color, 0.72), line)
+        if side_decor:
+            side_decor(surf, cam, "w")
+    elif cam.x > x1:
+        draw_poly(surf, cam, wall_quad(x1, y0, x1, y1, z0, z1), shade(color, 0.72), line)
+        if side_decor:
+            side_decor(surf, cam, "e")
+    # cara sur (la que mira a la cámara)
+    if cam.y > y1:
+        draw_poly(surf, cam, wall_quad(x0, y1, x1, y1, z0, z1), shade(color, 0.9), line)
+        if south_decor:
+            south_decor(surf, cam)
+    elif cam.y < y0:
+        draw_poly(surf, cam, wall_quad(x1, y0, x0, y0, z0, z1), shade(color, 0.8), line)
+    # techo
+    draw_poly(surf, cam, [(x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)],
+              top or shade(color, 1.12), line)
+
+
+def windows_south(surf, cam, x0, x1, y, z0, z1, cols, rows, color, pad=0.18):
+    """Rejilla de ventanas pintada sobre una cara sur."""
+    w = (x1 - x0) / cols
+    hgt = (z1 - z0) / rows
+    for c in range(cols):
+        for r in range(rows):
+            a = x0 + c * w + w * pad
+            b = x0 + (c + 1) * w - w * pad
+            lo = z0 + r * hgt + hgt * pad * 1.4
+            hi = z0 + (r + 1) * hgt - hgt * pad
+            draw_poly(surf, cam, wall_quad(a, y + 0.5, b, y + 0.5, lo, hi), color)
+
+
+def draw_obox(surf, cam, cx, cy, ang, length, width, h, color, bands=(), top=None):
+    """Caja orientada (para la Burrita y los autos).
+
+    bands: lista de (z0, z1, color) que se pintan como franjas en los lados.
+    """
+    ca, sa = math.cos(ang), math.sin(ang)
+    hl, hw = length / 2, width / 2
+    corners = [
+        (cx + ca * hl - sa * hw, cy + sa * hl + ca * hw),
+        (cx + ca * hl + sa * hw, cy + sa * hl - ca * hw),
+        (cx - ca * hl + sa * hw, cy - sa * hl - ca * hw),
+        (cx - ca * hl - sa * hw, cy - sa * hl + ca * hw),
+    ]
+    line = shade(color, 0.5)
+    for i in range(4):
+        a, b = corners[i], corners[(i + 1) % 4]
+        mx, my = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
+        nx, ny = mx - cx, my - cy  # normal hacia afuera
+        if nx * (cam.x - mx) + ny * (cam.y - my) <= 0:
+            continue
+        draw_poly(surf, cam, wall_quad(a[0], a[1], b[0], b[1], 0, h), shade(color, 0.85), line)
+        for z0, z1, col in bands:
+            draw_poly(surf, cam, wall_quad(a[0], a[1], b[0], b[1], z0, z1), col)
+    draw_poly(surf, cam, [(c[0], c[1], h) for c in corners], top or shade(color, 1.1), line)
+    return corners
+
+
+def draw_hill(surf, cam, x0, y0, x1, y1, h, color):
+    """Cerro con forma de prisma (los cerros detrás de la UNI)."""
+    xm = (x0 + x1) / 2
+    ridge_a, ridge_b = (xm, y0 + 60, h), (xm, y1 - 60, h)
+    line = shade(color, 0.7)
+    if cam.x < xm:
+        draw_poly(surf, cam, [(x0, y1, 0), (x0, y0, 0), ridge_a, ridge_b], shade(color, 1.0), line)
+    else:
+        draw_poly(surf, cam, [(x1, y0, 0), (x1, y1, 0), ridge_b, ridge_a], shade(color, 0.8), line)
+    draw_poly(surf, cam, [(x0, y1, 0), (x1, y1, 0), ridge_b], shade(color, 0.9), line)
+
+
+def blit_billboard(surf, cam, image, x, y, z=0.0, world_h=None, anchor="bottom"):
+    """Dibuja un sprite parado en (x, y, z) escalado por la perspectiva.
+
+    world_h: alto del sprite en unidades del mundo.
+    Devuelve el rect en pantalla o None.
+    """
+    p = cam.project(x, y, z)
+    if not p:
+        return None
+    sx, sy, k = p
+    wh = world_h or image.get_height()
+    hpx = max(2, int(wh * k))
+    wpx = max(2, int(image.get_width() * hpx / image.get_height()))
+    if not cam.on_screen(sx, sy, max(wpx, hpx)):
+        return None
+    img = pygame.transform.scale(image, (wpx, hpx))
+    rect = img.get_rect()
+    if anchor == "bottom":
+        rect.midbottom = (int(sx), int(sy))
+    else:
+        rect.center = (int(sx), int(sy))
+    surf.blit(img, rect)
+    return rect
+
+
+def draw_shadow(surf, cam, x, y, r):
+    p = cam.project(x, y, 0)
+    if not p:
+        return
+    sx, sy, k = p
+    w, h = max(2, int(r * 2 * k)), max(1, int(r * 0.9 * k))
+    pygame.draw.ellipse(surf, (150, 140, 118), (sx - w / 2, sy - h / 2, w, h))

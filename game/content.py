@@ -1,0 +1,111 @@
+"""Textos del juego: historia, diálogos, frases de los monstruos y pistas."""
+
+INTRO_PAGES = [
+    {
+        "title": "Tres personas hacen un tigre",
+        "text": "En la antigua China, un consejero le preguntó al rey:\n"
+                "«Si una persona te dice que hay un tigre en el mercado, ¿le crees?» — «No».\n"
+                "«¿Y si te lo dicen dos?» — «Lo dudaría».\n"
+                "«¿Y si te lo dicen tres?» — «Entonces le creería».\n\n"
+                "Tres personas hacen un tigre: una mentira repetida parece verdad.",
+        "art": "tigre",
+    },
+    {
+        "title": "UNI, Lima — diciembre 2026",
+        "text": "El Fenómeno El Niño costero está en alerta y todo el mundo habla de lluvias, "
+                "huaicos y ríos crecidos.\n\nLas fuentes oficiales (ENFEN, SENAMHI, INDECI) publican "
+                "comunicados... pero en los grupos de WhatsApp circula otra cosa.",
+        "art": "uni",
+    },
+    {
+        "title": "Chais",
+        "text": "Chais tiene el EXAMEN FINAL a las 3:00 pm en la Facultad de Ciencias.\n"
+                "Le falta UN PUNTO para aprobar el curso.\n\n"
+                "Son las 12:00 pm. Todo parecía tranquilo...",
+        "art": "chais",
+    },
+    {
+        "title": "Audio reenviado muchas veces",
+        "text": "«Oe causa, me dijo mi tío que trabaja por ahí que HOY se desborda el Rímac. "
+                "El rector va a cerrar la UNI y no hay examen. Pásalo al grupo de la promo...»\n\n"
+                "Si tres grupos le llevan el rumor al rector, lo va a creer y cerrará la UNI.",
+        "art": "audio",
+    },
+    {
+        "title": "Tu misión",
+        "text": "Junta las 3 FUENTES OFICIALES (ENFEN, SENAMHI e INDECI) y llévalas al "
+                "RECTORADO antes de las 3:00 pm. Ojo: la verdad llega más lento que el rumor. "
+                "ENFEN publica a la 1:00 pm e INDECI a la 1:40 pm.\n\nMientras tanto, desmiente "
+                "con tus PLANCHAS. Si tres creyentes se juntan... se vuelven un monstruo.",
+        "art": "mision",
+    },
+]
+
+TUTORIAL = [
+    ("WASD / Flechas", "Mover a Chais"),
+    ("ESPACIO", "Lanzar plancha (apunta sola al más cercano)"),
+    ("CLIC IZQ.", "Lanzar plancha hacia el mouse"),
+    ("E", "Hablar / recoger / subir a la Burrita"),
+    ("Q", "Difundir la verdad (onda; 1 carga por fuente oficial)"),
+    ("M", "Mapa grande"),
+    ("P / ESC", "Pausa"),
+]
+
+TUTORIAL_TIPS = [
+    "Globo verde = cree el rumor. Desmiéntelo con una plancha.",
+    "Las fuentes salen con la hora: SENAMHI ya, ENFEN 1:00 pm, INDECI 1:40 pm.",
+    "3 o más creyentes juntos = MONSTRUO que camina al Rectorado.",
+    "Si 3 monstruos llegan al rector, cierra la UNI y pierdes.",
+    "Hey Fit = vida y velocidad.  Donde Willy = pistas.",
+    "Busca a Manchas: ladra y espanta el rumor.",
+    "La flecha amarilla junto a Chais apunta a tu objetivo.",
+]
+
+RUMOR_LINES = [
+    "¿Escuchaste el audio?", "¡Se desborda el Rímac!", "Dicen que cierran la UNI",
+    "Pásalo al grupo", "Me lo dijo mi tío", "Lo dijo un primo de Senamhi",
+    "¡No hay examen!", "Ya están evacuando",
+]
+
+MONSTER_TAUNTS = [
+    "¡MAGO!", "¡Ciclero!", "¡Fonero!", "Uyyy el mago...", "¡Ya fuiste, ciclero!",
+    "¡Fonero, jalas!", "¡Cierran la UNI!", "¡Se desborda el Rímac!", "¡Mago, ni estudies!",
+    "¡Ciclero de corazón!", "¡Me lo reenviaron 5 veces!",
+]
+
+TIGER_TAUNTS = [
+    "¡TRES PERSONAS HACEN UN TIGRE!", "¡SOY EL AUDIO DE LA PROMO!", "¡MAAAAGO!",
+    "¡CICLERO PARA SIEMPRE!", "¡FONERO, SE CIERRA LA UNI!",
+]
+
+CURED_LINES = ["¡Era fake!", "Ah ya, ENFEN no dijo eso", "Verifico antes de reenviar",
+               "Uy, qué vergüenza", "¡Al examen entonces!"]
+
+CHAIS_LINES = ["¡Necesito ese punto!", "Fuentes oficiales, causa", "¡Verifica antes de reenviar!"]
+
+WILLY_TIPS = [
+    "Willy: «La fuente del SENAMHI la vi tirada en el Estadio, causa.»",
+    "Willy: «El profe del sombrero está frente a la Biblioteca con el comunicado del ENFEN.»",
+    "Willy: «Los de INDECI pasaron por el Coliseo.»",
+    "Willy: «Si ves a tres juntos chismeando, sepáralos antes que se vuelvan monstruo.»",
+    "Willy: «Manchas anda por Admisión. Ese perro ladra y se acaba el chisme.»",
+    "Willy: «La Burrita para en Ciencias, Estadio, Biblioteca y Rectorado.»",
+    "Willy: «En la fotocopiadora te sacan más planchas.»",
+]
+
+SCIENTIST_LINES = [
+    "Profe: «El Niño costero es el calentamiento anómalo del mar frente a nuestra costa.»",
+    "Profe: «Quien monitorea y pronostica es el ENFEN. Aquí tienes su comunicado oficial.»",
+    "Profe: «La ciencia se verifica, joven. Un audio no es una fuente.»",
+]
+
+VAQUITA_TEXT = ("Aquí descansa VAQUITA. La perrita de la facultad que acompañó a "
+                "generaciones de cachimbos. Gracias por cuidarnos.")
+
+SOURCE_INFO = {
+    "ENFEN": "Comunicado oficial ENFEN: alerta de El Niño costero. NO anuncia desborde hoy.",
+    "SENAMHI": "Pronóstico SENAMHI: lluvias en la costa norte. Lima sin alerta roja hoy.",
+    "INDECI": "INDECI: ninguna orden de evacuación para la UNI. Mantén la calma.",
+}
+
+MORAL = "Antes de reenviar, verifica: ENFEN · SENAMHI · INDECI"

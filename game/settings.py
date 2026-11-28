@@ -1,0 +1,104 @@
+"""Constantes globales del juego «Tres audios hacen un tigre».
+
+Todas las cifras de balance están aquí para poder ajustar la dificultad
+sin tocar la lógica.
+"""
+
+# --- Ventana -----------------------------------------------------------------
+WIDTH, HEIGHT = 1280, 720
+FPS = 60
+TITLE = "Tres audios hacen un tigre — UNI 2026"
+
+# --- Mundo (unidades = "píxeles de mapa"; norte = y pequeña) ------------------
+WORLD_W, WORLD_H = 1800, 3800
+
+# --- Cámara 3D ----------------------------------------------------------------
+CAM_HEIGHT = 900      # altura de la cámara sobre el suelo
+CAM_BACK = 600        # distancia hacia el sur desde el objetivo
+CAM_FOCAL = 1000      # distancia focal en píxeles de pantalla
+CAM_NEAR = 12.0       # plano cercano para recortar polígonos
+CAM_LOOKAHEAD = 110   # cuánto mira la cámara hacia donde camina Chais
+VIEW_RADIUS = 1250    # sólo se dibuja lo que está a esta distancia
+
+# --- Tiempo de juego -----------------------------------------------------------
+# 12:00 pm -> 3:00 pm en PLAY_SECONDS segundos reales
+PLAY_SECONDS = 210
+CLOCK_START_MIN = 12 * 60
+CLOCK_END_MIN = 15 * 60
+
+# Las fuentes oficiales se publican con el tiempo (minutos desde las 12:00):
+# «la verdad llega más lento que el rumor».
+SOURCE_UNLOCK_MIN = {"SENAMHI": 0, "ENFEN": 60, "INDECI": 100}
+
+# --- Chais -----------------------------------------------------------------------
+PLAYER_SPEED = 195
+PLAYER_RADIUS = 14
+PLAYER_MAX_HP = 100
+PLAYER_START_AMMO = 15
+PLAYER_MAX_AMMO = 25
+PLANCHA_SPEED = 620
+PLANCHA_RANGE = 520
+PLANCHA_DAMAGE = 25
+SHOOT_COOLDOWN = 0.28
+AUTOAIM_RANGE = 420
+INTERACT_RANGE = 85
+
+# --- Rumor --------------------------------------------------------------------
+N_STUDENTS = 85
+STUDENT_SPEED = 55
+BELIEVER_SEEK_RANGE = 300
+INFECT_RADIUS = 70
+INFECT_TICK = 0.5
+INFECT_BASE = 0.12
+HUDDLE_RADIUS = 58
+HUDDLE_TIME = 1.2
+IMMUNE_TIME = 25.0
+# segundos entre "audios reenviados" (nuevos creyentes) en cada fase
+SEED_INTERVAL = (22.0, 16.0, 11.0)
+VIRAL_MULT = (1.0, 1.25, 1.5)
+
+# --- Monstruos ------------------------------------------------------------------
+MONSTER_HP_PER_MEMBER = 30
+MONSTER_MAX_MEMBERS = 8
+MONSTER_SPEED = 46
+MONSTER_CHASE_RANGE = 200
+MONSTER_DAMAGE_PER_SEC = 15
+TIGER_HP = 360
+TIGER_SPEED = 44
+RECTOR_METER_MAX = 3
+
+# --- Objetos --------------------------------------------------------------------
+HEYFIT_HEAL = 35
+HEYFIT_BOOST_TIME = 4.0
+HEYFIT_BOOST_MULT = 1.6
+PICKUP_RESPAWN = 24.0
+PLANCHA_PACK = 8
+WAVE_RADIUS = 230
+WAVE_DAMAGE = 70
+MANCHAS_BARK_COOLDOWN = 4.5
+MANCHAS_BARK_RADIUS = 110
+WILLY_COOLDOWN = 25.0
+COPIER_COOLDOWN = 15.0
+
+# --- Burrita (bus UNI) --------------------------------------------------------------
+BUS_SPEED = 260
+BUS_STOP_TIME = 3.5
+
+# --- Paleta (línea gráfica: guinda UNI + gris Lima + verde chat) ----------------
+GUINDA = (128, 24, 40)
+GUINDA_DARK = (86, 14, 26)
+CREMA = (238, 228, 205)
+GRIS_LIMA = (198, 192, 178)
+SUELO = (201, 190, 164)
+PISTA = (96, 96, 100)
+PISTA_LINEA = (226, 196, 60)
+CESPED = (110, 150, 80)
+CHAT = (37, 211, 102)          # verde "audio de WhatsApp"
+CHAT_DARK = (18, 140, 70)
+CURADO = (70, 150, 235)
+AMARILLO = (250, 205, 50)
+BLANCO = (250, 250, 245)
+NEGRO = (20, 20, 24)
+ROJO = (220, 50, 50)
+NARANJA = (240, 140, 40)
+CIELO = (178, 186, 196)

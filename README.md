@@ -1,0 +1,122 @@
+# Tres audios hacen un tigre 🐯
+
+> *Chais vs. el rumor del FEN — Ciudad Universitaria UNI, diciembre 2026*
+
+Videojuego en **PyGame** inspirado en el proverbio chino **三人成虎, «Tres personas hacen un tigre»**:
+si suficientes personas repiten una mentira, termina pareciendo verdad.
+
+![Inicio en la Facultad de Ciencias](docs/capturas/04_inicio_ciencias.png)
+
+## Historia
+
+Es mediodía en la UNI y el Fenómeno El Niño costero está en alerta. Chais tiene el **examen final a las 3:00 pm**
+y solo le falta **un punto** para aprobar. De pronto empieza a circular un audio de WhatsApp: *«Hoy se desborda el
+Rímac, el rector va a cerrar la UNI»*. Si **tres grupos** le llevan el rumor al rector, él se lo cree y cierra la
+universidad.
+
+Chais sale de la **Facultad de Ciencias (Pabellón R)** y recorre el campus hasta el **Rectorado**. En el camino
+tiene que juntar las tres **fuentes oficiales** (ENFEN, SENAMHI e INDECI) y desmentir el rumor.
+
+## Reglas
+
+| | |
+|---|---|
+| **Ganas** | Llegas a la entrada del Rectorado con **ENFEN + SENAMHI + INDECI** antes de las 3:00 pm. |
+| **Pierdes** | 3 monstruos del rumor llegan al rector (el Tigre cuenta como 2), Chais se queda sin vida o dan las 3:00 pm. |
+| **Duración** | La partida dura 3,5 minutos reales (de 12:00 a 3:00 pm en el reloj del juego). Con la intro, menos de 5 minutos en total. |
+
+- **El rumor se contagia.** Un estudiante con el globo verde cree el rumor y contagia a los que tiene cerca. Mientras más creyentes rodean a alguien, más fácil le creen (presión social).
+- **Tres personas hacen un tigre.** Cuando **3 o más** creyentes se juntan, se fusionan en un **Monstruo del Rumor** que camina al Rectorado y se burla de Chais: *«¡MAGO!», «¡Ciclero!», «¡Fonero!»*.
+- **La verdad llega más lento que el rumor.** SENAMHI ya publicó su pronóstico, pero el **ENFEN** publica a la **1:00 pm** y el **INDECI** a la **1:40 pm**. Mientras tanto, hay que contener el rumor.
+- **El Tigre.** A las 2:00 pm, o cuando Chais junta las 3 fuentes, los audios se unen en **EL TIGRE**, el jefe final.
+
+## Controles
+
+| Tecla | Acción |
+|---|---|
+| WASD / Flechas | Mover a Chais |
+| ESPACIO | Lanzar una plancha (apunta sola al más cercano) |
+| Clic izquierdo | Lanzar una plancha hacia el mouse |
+| E | Hablar, recoger, subir a la Burrita |
+| Q | Difundir la verdad: onda que desmiente a todos alrededor (1 carga por cada fuente oficial) |
+| M / TAB | Mapa grande 2D |
+| P / ESC | Pausa (en pausa, M vuelve al menú) |
+
+## Elementos de la UNI
+
+- **Planchas**: exámenes pasados que se usan como proyectil. Se recargan con paquetes que hay en el mapa o en la **fotocopiadora** junto a la Biblioteca.
+- **Hey Fit**: bebida energizante que da vida y velocidad.
+- **Donde Willy**: la bodega. Willy da una **pista**, marca en el minimapa la fuente que falta y te invita una Hey Fit.
+- **Manchas**: el perrito blanco con negro de la facultad. Cuando lo encuentras (por Admisión), te sigue y **ladra**: desmiente a los creyentes cercanos y aturde a los monstruos.
+- **La Burrita**: el bus de la UNI. Recorre la ruta y para en 4 paraderos (Ciencias, Estadio, Biblioteca y Rectorado). Con **E** subes y te bajas en el siguiente paradero.
+- **Lápida de Vaquita**: junto a Ciencias, en homenaje a la perrita de la facultad. Al visitarla, Vaquita te cuida: **+25 de vida máxima**.
+- **El profe del sombrero**: un científico de Ciencias que te entrega el comunicado del ENFEN. Es un homenaje a los científicos de la UNI, como el físico nuclear **Modesto Montoya** (ver Créditos).
+
+## Línea gráfica
+
+- **3D en perspectiva** hecho con un **motor 3D por software** propio (`game/engine3d.py`): proyección con cámara inclinada, recorte contra el plano cercano y algoritmo del pintor. No necesita OpenGL.
+- **Minimapa 2D** del campus siguiendo la ruta real (Ciencias → Estadio → FIEECS → Biblioteca → Coliseo → Rectorado).
+- **Personajes pixel-art** generados por código (sprites tipo *billboard* dentro del mundo 3D).
+- **Paleta**: guinda UNI, gris de Lima y **verde chat** para todo lo que es rumor (globos, monstruos, el Tigre). La lluvia en pantalla aumenta con la cantidad de creyentes: es una lluvia de pánico, no la del clima real.
+- Fachadas reconocibles: el **Pabellón R** con su letrero, el **Rectorado** con sus franjas rojas y crema, el Coliseo, la Burrita blanca, roja y amarilla, y los cerros detrás del campus.
+- **Sonidos sintetizados** al cargar el juego, sin archivos de audio.
+
+## Instalación y ejecución
+
+Requiere **Python 3.9+**.
+
+```bash
+pip install -r requirements.txt
+python main.py
+```
+
+En Windows, si `python` no funciona, usa `py main.py`.
+
+## Estructura del código
+
+```
+main.py              Bucle principal y máquina de estados de escenas (App)
+game/
+  settings.py        Constantes y balance (velocidades, tiempos, colores)
+  engine3d.py        Mini motor 3D: cámara, proyección, recorte, cajas, billboards
+  world.py           Mapa del campus: edificios, pistas, ruta, colisiones, fachadas
+  sprites.py         Sprites pixel-art procedurales (Chais, Manchas, monstruos, Tigre...)
+  entities.py        Player, Student, Monster, Plancha, Pickup, Manchas, Burrita
+  rumor.py           Sistema del rumor: contagio, audios reenviados, fusión en monstruos
+  play.py            Escena de juego: reglas, interacción, victoria y derrota, dibujo
+  hud.py             HUD y minimapa 2D
+  scenes.py          Título, intro tipo novela, tutorial y pantallas finales
+  content.py         Textos: historia, diálogos, frases de monstruos, pistas
+  audio.py           Efectos de sonido sintetizados
+  ui.py              Fuentes, globos de diálogo y paneles
+tests/test_core.py   Pruebas automáticas (incluye un bot que juega partidas completas)
+tools/screenshots.py Genera capturas de todas las escenas sin abrir ventana
+```
+
+Flujo de escenas: `Título → Intro (5 viñetas) → Tutorial → Juego → Victoria / Derrota`.
+
+### Pruebas
+
+```bash
+pip install pytest
+python -m pytest -q
+```
+
+Las pruebas cubren la cámara 3D (proyectar y desproyectar), el recorte de polígonos, que los edificios no bloqueen las pistas,
+que **2 creyentes no formen monstruo y 3 sí**, que las planchas desmientan, el medidor del rector, la victoria y la derrota,
+y partidas completas jugadas por un bot.
+
+## Capturas
+
+| | |
+|---|---|
+| ![](docs/capturas/01_titulo.png) | ![](docs/capturas/02_intro_1.png) |
+| ![](docs/capturas/06_willy_monstruo.png) | ![](docs/capturas/07_rectorado_tigre.png) |
+| ![](docs/capturas/08_mapa.png) | ![](docs/capturas/09_victoria.png) |
+
+## Créditos y referencias
+
+- Proverbio: 三人成虎 (*sān rén chéng hǔ*), «Tres personas hacen un tigre», de los *Estrategias de los Reinos Combatientes*.
+- Contexto: alertas oficiales de El Niño costero 2026 de la Comisión Multisectorial ENFEN.
+- El profe del sombrero es un homenaje a los científicos de la UNI. Referencia: **Modesto Montoya**, físico nuclear peruano egresado de la UNI, investigador de la fisión nuclear fría y divulgador científico ([Wikipedia](https://en.wikipedia.org/wiki/Modesto_Montoya), [El Comercio](https://elcomercio.pe/eldominical/ciencia-vida-noticia-610375-noticia/)).
+- En memoria de **Vaquita** 🐾 y con cariño para **Manchas**.
