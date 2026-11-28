@@ -14,8 +14,8 @@ from dataclasses import dataclass, field
 import pygame
 
 from . import settings as S
-from .engine3d import (draw_box, draw_hill, draw_poly, ground_ellipse, ground_rect, shade,
-                       wall_quad, windows_south)
+from .engine3d import draw_box, draw_hill, draw_poly, shade, wall_quad, windows_south
+from .textures import Suelo, texturas_edificios
 
 # Ruta Ciencias -> Rectorado (la línea verde del mapa de referencia)
 ROUTE = [(400, 425), (760, 425), (760, 3000), (950, 3200), (950, 3530), (1300, 3530)]
@@ -179,6 +179,8 @@ class World:
         for c in self.cars:
             c["v"] = 200 if c["x"] < 70 else -200
         self.arrows = self._route_arrows()
+        self.tex = texturas_edificios(self.buildings)
+        self._suelo = None
 
     # ------------------------------------------------------------------
     # Colisiones
@@ -245,46 +247,10 @@ class World:
             d += 190
         return arrows
 
-    def draw_ground(self, surf, cam, focus):
-        fx, fy = focus
-        near = lambda x0, y0, x1, y1: not (x1 < fx - S.VIEW_RADIUS or x0 > fx + S.VIEW_RADIUS or
-                                           y1 < fy - S.VIEW_RADIUS or y0 > fy + S.VIEW_RADIUS)
-        # Av. Túpac Amaru (fuera del campus) y vereda
-        ground_rect(surf, cam, -400, fy - 1500, 130, fy + 900, (120, 118, 115))
-        ground_rect(surf, cam, 63, fy - 1500, 67, fy + 900, (240, 240, 230))
-        ground_rect(surf, cam, 130, fy - 1500, 150, fy + 900, S.GUINDA_DARK)   # reja
-        if fy > 3000:
-            ground_rect(surf, cam, -400, 3700, 2000, 3900, (120, 118, 115))
-            ground_rect(surf, cam, -400, 3797, 2000, 3803, (240, 240, 230))
-            ground_rect(surf, cam, 150, 3680, 1560, 3700, S.GUINDA_DARK)
-        for g in GRASS:
-            x0, y0, x1, y1 = min(g[0], g[2]), min(g[1], g[3]), max(g[0], g[2]), max(g[1], g[3])
-            if near(x0, y0, x1, y1):
-                ground_rect(surf, cam, x0, y0, x1, y1, S.CESPED)
-        # Estadio: pista atlética + campo
-        if near(240, 580, 650, 1140):
-            ground_ellipse(surf, cam, 445, 860, 200, 285, (180, 80, 60), 32)
-            ground_ellipse(surf, cam, 445, 860, 160, 240, (90, 150, 70), 32)
-            ground_rect(surf, cam, 345, 720, 545, 1000, (100, 160, 78))
-        for r in ROADS:
-            if near(*r):
-                ground_rect(surf, cam, *r, S.PISTA)
-        # Plaza roja del Rectorado
-        if near(1000, 3410, 1600, 3600):
-            ground_rect(surf, cam, 1000, 3410, 1600, 3480, (170, 60, 55))
-            ground_rect(surf, cam, 1240, 3410, 1360, 3590, (170, 60, 55))
-            ground_ellipse(surf, cam, GOAL[0], GOAL[1], GOAL_RADIUS * 0.8, GOAL_RADIUS * 0.45,
-                           (200, 80, 70), 24)
-        # Flechas pintadas que marcan la ruta al Rectorado
-        for x, y, ang in self.arrows:
-            if abs(x - fx) > S.VIEW_RADIUS or abs(y - fy) > S.VIEW_RADIUS:
-                continue
-            ca, sa = math.cos(ang), math.sin(ang)
-            tip = (x + ca * 26, y + sa * 26, 0)
-            l = (x - ca * 10 - sa * 18, y - sa * 10 + ca * 18, 0)
-            m = (x + ca * 2, y + sa * 2, 0)
-            rr = (x - ca * 10 + sa * 18, y - sa * 10 - ca * 18, 0)
-            draw_poly(surf, cam, [tip, l, m, rr], (235, 230, 200))
+    def draw_ground(self, surf, cam, focus=None):
+        if self._suelo is None:
+            self._suelo = Suelo(self, cam)
+        self._suelo.draw(surf, cam)
 
     def collect_drawables(self, cam, focus, sprites, out):
         """Agrega edificios, árboles y cerros a la lista ordenada por profundidad."""
@@ -327,6 +293,7 @@ class World:
 
     def draw_building(self, surf, cam, b):
         style = b.style
+        tex, tex_top = self.tex.get(id(b), (None, None))
         x0, y0, x1, y1, h = b.x0, b.y0, b.x1, b.y1, b.h
         if style == "rectorado":
             self._draw_rectorado(surf, cam, b)
@@ -338,11 +305,10 @@ class World:
             draw_box(surf, cam, x0, y0, x1, y1, h, b.color)
             return
         if style == "tribuna":
-            draw_box(surf, cam, x0, y0, x1, y1, h, b.color, top=(130, 130, 140))
+            draw_box(surf, cam, x0, y0, x1, y1, h, b.color, top=(130, 130, 140), tex=tex)
             return
         if style == "coliseo":
-            draw_box(surf, cam, x0, y0, x1, y1, h, (205, 200, 190),
-                     south_decor=lambda s, c: windows_south(s, c, x0, x1, y1, 0, h, 8, 1, (90, 100, 120)))
+            draw_box(surf, cam, x0, y0, x1, y1, h, (205, 200, 190), tex=tex)
             # techo curvo (arco aproximado con tiras)
             n = 6
             for i in range(n):
@@ -372,28 +338,16 @@ class World:
             draw_box(surf, cam, x0, y0, x1, y1, h, b.color, south_decor=deco)
             return
         if style == "comedor":
-            draw_box(surf, cam, x0, y0, x1, y1, h, b.color,
-                     south_decor=lambda s, c: windows_south(s, c, x0, x1, y1, 0, h, 7, 1, (90, 80, 70)))
-            return
-        if style == "ladrillo":
-            def deco(s, c):
-                windows_south(s, c, x0, x1, y1, 8, h, max(3, int((x1 - x0) / 32)), max(2, int(h / 30)),
-                              (70, 85, 105))
-            draw_box(surf, cam, x0, y0, x1, y1, h, b.color, south_decor=deco)
+            draw_box(surf, cam, x0, y0, x1, y1, h, b.color, tex=tex, tex_top=tex_top)
             return
         if style == "biblioteca":
             def deco(s, c):
-                windows_south(s, c, x0, x1, y1, 10, h, 9, 2, (80, 110, 140))
                 for i in range(6):
                     px = x0 + 20 + i * (x1 - x0 - 40) / 5
                     draw_poly(s, c, wall_quad(px - 5, y1 + 6, px + 5, y1 + 6, 0, h), (235, 232, 225))
-            draw_box(surf, cam, x0, y0, x1, y1, h, b.color, south_decor=deco)
+            draw_box(surf, cam, x0, y0, x1, y1, h, b.color, south_decor=deco, tex=tex, tex_top=tex_top)
             return
-        # concreto genérico con bandas de ventanas
-        def deco(s, c):
-            windows_south(s, c, x0, x1, y1, 8, h, max(3, int((x1 - x0) / 30)), max(2, int(h / 30)),
-                          (80, 95, 115))
-        draw_box(surf, cam, x0, y0, x1, y1, h, b.color, south_decor=deco)
+        draw_box(surf, cam, x0, y0, x1, y1, h, b.color, tex=tex, tex_top=tex_top)
 
     def _sign(self, surf, cam, x, y, z, text, bg, fg, scale=1.0):
         """Letrero plano con texto, pegado a una fachada sur."""
@@ -415,16 +369,12 @@ class World:
         """Pabellón R: concreto gris, bloque de ladrillo y pórtico con la R."""
         x0, y0, x1, y1, h = b.x0, b.y0, b.x1, b.y1, b.h
 
+        tex, tex_top = self.tex.get(id(b), (None, None))
+
         def deco(s, c):
-            # bandas horizontales de ventanas (como en la foto)
-            for zb in (12, 48, 82):
-                draw_poly(s, c, wall_quad(x0 + 6, y1 + 0.5, x1 - 70, y1 + 0.5, zb, zb + 22), (85, 100, 115))
-                for i in range(12):
-                    px = x0 + 6 + i * (x1 - 76 - x0) / 11
-                    draw_poly(s, c, wall_quad(px - 1, y1 + 0.6, px + 1, y1 + 0.6, zb, zb + 22), (200, 200, 195))
             self._sign(s, c, (x0 + x1 - 70) / 2, y1 + 1, 40, "FACULTAD DE CIENCIAS", (196, 196, 190),
                        (150, 50, 50), 0.6)
-        draw_box(surf, cam, x0, y0, x1, y1, h, b.color, south_decor=deco)
+        draw_box(surf, cam, x0, y0, x1, y1, h, b.color, south_decor=deco, tex=tex, tex_top=tex_top)
         # bloque de ladrillo
         draw_box(surf, cam, x1 - 70, y0 + 20, x1, y1 + 10, h * 0.85, (175, 90, 65),
                  south_decor=lambda s, c: windows_south(s, c, x1 - 70, x1, y1 + 10, 10, h * 0.85, 2, 3,
@@ -456,9 +406,8 @@ class World:
                     draw_poly(s, c, wall_quad(a + i * w, y + 0.5, a + (i + 1) * w, y + 0.5, 4, top - 6), red)
             draw_poly(s, c, wall_quad(a, y + 0.6, bx, y + 0.6, top - 6, top), red)
 
-        # alas
-        draw_box(surf, cam, x0, y0, x1, y1, h, cream, top=(225, 215, 195),
-                 south_decor=lambda s, c: stripes(s, c, x0, x1, y1, h, 31))
+        tex, tex_top = self.tex.get(id(b), (None, None))
+        draw_box(surf, cam, x0, y0, x1, y1, h, cream, top=(225, 215, 195), tex=tex, tex_top=tex_top)
         # cuerpo central adelantado
         cx0, cx1 = (x0 + x1) / 2 - 80, (x0 + x1) / 2 + 80
         draw_box(surf, cam, cx0, y0 + 20, cx1, y1 + 25, h + 45, red,

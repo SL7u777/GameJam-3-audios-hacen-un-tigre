@@ -133,12 +133,62 @@ def wall_quad(x0, y0, x1, y1, z0, z1):
     return [(x0, y0, z0), (x1, y1, z0), (x1, y1, z1), (x0, y0, z1)]
 
 
+def tex_plane(surf, cam, tex, a, b, c):
+    """Pega una textura en un plano cuyas filas se ven horizontales en pantalla.
+
+    a = esquina inferior izquierda, b = inferior derecha, c = superior izquierda.
+    Sirve para la cara sur de los edificios (filas = z constante) y para los
+    techos (filas = y constante). Se dibuja por franjas: en cada franja la
+    escala casi no cambia, así que basta un escalado normal por franja.
+    """
+    tw, th = tex.get_size()
+    ux, uy, uz = b[0] - a[0], b[1] - a[1], b[2] - a[2]
+    vx, vy, vz = c[0] - a[0], c[1] - a[1], c[2] - a[2]
+    pa, pc = cam.project(*a), cam.project(*c)
+    if not pa or not pc:
+        return False
+    n = max(1, min(48, int(abs(pa[1] - pc[1]) / 5) + 1))
+    izq, der = [], []
+    for i in range(n + 1):
+        v = i / n
+        p = (a[0] + vx * v, a[1] + vy * v, a[2] + vz * v)
+        l = cam.project(*p)
+        r = cam.project(p[0] + ux, p[1] + uy, p[2] + uz)
+        if not l or not r:
+            return False
+        izq.append(l)
+        der.append(r)
+    for i in range(n):
+        y_a, y_b = izq[i][1], izq[i + 1][1]
+        top, bot = int(min(y_a, y_b)), int(math.ceil(max(y_a, y_b)))
+        if bot < 0 or top > cam.h:
+            continue
+        xl = (izq[i][0] + izq[i + 1][0]) / 2
+        xr = (der[i][0] + der[i + 1][0]) / 2
+        if xr <= xl or xr < 0 or xl > cam.w:
+            continue
+        r0 = int((1 - (i + 1) / n) * th)
+        r1 = max(r0 + 1, min(th, int(math.ceil((1 - i / n) * th))))
+        span = xr - xl
+        u0 = max(0.0, -xl / span)
+        u1 = min(1.0, (cam.w - xl) / span)
+        c0, c1 = int(u0 * tw), max(int(u0 * tw) + 1, min(tw, int(math.ceil(u1 * tw))))
+        dx0 = xl + c0 / tw * span
+        dw = int(math.ceil((c1 - c0) / tw * span)) + 1
+        if dw > 6000:
+            continue
+        tira = pygame.transform.scale(tex.subsurface((c0, r0, c1 - c0, r1 - r0)), (dw, bot - top + 1))
+        surf.blit(tira, (int(dx0), top))
+    return True
+
+
 def draw_box(surf, cam, x0, y0, x1, y1, h, color, top=None, z0=0.0, south_decor=None,
-             side_decor=None, outline=True):
+             side_decor=None, outline=True, tex=None, tex_top=None):
     """Caja alineada a los ejes. Dibuja sólo las caras visibles.
 
     south_decor(surf, cam) se llama después de pintar la cara sur para
-    añadir ventanas, franjas, letreros, etc.
+    añadir ventanas, franjas, letreros, etc. tex / tex_top son texturas
+    opcionales para la cara sur y el techo.
     """
     line = shade(color, 0.55) if outline else None
     z1 = z0 + h
@@ -153,14 +203,22 @@ def draw_box(surf, cam, x0, y0, x1, y1, h, color, top=None, z0=0.0, south_decor=
             side_decor(surf, cam, "e")
     # cara sur (la que mira a la cámara)
     if cam.y > y1:
-        draw_poly(surf, cam, wall_quad(x0, y1, x1, y1, z0, z1), shade(color, 0.9), line)
+        pts = draw_poly(surf, cam, wall_quad(x0, y1, x1, y1, z0, z1), shade(color, 0.9))
+        if tex is not None:
+            tex_plane(surf, cam, tex, (x0, y1, z0), (x1, y1, z0), (x0, y1, z1))
+        if line and len(pts) > 2:
+            pygame.draw.polygon(surf, line, pts, 1)
         if south_decor:
             south_decor(surf, cam)
     elif cam.y < y0:
         draw_poly(surf, cam, wall_quad(x1, y0, x0, y0, z0, z1), shade(color, 0.8), line)
     # techo
-    draw_poly(surf, cam, [(x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)],
-              top or shade(color, 1.12), line)
+    pts = draw_poly(surf, cam, [(x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)],
+                    top or shade(color, 1.12))
+    if tex_top is not None:
+        tex_plane(surf, cam, tex_top, (x0, y1, z1), (x1, y1, z1), (x0, y0, z1))
+    if line and len(pts) > 2:
+        pygame.draw.polygon(surf, line, pts, 1)
 
 
 def windows_south(surf, cam, x0, x1, y, z0, z1, cols, rows, color, pad=0.18):
