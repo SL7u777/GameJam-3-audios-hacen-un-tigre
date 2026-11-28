@@ -44,7 +44,8 @@ class RumorSystem:
         if self.seek_t <= 0:
             self.seek_t = 0.25
             self._assign_seek(students)
-        self._fuse(dt, students, monsters)
+        self._fuse(dt, students, monsters, ph)
+        self._altavoz(dt, students, monsters)
         if not self.tiger_spawned and len(player.sources) == 3:
             # el rumor se defiende: el Tigre bloquea la bajada al Rectorado
             self.tiger_spawned = True
@@ -118,7 +119,36 @@ class RumorSystem:
             if s.state != BELIEVER:
                 s.seek = None
 
-    def _fuse(self, dt, students, monsters):
+    def _tipo(self, ph, monsters):
+        if ph == 0:
+            return "audio"
+        r = self.rnd.random()
+        if r < S.PROB_VOZ and not any(m.tipo == "voz" for m in monsters):
+            return "voz"
+        if r < S.PROB_VOZ + S.PROB_CAPTURA:
+            return "captura"
+        return "audio"
+
+    def _altavoz(self, dt, students, monsters):
+        """La nota de voz suena en altavoz: convence a UNA persona dentro de la onda."""
+        for m in monsters:
+            if m.tipo != "voz" or m.stun > 0:
+                continue
+            m.pulso -= dt
+            if not m.aviso and m.pulso < 1.2:
+                m.aviso = True
+                m.say("¡Pongan altavoz!", "monstruo", 1.2)
+            if m.pulso > 0:
+                continue
+            m.pulso, m.aviso = S.ALTAVOZ_CADA, False
+            r2 = S.ALTAVOZ_RADIO ** 2
+            cerca = [s for s in students if s.state == NEUTRAL and s.immune <= 0 and
+                     (s.x - m.x) ** 2 + (s.y - m.y) ** 2 < r2]
+            if cerca:
+                min(cerca, key=lambda s: (s.x - m.x) ** 2 + (s.y - m.y) ** 2).believe()
+            self.emit("altavoz", m)
+
+    def _fuse(self, dt, students, monsters, ph=0):
         believers = [s for s in students if s.state == BELIEVER and s.alive]
         r2 = S.HUDDLE_RADIUS ** 2
         for b in believers:
@@ -136,6 +166,6 @@ class RumorSystem:
                 o.alive = False
             if getattr(self, "world", None):
                 cx, cy = self.world.nearest_free(cx, cy, 14)
-            m = Monster(cx, cy, min(len(group), S.MONSTER_MAX_MEMBERS))
+            m = Monster(cx, cy, min(len(group), S.MONSTER_MAX_MEMBERS), tipo=self._tipo(ph, monsters))
             monsters.append(m)
             self.emit("monster", m)

@@ -230,6 +230,83 @@ def monster(frame=0):
     return _outline(s)
 
 
+def _ojos_enojados(s, xs, y):
+    for ex in xs:
+        pygame.draw.circle(s, (255, 255, 255), (ex, y), 4)
+        pygame.draw.circle(s, OUTLINE, (ex + 1, y + 1), 2)
+    pygame.draw.line(s, OUTLINE, (xs[0] - 4, y - 6), (xs[0] + 3, y - 3), 2)
+    pygame.draw.line(s, OUTLINE, (xs[1] + 4, y - 6), (xs[1] - 3, y - 3), 2)
+
+
+def captura(frame=0):
+    """Monstruo captura de pantalla: un celular con el chat del rumor."""
+    s = _canvas(34, 46)
+    bob = 1 if frame else 0
+    gris = (40, 44, 52)
+    pygame.draw.rect(s, gris, (3, 2 + bob, 28, 38), border_radius=5)
+    pygame.draw.rect(s, (225, 245, 225), (6, 7 + bob, 22, 28))
+    pygame.draw.rect(s, S.CHAT, (6, 7 + bob, 22, 5))
+    for i, (x, w) in enumerate(((8, 13), (13, 13))):
+        pygame.draw.rect(s, (190, 240, 170) if i % 2 else (255, 255, 255), (x, 13 + i * 4 + bob, w, 3))
+        pygame.draw.rect(s, (130, 160, 130), (x, 13 + i * 4 + bob, w, 3), 1)
+    pygame.draw.rect(s, (230, 60, 60), (4, bob, 26, 1))
+    _ojos_enojados(s, (12, 22), 26 + bob)
+    pygame.draw.rect(s, (90, 10, 20), (12, 32 + bob, 10, 2))
+    pygame.draw.rect(s, gris, (9, 42 - bob, 5, 4))
+    pygame.draw.rect(s, gris, (20, 42 - (1 - bob), 5, 4))
+    return _outline(s)
+
+
+def nota_voz(frame=0):
+    """Monstruo nota de voz: el audio que todos escuchan en altavoz."""
+    s = _canvas(48, 40)
+    bob = 1 if frame else 0
+    pygame.draw.rect(s, S.CHAT, (2, 6 + bob, 44, 24), border_radius=12)
+    pygame.draw.polygon(s, S.CHAT, [(8, 28 + bob), (3, 35 + bob), (14, 29 + bob)])
+    pygame.draw.circle(s, (255, 255, 255), (12, 18 + bob), 6)
+    pygame.draw.polygon(s, S.CHAT_DARK, [(10, 15 + bob), (10, 21 + bob), (15, 18 + bob)])
+    alturas = (3, 6, 9, 5, 10, 7, 4, 8, 5, 3) if frame else (5, 9, 4, 8, 6, 10, 5, 3, 7, 4)
+    for i, h in enumerate(alturas):
+        x = 21 + i * 2
+        pygame.draw.line(s, (15, 70, 35), (x, 18 + bob - h // 2), (x, 18 + bob + h // 2))
+    _ojos_enojados(s, (20, 36), 3)
+    pygame.draw.rect(s, S.CHAT_DARK, (14, 36 - bob, 5, 4))
+    pygame.draw.rect(s, S.CHAT_DARK, (30, 36 - (1 - bob), 5, 4))
+    return _outline(s)
+
+
+def corredor(frame=0):
+    """Final: el estudiante que se quedó sin burrita (chompa negra, cerquillo)."""
+    s = _canvas(20, 31)
+    piel, pelo, chompa, jean = (196, 140, 104), (18, 16, 18), (38, 36, 40), (60, 66, 90)
+    if frame == 0:
+        pygame.draw.rect(s, jean, (4, 22, 4, 5))
+        pygame.draw.rect(s, jean, (12, 22, 4, 6))
+        pygame.draw.rect(s, (230, 230, 230), (1, 26, 6, 2))
+        pygame.draw.rect(s, (230, 230, 230), (13, 28, 6, 2))
+    else:
+        pygame.draw.rect(s, jean, (7, 22, 5, 7))
+        pygame.draw.rect(s, (230, 230, 230), (7, 28, 7, 2))
+        pygame.draw.rect(s, jean, (10, 22, 4, 4))
+    pygame.draw.rect(s, chompa, (5, 12, 11, 11))
+    for x, y in ((7, 15), (12, 18), (9, 20)):
+        s.set_at((x, y), (60, 58, 62))
+    brazo = (1, 13) if frame == 0 else (2, 16)
+    pygame.draw.rect(s, chompa, (brazo[0], brazo[1], 4, 3))
+    pygame.draw.rect(s, chompa, (15, 11 if frame == 0 else 14, 4, 3))
+    pygame.draw.rect(s, (20, 20, 24), (17, 8 if frame == 0 else 11, 3, 4))
+    pygame.draw.rect(s, piel, (7, 4, 8, 8))
+    pygame.draw.rect(s, pelo, (6, 1, 10, 4))
+    for x in range(6, 16, 2):
+        s.set_at((x, 0), pelo)
+    pygame.draw.rect(s, pelo, (7, 5, 7, 1))
+    pygame.draw.rect(s, pelo, (6, 4, 2, 4))
+    s.set_at((12, 7), OUTLINE)
+    s.set_at((14, 7), OUTLINE)
+    pygame.draw.line(s, (140, 80, 70), (11, 10), (13, 10))
+    return _outline(s)
+
+
 def tiger(frame=0):
     """El Tigre: el rumor completamente formado."""
     s = _canvas(72, 48)
@@ -345,6 +422,9 @@ class SpriteBank:
         self.vaquita = vaquita_ghost()
         self.tombstone = tombstone()
         self.monster = [monster(0), monster(1)]
+        self.captura = [captura(0), captura(1)]
+        self.nota_voz = [nota_voz(0), nota_voz(1)]
+        self.corredor = [corredor(0), corredor(1)]
         self.tiger = [tiger(0), tiger(1)]
         self.heyfit = heyfit()
         self.plancha_pack = plancha_pack()

@@ -54,6 +54,7 @@ class PlayScene:
         self.interact = None
         self.rain = [(self.rnd.uniform(0, S.WIDTH), self.rnd.uniform(0, S.HEIGHT)) for _ in range(260)]
         self.eventos = Eventos(self)
+        self.tipos_vistos = set()
         self.toast("Son las 12:00 pm. Examen a las 3:00 pm. ¡Sigue las flechas al Rectorado!", 5)
         self.toast("SENAMHI ya publicó (Estadio). ENFEN sale a la 1:00 pm e INDECI a la 1:40 pm.", 6)
 
@@ -375,6 +376,13 @@ class PlayScene:
                 self.audio.play("monster")
                 self.toast("¡Tres personas se juntaron y formaron un MONSTRUO DEL RUMOR!", 3.5, (255, 150, 150))
                 data.say("¡CIERRAN LA UNI!", "monstruo", 2.0)
+                if data.tipo in C.TIPO_AVISO and data.tipo not in self.tipos_vistos:
+                    self.tipos_vistos.add(data.tipo)
+                    self.toast(C.TIPO_AVISO[data.tipo], 5, (180, 255, 200))
+            elif kind == "altavoz":
+                self.effects.append({"type": "altavoz", "x": data.x, "y": data.y, "t": 0.0})
+                if abs(data.y - self.player.y) < 600:
+                    self.audio.play("seed")
             elif kind == "tiger_guard":
                 self.audio.play("tiger")
                 self.shake = 0.8
@@ -529,7 +537,7 @@ class PlayScene:
     def _update_effects(self, dt):
         for e in self.effects:
             e["t"] += dt
-        life = {"wave": 0.7, "text": 1.0, "bark": 0.5, "vaquita": 3.0}
+        life = {"wave": 0.7, "text": 1.0, "bark": 0.5, "vaquita": 3.0, "altavoz": 0.6}
         self.effects = [e for e in self.effects if e["t"] < life[e["type"]]]
 
     # ------------------------------------------------------------------
@@ -541,7 +549,7 @@ class PlayScene:
         surf.fill(S.SUELO)
         self.world.draw_ground(surf, cam, focus)
         for e in self.effects:
-            if e["type"] in ("wave", "bark"):
+            if e["type"] in ("wave", "bark", "altavoz"):
                 self._draw_ring(surf, e)
         self.eventos.draw_suelo(surf, cam)
 
@@ -629,7 +637,8 @@ class PlayScene:
 
     def _draw_monster(self, surf, cam, m):
         draw_shadow(surf, cam, m.x, m.y, m.radius)
-        frames = self.sprites.tiger if m.tiger else self.sprites.monster
+        frames = {"tigre": self.sprites.tiger, "captura": self.sprites.captura,
+                  "voz": self.sprites.nota_voz}.get(m.tipo, self.sprites.monster)
         img = self.app.flip(frames[m.frame], m.flip if not m.tiger else not m.flip)
         r = blit_billboard(surf, cam, img, m.x, m.y, 0, m.height)
         if not r:
@@ -706,6 +715,9 @@ class PlayScene:
         if e["type"] == "wave":
             r = S.WAVE_RADIUS * min(1.0, e["t"] / 0.5)
             col = (120, 180, 255)
+        elif e["type"] == "altavoz":
+            r = S.ALTAVOZ_RADIO * min(1.0, e["t"] / 0.45)
+            col = S.CHAT
         else:
             r = S.MANCHAS_BARK_RADIUS * min(1.0, e["t"] / 0.35)
             col = (255, 255, 255)

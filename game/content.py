@@ -73,6 +73,21 @@ MONSTER_TAUNTS = [
     "¡Ciclero de corazón!", "¡Me lo reenviaron 5 veces!",
 ]
 
+CAPTURA_TAUNTS = [
+    "¡Tengo pantallazo!", "¡Lo vi en el grupo!", "¡Aquí está la prueba!", "¡Hazle zoom!",
+    "¡MAGO!", "¡Cierran la UNI!",
+]
+
+VOZ_TAUNTS = [
+    "¡Audio de 4 minutos!", "¡Escuchen, escuchen!", "¡Reenviado muchas veces!", "¡Pon altavoz!",
+    "¡Ciclero!", "¡Se desborda el Rímac!",
+]
+
+TIPO_AVISO = {
+    "captura": "¡Una CAPTURA DE PANTALLA del rumor! Igual que los otros: desmiéntela con planchas.",
+    "voz": "¡Una NOTA DE VOZ! Cada cierto tiempo pone el audio en altavoz y convence a alguien. ¡Destrúyela rápido!",
+}
+
 TIGER_TAUNTS = [
     "¡TRES PERSONAS HACEN UN TIGRE!", "¡SOY EL AUDIO DE LA PROMO!", "¡MAAAAGO!",
     "¡CICLERO PARA SIEMPRE!", "¡FONERO, SE CIERRA LA UNI!",

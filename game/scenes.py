@@ -312,8 +312,15 @@ class EndScene(Scene):
             self.app.go_title()
 
     def _burra(self, surf, f):
-        x = int(min(230, -260 + max(0.0, self.t - 0.8) * 320))
-        y = S.HEIGHT - 196
+        """La burrita llega, se va... y alguien la persigue."""
+        c = (self.t - 0.6) % 9.0
+        if c < 1.5:
+            x = -260 + c / 1.5 * 490
+        elif c < 3.0:
+            x = 230
+        else:
+            x = 230 + (c - 3.0) ** 2 * 95
+        x, y = int(x), S.HEIGHT - 196
         pygame.draw.rect(surf, (245, 245, 240), (x, y, 240, 56), border_radius=8)
         pygame.draw.rect(surf, (170, 30, 40), (x, y + 38, 240, 12))
         pygame.draw.rect(surf, S.AMARILLO, (x, y + 34, 240, 4))
@@ -322,7 +329,14 @@ class EndScene(Scene):
         for wx in (x + 45, x + 195):
             pygame.draw.circle(surf, (30, 30, 34), (wx, y + 56), 11)
             pygame.draw.circle(surf, (150, 150, 155), (wx, y + 56), 4)
-        ui.text(surf, f, "La burrita: Chais se va a casa", (x + 120, y - 14), 15, S.AMARILLO, True, "center")
+        ui.text(surf, f, "LA BURRITA", (x + 120, y - 14), 15, S.AMARILLO, True, "center")
+        if c > 3.2:
+            rx = int(-60 + (c - 3.2) * 210)
+            img = self.app.sprites.corredor[int(self.t * 8) % 2]
+            img = pygame.transform.scale(img, (60, 93))
+            surf.blit(img, (rx, y - 26 - (int(self.t * 8) % 2) * 4))
+            if -40 < rx < S.WIDTH:
+                ui.bubble(surf, f, "¡Espérame, burrita!", rx + 30, y - 30, "normal", 14)
 
     def draw(self, surf):
         f, sp = self.fonts, self.app.sprites

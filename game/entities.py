@@ -167,9 +167,12 @@ class Student(Entity):
 class Monster(Entity):
     """Grupo de creyentes fusionados. Camina hacia el Rectorado."""
 
-    def __init__(self, x, y, members, tiger=False, guard=None):
+    def __init__(self, x, y, members, tiger=False, guard=None, tipo="audio"):
         super().__init__(x, y)
         self.tiger = tiger
+        self.tipo = "tigre" if tiger else tipo
+        self.pulso = S.ALTAVOZ_CADA
+        self.aviso = False
         self.guard = guard       # si tiene un punto de guardia, no camina al rector
         self.members = members
         self.max_hp = S.TIGER_HP if tiger else members * S.MONSTER_HP_PER_MEMBER
@@ -216,7 +219,8 @@ class Monster(Entity):
         self.taunt_t -= dt
         if self.taunt_t <= 0:
             self.taunt_t = random.uniform(2.0, 4.0)
-            lines = C.TIGER_TAUNTS if self.tiger else C.MONSTER_TAUNTS
+            lines = {"tigre": C.TIGER_TAUNTS, "captura": C.CAPTURA_TAUNTS,
+                     "voz": C.VOZ_TAUNTS}.get(self.tipo, C.MONSTER_TAUNTS)
             self.say(random.choice(lines), "tigre" if self.tiger else "monstruo", 1.8)
         if self.stun > 0:
             self.stun -= dt
