@@ -157,18 +157,23 @@ def manchas(frame=0):
 
 def vaquita_ghost():
     """Vaquita, con su chompita roja, como recuerdo luminoso."""
-    s = _canvas(20, 15)
-    fur, sweater = (225, 215, 195), (170, 40, 45)
+    s = _canvas(21, 15)
+    oscuro, canas, chompa = (62, 56, 54), (228, 226, 220), (205, 40, 45)
     for lx in (4, 8, 12, 15):
-        pygame.draw.rect(s, fur, (lx, 11, 2, 3))
-    pygame.draw.rect(s, sweater, (3, 6, 13, 6))
-    pygame.draw.rect(s, (120, 25, 30), (3, 8, 13, 1))
-    pygame.draw.rect(s, fur, (14, 1, 6, 6))
-    pygame.draw.rect(s, (150, 120, 90), (14, 0, 2, 3))
-    pygame.draw.rect(s, (150, 120, 90), (18, 0, 2, 3))
+        pygame.draw.rect(s, oscuro, (lx, 11, 2, 3))
+        s.set_at((lx, 13), canas)
+        s.set_at((lx + 1, 13), canas)
+    pygame.draw.rect(s, chompa, (3, 5, 13, 7))
+    pygame.draw.rect(s, (150, 25, 32), (3, 11, 13, 1))
+    pygame.draw.rect(s, (240, 200, 60), (6, 7, 5, 1))
+    pygame.draw.rect(s, oscuro, (14, 1, 6, 4))
+    pygame.draw.rect(s, canas, (15, 3, 6, 4))
+    pygame.draw.rect(s, canas, (16, 1, 2, 2))
+    pygame.draw.rect(s, oscuro, (13, 0, 2, 4))
+    pygame.draw.rect(s, oscuro, (19, 0, 2, 3))
     s.set_at((16, 3), OUTLINE)
-    s.set_at((19, 5), OUTLINE)
-    pygame.draw.line(s, fur, (2, 7), (0, 4))
+    s.set_at((20, 5), OUTLINE)
+    pygame.draw.line(s, oscuro, (2, 6), (0, 3))
     _outline(s, (255, 255, 255))
     s.set_alpha(200)
     return s
