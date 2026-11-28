@@ -41,6 +41,7 @@ tiene que juntar las tres **fuentes oficiales** (ENFEN, SENAMHI e INDECI) y desm
 | Q | Difundir la verdad: onda que desmiente a todos alrededor (1 carga por cada fuente oficial) |
 | M / TAB | Mapa grande 2D |
 | P / ESC | Pausa (en pausa, M vuelve al menú) |
+| 1 / 2 / 3 | Responder la entrevista de Montoya (también con clic) |
 
 ## Elementos de la UNI
 
@@ -48,7 +49,9 @@ tiene que juntar las tres **fuentes oficiales** (ENFEN, SENAMHI e INDECI) y desm
 - **Hey Fit**: bebida energizante que da vida y velocidad.
 - **Donde Willy**: la bodega. Willy da una **pista**, marca en el minimapa la fuente que falta y te invita una Hey Fit.
 - **Manchas**: el perrito blanco con negro de la facultad. Cuando lo encuentras (por Admisión), te sigue y **ladra**: desmiente a los creyentes cercanos y aturde a los monstruos.
-- **La Burrita**: el bus de la UNI. Recorre la ruta y para en 4 paraderos (Ciencias, Estadio, Biblioteca y Rectorado). Con **E** subes y te bajas en el siguiente paradero.
+- **La Burrita**: el bus de la UNI. Recorre la ruta y para en 4 paraderos (Ciencias, Estadio, Biblioteca y Rectorado). Con **E** subes y te bajas en el siguiente paradero. A la 1:00 y a las 2:00 pm **llega la burra** con estudiantes nuevos, y algunos ya escucharon el audio en el bus.
+- **Cola del comedor**: de 12:30 a 1:30 pm se forma la cola frente al Comedor. Ahí caminas más lento y el rumor se contagia el doble de rápido; a los pocos segundos alguien pone el audio en altavoz.
+- **Entrevista sorpresa**: dos veces por partida aparece **Montoya** con su micrófono y te hace una pregunta (1, 2 o 3). Si aciertas, el video se vuelve viral: desmiente a todos alrededor y ganas +1 VERDAD. Si fallas, tu respuesta se vuelve meme y el rumor avanza. El juego se congela mientras respondes.
 - **Lápida de Vaquita**: junto a Ciencias, en homenaje a la perrita de la facultad. Al visitarla, Vaquita te cuida: **+25 de vida máxima**.
 - **El profe del sombrero**: un científico de Ciencias que te entrega el comunicado del ENFEN. Es un homenaje a los científicos de la UNI, como el físico nuclear **Modesto Montoya** (ver Créditos).
 
@@ -59,7 +62,9 @@ tiene que juntar las tres **fuentes oficiales** (ENFEN, SENAMHI e INDECI) y desm
 - **Personajes pixel-art** generados por código (sprites tipo *billboard* dentro del mundo 3D).
 - **Paleta**: guinda UNI, gris de Lima y **verde chat** para todo lo que es rumor (globos, monstruos, el Tigre). La lluvia en pantalla aumenta con la cantidad de creyentes: es una lluvia de pánico, no la del clima real.
 - Fachadas reconocibles: el **Pabellón R** con su letrero, el **Rectorado** con sus franjas rojas y crema, el Coliseo, la Burrita blanca, roja y amarilla, y los cerros detrás del campus.
+- **Texturas procedurales** generadas con numpy: el suelo es una sola textura del campus (pistas, cruces peatonales, pista atlética, adoquín del Rectorado) dibujada en perspectiva fila por fila, como el «modo 7» de las consolas de 16 bits. Las fachadas y los techos llevan su propia textura (ventanas, ladrillo, concreto manchado, tanques de agua) pegada por franjas en perspectiva (`game/textures.py`, `tex_plane` en `engine3d.py`).
 - **Sonidos sintetizados** al cargar el juego, sin archivos de audio.
+- **Música por fases** (`game/musica.py`): si hay archivos en `assets/musica` (`titulo`, `fase1`, `fase2`, `fase3`) se usan esos; si no, se sintetiza un loop chiptune que se acelera a la 1:00 y a las 2:00 pm.
 
 ## Instalación y ejecución
 
@@ -83,6 +88,9 @@ game/
   sprites.py         Sprites pixel-art procedurales (Chais, Manchas, monstruos, Tigre...)
   entities.py        Player, Student, Monster, Plancha, Pickup, Manchas, Burrita
   rumor.py           Sistema del rumor: contagio, audios reenviados, fusión en monstruos
+  eventos.py         Cola del comedor, llegada de la burra y entrevista de Montoya
+  textures.py        Texturas procedurales y suelo en perspectiva («modo 7»)
+  musica.py          Música por fases (archivos o loop sintetizado)
   play.py            Escena de juego: reglas, interacción, victoria y derrota, dibujo
   hud.py             HUD y minimapa 2D
   scenes.py          Título, intro tipo novela, tutorial y pantallas finales
