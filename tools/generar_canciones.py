@@ -37,7 +37,7 @@ if __name__ == "__main__":
     for cid, c in CANCIONES.items():
         vueltas = 4 if cid[0] == "5" else 2
         guardar(os.path.join(salida, nombre(cid, c)), chip.render(c, vueltas=vueltas))
-        if cid[0] == "3":
+        if cid[0] in "34":
             apuro = np.concatenate([chip.jingle_apuro(c), chip.render(c, tempo=1.3, transp=1, vueltas=2)])
             guardar(os.path.join(salida, nombre(cid, c, "_APURO")), apuro)
     with open(os.path.join(salida, "LEEME.txt"), "w", encoding="utf-8") as f:

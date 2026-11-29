@@ -325,7 +325,16 @@ def test_music_priority_and_hurry_up():
     play = _empty_play()
     play.update(1 / 60)
     assert play._musica[0] == "fase1"
+    tigre = Monster(play.player.x + 300, play.player.y, 6, tiger=True)
+    play.monsters.append(tigre)
+    play.update(1 / 60)
+    assert play._musica[0] == "tigre"             # guardián cerca antes de las 2:00
+    play.monsters.remove(tigre)
     play.rumor.tiger_spawned = True
+    play.eventos.pendientes.clear()
+    play.time = S.PLAY_SECONDS * 0.7
+    play.update(1 / 60)
+    assert play._musica[0] == "tigre"             # fase 3 = tema del jefe
     play.eventos.pendientes.clear()
     play.time = APURO * S.PLAY_SECONDS
     play.update(1 / 60)
@@ -339,7 +348,7 @@ def test_music_priority_and_hurry_up():
     assert play._musica[0] == "apuro2"           # sin repetir el aviso
     play.monsters.append(Monster(play.player.x + 300, play.player.y, 6, tiger=True))
     play.update(1 / 60)
-    assert play._musica[0] == "tigre"
+    assert play._musica[0] == "apuro2"           # en el apuro ya no cambia
 
 
 def test_retro_songs_have_full_bars():

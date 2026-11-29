@@ -370,19 +370,20 @@ class PlayScene:
         self.update_camera(dt)
 
     def _elegir_musica(self, frac):
-        """Prioridad: Hey Fit dorado > Tigre cerca > apuro (2:30 pm) > fase."""
+        """Prioridad: Hey Fit dorado > apuro (2:30 pm) > fase 3 / Tigre cerca > fase."""
         p = self.player
         r = 800 if self._musica[0] == "tigre" else 550
         tigre = any(m.tiger and math.hypot(m.x - p.x, m.y - p.y) < r for m in self.monsters)
+        fase = RumorSystem.phase(frac)
         if p.dorado > 0:
             n = "dorado"
-        elif tigre:
-            n = "tigre"
         elif frac >= APURO:
             n = "apuro" if not self._musica[1] or self._musica[0] == "apuro" else "apuro2"
             self._musica[1] = True
+        elif tigre or fase == 2:          # la recta final es el tema del jefe
+            n = "tigre"
         else:
-            n = ("fase1", "fase2", "fase3")[RumorSystem.phase(frac)]
+            n = ("fase1", "fase2")[fase]
         self._musica[0] = n
         self.app.musica.poner(n)
 
