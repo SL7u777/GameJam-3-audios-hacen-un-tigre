@@ -14,7 +14,7 @@ import pygame  # noqa: E402
 
 from game import settings as S  # noqa: E402
 from game.engine3d import Camera  # noqa: E402
-from game.entities import BELIEVER, CURED, Monster, Plancha, Student  # noqa: E402
+from game.entities import BELIEVER, CURED, Monster, Student  # noqa: E402
 from game.play import PlayScene  # noqa: E402
 from game.world import GOAL, POI, ROUTE, START, World, route_length  # noqa: E402
 
@@ -116,6 +116,30 @@ def test_monster_reaching_rector_fills_meter():
     for _ in range(60):
         play.update(1 / 60)
     assert play.meter == 1
+
+
+def test_defeated_monster_at_door_does_not_count():
+    play = _empty_play()
+    m = Monster(ROUTE[-1][0], ROUTE[-1][1] - 19, 3)
+    m.route_i = len(ROUTE) - 1
+    play.monsters.append(m)
+    play.player.x, play.player.y = POI["cientifico"]
+    m.hit(999)
+    play.update(1 / 60)
+    assert play.meter == 0 and play.stats["monstruos"] == 1
+
+
+def test_losing_cancels_interview():
+    from game import content as C
+    play = _empty_play()
+    play.meter = S.RECTOR_METER_MAX - 1
+    m = Monster(*ROUTE[-1], 3)
+    m.route_i = len(ROUTE) - 1
+    play.monsters.append(m)
+    play.player.x, play.player.y = POI["cientifico"]
+    play.eventos.pendientes = [(0.0, C.ENTREVISTAS[0])]
+    play.update(1 / 60)
+    assert play.ending and play.eventos.entrevista is None
 
 
 def test_win_with_three_sources():

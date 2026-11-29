@@ -166,7 +166,6 @@ def draw_hud(surf, play, fonts):
         surf.blit(img, img.get_rect(center=r.center))
 
     # ---- creyentes -------------------------------------------------------
-    total = len(play.students) or 1
     believers = sum(1 for s in play.students if s.state == BELIEVER)
     ui.text(surf, fonts, f"Creen el rumor: {believers}   Monstruos: {len(play.monsters)}",
             (cx, 76), 15, S.CHAT, True, "midtop")

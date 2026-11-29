@@ -172,7 +172,8 @@ def tex_plane(surf, cam, tex, a, b, c):
         span = xr - xl
         u0 = max(0.0, -xl / span)
         u1 = min(1.0, (cam.w - xl) / span)
-        c0, c1 = int(u0 * tw), max(int(u0 * tw) + 1, min(tw, int(math.ceil(u1 * tw))))
+        c0 = min(tw - 1, int(u0 * tw))
+        c1 = max(c0 + 1, min(tw, int(math.ceil(u1 * tw))))
         dx0 = xl + c0 / tw * span
         dw = int(math.ceil((c1 - c0) / tw * span)) + 1
         if dw > 6000:

@@ -335,6 +335,8 @@ class PlayScene:
         self.interact = self.find_interaction()
         self._check_goal()
         self._check_lose()
+        if self.ending:
+            self.eventos.entrevista = None
         self.update_camera(dt)
 
     def update_camera(self, dt):
@@ -401,6 +403,9 @@ class PlayScene:
     def _update_monsters(self, dt):
         p = self.player
         for m in self.monsters:
+            if not m.alive:
+                self._monster_defeated(m)
+                continue
             m.update(dt, self.world, p)
             d = math.hypot(m.x - p.x, m.y - p.y)
             if d < m.radius + p.radius and m.stun <= 0:
@@ -418,8 +423,6 @@ class PlayScene:
                 self.audio.play("gong")
                 who = "¡EL TIGRE" if m.tiger else "¡Un monstruo"
                 self.toast(f"{who} le contó el rumor al rector! ({min(self.meter, 3)}/3)", 4, (255, 120, 120))
-            elif not m.alive:
-                self._monster_defeated(m)
         self.monsters = [m for m in self.monsters if m.alive]
 
     def _monster_defeated(self, m):
