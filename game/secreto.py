@@ -105,5 +105,5 @@ class Secreto:
                 continue
             if s.speech:
                 ui.bubble(surf, self.play.fonts, s.speech[0], pr[0], pr[1] - 14, s.speech[1], 13)
-            if cerca_nombres:
+            if cerca_nombres and s is self.alumnos[0]:       # solo Rydel, para no llamar la atención
                 ui.text(surf, self.play.fonts, s.nombre, (pr[0], pr[1] - 2), 12, (255, 255, 255), True, "midbottom")
