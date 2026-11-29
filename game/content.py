@@ -141,5 +141,18 @@ MONTOYA_INTRO = [
 ]
 MONTOYA_BIEN = ["¡Excelente! Así piensa un ingeniero.", "¡Muy bien! Eso hay que difundirlo."]
 MONTOYA_MAL = ["Mmm... verifique sus fuentes, joven.", "Uy, eso no está bien. A investigar."]
+MONTOYA_CALLADO = "¿Nada? Bueno... igual lo subo al canal."
+
+# --- Evento secreto: el grupo de las fijas falsas --------------------------------
+CLASE = ["Rydel", "Dylan", "Cesar", "Yisak", "Shordi"]
+FIJAS_NERVIOSOS = [
+    "¿Esto es fija?", "Estoy seguro que vendrá esto...", "Tengo miedo de jalar",
+    "Dicen que viene el problema 3, ¿no?", "Ya me lo aprendí... creo", "¿Y si toman lo del ciclo pasado?",
+    "Si jalo, me quedo un ciclo más",
+]
+FIJAS_GRACIAS = ["¡Gracias, Chais!", "¡Ahora sí estudio lo correcto!", "¡Estas sí son fijas!",
+                 "Nos vemos en el examen", "¡Te debemos una!"]
+RYDEL_PISTA = "Rydel: «¡Gracias, causa! Ve Donde Willy y dile que vas de parte de Rydel. Tiene algo para ti.»"
+WILLY_DORADO = "Chais: «Me manda Rydel.»  Willy: «¡Ah, el de las fijas! Toma, invita la casa: un Hey Fit DORADO.»"
 
 MORAL ="Antes de reenviar, verifica: ENFEN · SENAMHI · INDECI"

@@ -1,0 +1,125 @@
+"""Canciones retro del juego (melodías propias, estilo consola de 8 bits).
+
+Cada momento del juego tiene candidatas; Musica usa la que diga ELEGIDAS.
+Duraciones en semicorcheas: cada compás suma 16.
+"""
+
+CANCIONES = {
+    # ---------------- 1. Campus alegre (fase 1) ----------------------------------------
+    "1a": {"titulo": "Mañana en la UNI", "bpm": 150, "swing": 0.2, "duty": 0.5,
+           "acordes": ["C", "Am", "F", "G", "C", "Am", "Dm G", "C"],
+           "melodia": "E5/2 G5/2 C6/3 B5/1 A5/2 G5/2 E5/4 | A5/2 C6/2 E6/4 D6/2 C6/2 A5/4 |"
+                      "F5/2 A5/2 C6/2 D6/2 C6/2 A5/2 F5/2 G5/2 | B5/4 D6/2 B5/2 G5/4 r/4 |"
+                      "E5/2 G5/2 C6/3 B5/1 A5/2 G5/2 E6/4 | E6/2 D6/2 C6/2 A5/2 C6/4 E6/4 |"
+                      "F6/2 E6/2 D6/2 C6/2 B5/2 A5/2 G5/2 B5/2 | C6/6 G5/2 C6/4 r/4",
+           "bajo": "bounce", "armonia": "stab", "bateria": "pop"},
+    "1b": {"titulo": "Paseo con Manchas", "bpm": 140, "duty": 0.25,
+           "acordes": ["F", "Bb", "C7", "F", "F", "Bb", "Gm C7", "F"],
+           "melodia": "C5/3 F5/3 A5/2 r/2 A5/2 G5/2 F5/2 | D5/3 F5/3 Bb5/2 r/2 Bb5/2 A5/2 G5/2 |"
+                      "E5/3 G5/3 C6/2 r/2 Bb5/2 A5/2 G5/2 | A5/6 F5/2 C5/2 D5/2 E5/4 |"
+                      "F5/3 A5/3 C6/2 r/2 C6/2 D6/2 C6/2 | Bb5/3 D6/3 F6/2 r/2 F6/2 E6/2 D6/2 |"
+                      "G5/2 Bb5/2 D6/2 C6/2 E5/2 G5/2 Bb5/2 A5/2 | F5/8 r/4 C5/2 E5/2",
+           "bajo": "calypso", "armonia": "stab", "bateria": "calypso"},
+    "1c": {"titulo": "Cachimbo feliz", "bpm": 165, "duty": 0.5,
+           "acordes": ["G", "Em", "C", "D", "G", "Em", "C D", "G"],
+           "melodia": "D5/2 G5/2 B5/2 D6/2 B5/2 G5/2 A5/2 B5/2 | G5/2 E5/2 G5/2 B5/2 E6/4 D6/4 |"
+                      "C6/2 B5/2 A5/2 G5/2 E5/4 G5/4 | F#5/2 A5/2 D6/2 F#6/2 E6/4 D6/4 |"
+                      "D6/2 B5/2 G5/2 B5/2 D6/2 G6/2 F#6/2 G6/2 | E6/4 B5/4 G5/2 B5/2 E6/4 |"
+                      "C6/2 E6/2 G6/4 A6/2 F#6/2 D6/4 | G6/4 D6/2 B5/2 G5/4 r/4",
+           "bajo": "drive", "armonia": "arp16", "bateria": "drive"},
+
+    # ---------------- 2. Groove misterioso (fase 2) -------------------------------------
+    "2a": {"titulo": "Pasillos", "bpm": 118, "swing": 0.12, "duty": 0.25,
+           "acordes": ["Am", "Am", "D", "D", "Am", "Am", "F G", "Am"],
+           "melodia": "r/4 E5/2 r/2 G5/2 A5/2 r/4 | C6/2 B5/2 A5/2 G5/4 E5/2 r/4 |"
+                      "r/4 F#5/2 r/2 A5/2 D6/2 r/4 | C6/2 A5/2 F#5/2 E5/4 D5/2 r/4 |"
+                      "r/4 E5/2 r/2 G5/2 A5/2 C6/2 D6/2 | E6/4 D6/2 C6/2 A5/6 r/2 |"
+                      "F5/2 A5/2 C6/4 D6/2 B5/2 G5/4 | A5/8 r/8",
+           "bajo": "groove", "armonia": "echo", "bateria": "groove"},
+    "2b": {"titulo": "Algo se escucha", "bpm": 126, "duty": 0.5,
+           "acordes": ["Dm", "Gm", "A7", "Dm", "Bb", "Gm", "Edim A7", "Dm"],
+           "melodia": "D5/3 F5/1 A5/4 G5/2 F5/2 E5/4 | D5/3 G5/1 Bb5/4 A5/2 G5/2 F5/4 |"
+                      "E5/2 C#5/2 E5/2 G5/2 A5/4 r/4 | F5/2 E5/2 D5/4 A4/2 C#5/2 D5/4 |"
+                      "D6/3 C6/1 Bb5/4 F5/4 D5/4 | G5/3 A5/1 Bb5/4 D6/4 C6/4 |"
+                      "Bb5/2 G5/2 E5/4 A5/2 G5/2 C#5/4 | D5/8 r/8",
+           "bajo": "walk", "armonia": "pad", "bateria": "tick"},
+    "2c": {"titulo": "Rumor en el aire", "bpm": 112, "duty": 0.125,
+           "acordes": ["Em", "F", "Em", "F", "Em", "F", "G F", "Em"],
+           "melodia": "B5/6 C6/2 B5/4 G5/4 | A5/6 G5/2 F5/4 E5/4 | B5/2 C6/2 D6/2 E6/2 D6/4 B5/4 |"
+                      "C6/6 B5/2 A5/4 r/4 | E6/6 F6/2 E6/4 D6/4 | C6/6 B5/2 A5/4 G5/4 |"
+                      "B5/2 D6/2 G6/4 F6/2 C6/2 A5/4 | B5/12 r/4",
+           "bajo": "ostinato", "armonia": "arp8", "bateria": "sparse"},
+
+    # ---------------- 3. Rumor tenso (fase 3; su versión rápida es el «apuro») ---------
+    "3a": {"titulo": "Cuenta regresiva", "bpm": 158, "duty": 0.5,
+           "acordes": ["Cm", "Ab", "Bb", "G", "Cm", "Ab", "Fm G7", "Cm"],
+           "melodia": "G5/2 C6/2 Eb6/2 G6/2 F6/2 Eb6/2 D6/2 C6/2 | Eb6/4 C6/2 Ab5/2 C6/4 Eb6/4 |"
+                      "D6/4 Bb5/2 F5/2 Bb5/2 D6/2 F6/4 | D6/2 B5/2 G5/2 B5/2 D6/4 G6/4 |"
+                      "G6/2 F6/2 Eb6/2 D6/2 C6/2 D6/2 Eb6/2 G6/2 | Ab6/4 G6/2 F6/2 Eb6/4 C6/4 |"
+                      "F6/2 Eb6/2 C6/2 Ab5/2 B5/2 D6/2 F6/2 G6/2 | C6/8 G5/2 C6/2 r/4",
+           "bajo": "drive", "armonia": "arp16", "bateria": "drive"},
+    "3b": {"titulo": "Persecución", "bpm": 172, "duty": 0.25,
+           "acordes": ["Em", "C", "D", "B7", "Em", "C", "Am B7", "Em"],
+           "melodia": "E5/2 G5/2 B5/2 E6/4 D6/2 B5/4 | C6/2 E6/2 G6/4 E6/2 C6/2 G5/4 |"
+                      "D6/2 F#6/2 A6/4 F#6/2 D6/2 A5/4 | B5/4 D#6/4 F#6/4 A6/4 |"
+                      "G6/2 F#6/2 E6/2 B5/2 G6/2 F#6/2 E6/2 B5/2 | C6/2 E6/2 G6/2 C7/2 B6/4 G6/4 |"
+                      "A6/2 E6/2 C6/2 A5/2 B5/2 D#6/2 F#6/2 A6/2 | G6/4 F#6/4 E6/4 r/4",
+           "bajo": "gallop", "armonia": "stab", "bateria": "gallop"},
+    "3c": {"titulo": "Se viene el examen", "bpm": 148, "duty": 0.5,
+           "acordes": ["Gm", "Eb", "Cm", "D", "Gm", "Eb", "Cm D", "Gm"],
+           "melodia": "D5/4 G5/4 Bb5/4 A5/2 G5/2 | Bb5/4 G5/2 Eb5/2 G5/4 Bb5/4 |"
+                      "C6/4 Eb6/4 D6/2 C6/2 Bb5/2 G5/2 | A5/4 F#5/4 D5/4 r/4 |"
+                      "G5/2 Bb5/2 D6/4 D6/2 Eb6/2 D6/4 | G6/4 Eb6/4 Bb5/4 G5/4 |"
+                      "C6/2 Eb6/2 G6/4 F#6/2 D6/2 A5/4 | G5/8 D5/4 G5/4",
+           "bajo": "drive", "armonia": "arp8", "bateria": "tick"},
+
+    # ---------------- 4. El Tigre (jefe) -----------------------------------------------
+    "4a": {"titulo": "Fortaleza", "bpm": 136, "duty": 0.5,
+           "acordes": ["Cm", "Db", "Cm", "Bdim", "Cm", "Db", "Ab G", "Cm"],
+           "melodia": "C6/2 r/2 C6/2 r/2 Eb6/2 D6/2 C#6/4 | Db6/2 r/2 Db6/2 r/2 F6/2 Eb6/2 D6/4 |"
+                      "C6/2 Eb6/2 G6/2 F#6/2 G6/2 Ab6/2 G6/4 | F6/2 D6/2 B5/2 Ab5/2 B5/4 G5/4 |"
+                      "C6/2 G6/2 F#6/2 G6/2 C7/4 B6/4 | Bb6/2 Ab6/2 F6/2 Db6/2 Ab6/4 F6/4 |"
+                      "Eb6/2 C6/2 Ab5/2 Eb6/2 D6/2 B5/2 G5/2 B5/2 | C6/12 r/4",
+           "bajo": "pulso", "armonia": "pad", "bateria": "march"},
+    "4b": {"titulo": "Rugido", "bpm": 150, "duty": 0.25,
+           "acordes": ["Dm", "Dm", "Bb", "A", "Dm", "Dm", "Bb A", "Dm"],
+           "melodia": "D5/2 F5/2 A5/2 G#5/2 A5/4 D6/4 | C6/2 A5/2 G#5/2 F5/2 D5/4 r/4 |"
+                      "Bb5/2 D6/2 F6/2 E6/2 D6/4 Bb5/4 | A5/2 C#6/2 E6/2 G6/2 F6/4 E6/4 |"
+                      "D6/2 r/2 D6/2 F6/2 G#6/4 A6/4 | G6/2 F6/2 E6/2 C#6/2 D6/8 |"
+                      "Bb5/2 F6/2 D6/2 Bb5/2 A5/2 E6/2 C#6/2 A5/2 | D6/4 A5/4 D5/4 r/4",
+           "bajo": "riff", "armonia": "stab", "bateria": "boss"},
+    "4c": {"titulo": "Jefe final", "bpm": 168, "duty": 0.5,
+           "acordes": ["Am", "F", "Dm", "E", "Am", "F", "Dm E", "Am"],
+           "melodia": "A5/2 C6/2 E6/2 A6/2 G#6/2 A6/2 E6/4 | F6/2 E6/2 C6/2 A5/2 C6/4 F6/4 |"
+                      "D6/2 F6/2 A6/2 F6/2 D6/2 A5/2 D6/4 | E6/2 G#6/2 B6/2 G#6/2 E6/4 B5/4 |"
+                      "A6/2 E6/2 C6/2 A5/2 B5/2 C6/2 D6/2 E6/2 | F6/4 C6/2 A5/2 F6/2 G6/2 A6/4 |"
+                      "D6/2 F6/2 A6/2 G#6/2 B6/2 G#6/2 E6/2 D6/2 | A6/8 E6/4 r/4",
+           "bajo": "gallop", "armonia": "arp16", "bateria": "drive"},
+
+    # ---------------- 5. Hey Fit dorado (estrella) -------------------------------------
+    "5a": {"titulo": "Dorado", "bpm": 184, "duty": 0.5,
+           "acordes": ["C", "Bb", "C", "Bb"],
+           "melodia": "C6/2 C6/2 C6/2 D6/1 C6/1 r/2 E6/2 G6/4 | Bb5/2 Bb5/2 Bb5/2 C6/1 Bb5/1 r/2 D6/2 F6/4 |"
+                      "C6/2 E6/2 G6/2 C7/2 G6/2 E6/2 G6/2 C7/2 | Bb6/2 F6/2 D6/2 Bb5/2 D6/2 F6/2 Bb6/4",
+           "bajo": "bounce", "armonia": "arp16", "bateria": "drive"},
+    "5b": {"titulo": "Turbo", "bpm": 184, "duty": 0.25,
+           "acordes": ["G", "F", "G", "F"],
+           "melodia": "G5/1 B5/1 D6/1 G6/1 r/2 G6/2 F6/2 G6/2 A6/4 | F5/1 A5/1 C6/1 F6/1 r/2 F6/2 E6/2 F6/2 G6/4 |"
+                      "B6/2 A6/2 G6/2 D6/2 B6/2 A6/2 G6/2 D6/2 | A6/2 G6/2 F6/2 C6/2 F6/2 G6/2 A6/4",
+           "bajo": "drive", "armonia": "stab", "bateria": "pop"},
+    "5c": {"titulo": "Brillo", "bpm": 176, "duty": 0.5,
+           "acordes": ["E", "C#m", "A", "B"],
+           "melodia": "E6/1 G#6/1 B6/1 E7/1 B6/1 G#6/1 E6/2 r/2 E6/2 F#6/2 G#6/2 |"
+                      "C#6/1 E6/1 G#6/1 C#7/1 G#6/1 E6/1 C#6/2 r/2 C#6/2 D#6/2 E6/2 |"
+                      "A5/1 C#6/1 E6/1 A6/1 E6/1 C#6/1 A5/2 r/2 A6/2 G#6/2 F#6/2 |"
+                      "B5/2 D#6/2 F#6/2 B6/2 A6/2 F#6/2 D#6/4",
+           "bajo": "gallop", "armonia": "arp16", "bateria": "drive"},
+}
+
+MOMENTOS = {
+    "1": "Campus alegre (fase 1)", "2": "Groove misterioso (fase 2)", "3": "Rumor tenso (fase 3)",
+    "4": "El Tigre (jefe)", "5": "Hey Fit dorado",
+}
+
+# canción que usa el juego en cada momento (se cambia cuando el equipo escoja)
+ELEGIDAS = {"tigre": "4a", "dorado": "5a", "apuro": "3a"}

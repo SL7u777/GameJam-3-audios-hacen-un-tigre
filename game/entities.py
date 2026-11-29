@@ -60,12 +60,15 @@ class Player(Entity):
         self.riding = None
         self.vaquita_blessing = False
         self.lento = 1.0
+        self.dorado = 0.0            # Hey Fit dorado activo (segundos)
+        self.dorados = 0             # Hey Fit dorados guardados
 
     def update(self, dt, move, world):
         self.tick_speech(dt)
         self.shoot_cd = max(0.0, self.shoot_cd - dt)
         self.hurt_t = max(0.0, self.hurt_t - dt)
         self.boost_t = max(0.0, self.boost_t - dt)
+        self.dorado = max(0.0, self.dorado - dt)
         if self.riding:
             self.x, self.y = self.riding.x, self.riding.y
             self.moving = False
@@ -78,12 +81,13 @@ class Player(Entity):
             self.facing = (mx, my)
             if mx:
                 self.flip = mx < 0
-            speed = S.PLAYER_SPEED * (S.HEYFIT_BOOST_MULT if self.boost_t > 0 else 1.0) * self.lento
+            mult = S.DORADO_VEL if self.dorado > 0 else (S.HEYFIT_BOOST_MULT if self.boost_t > 0 else 1.0)
+            speed = S.PLAYER_SPEED * mult * self.lento
             self.x, self.y = world.move(self.x, self.y, mx * speed * dt, my * speed * dt, self.radius)
-            self.anim_t += dt * (1.6 if self.boost_t > 0 else 1.0)
+            self.anim_t += dt * (1.6 if mult > 1 else 1.0)
 
     def damage(self, amount):
-        if self.riding:
+        if self.riding or self.dorado > 0:
             return
         self.hp = max(0.0, self.hp - amount)
         self.hurt_t = 0.25

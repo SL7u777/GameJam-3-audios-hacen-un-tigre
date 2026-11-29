@@ -64,7 +64,10 @@ MONSTER_SPEED = 46
 MONSTER_CHASE_RANGE = 200
 MONSTER_DAMAGE_PER_SEC = 15
 TIGER_HP = 360
-TIGER_SPEED = 44
+TIGER_SPEED = 55
+TIGRE_GOLPE = 20         # el Tigre es sólido: si lo tocas te empuja y te quita esto
+TIGRE_EMPUJE = 45
+TIGRE_GOLPE_CD = 0.8
 RECTOR_METER_MAX = 3
 # tipos de monstruo (desde la 1:00 pm): probabilidad de cada uno al fusionarse
 PROB_VOZ = 0.35
@@ -85,6 +88,13 @@ MANCHAS_BARK_COOLDOWN = 4.5
 MANCHAS_BARK_RADIUS = 110
 WILLY_COOLDOWN = 25.0
 COPIER_COOLDOWN = 15.0
+
+# --- Evento secreto: las fijas falsas -----------------------------------------------
+FIJAS_COSTO_VIDA = 30
+FIJAS_COSTO_PLANCHAS = 0.9
+DORADO_TIEMPO = 8.0          # Hey Fit dorado: como la estrella de los juegos retro
+DORADO_VEL = 1.6
+DORADO_DANO_TIGRE = 90       # por segundo mientras lo atraviesas
 
 # --- Burrita (bus UNI) --------------------------------------------------------------
 BUS_SPEED = 260

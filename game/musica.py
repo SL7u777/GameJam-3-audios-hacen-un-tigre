@@ -10,6 +10,9 @@ import os
 import numpy as np
 import pygame
 
+from . import chip
+from .canciones import CANCIONES, ELEGIDAS
+
 CARPETA = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets", "musica")
 NOMBRES = ("titulo", "fase1", "fase2", "fase3")
 CAPAS = {"titulo": 0, "fase1": 0, "fase2": 1, "fase3": 2}
@@ -44,6 +47,34 @@ class Musica:
                     break
         pygame.mixer.set_reserved(1)
         self.canal = pygame.mixer.Channel(0)
+        try:
+            for nombre in list(ELEGIDAS) + (["apuro2"] if "apuro" in ELEGIDAS else []):
+                self._chip(nombre)
+        except Exception:
+            pass
+
+    def _chip(self, nombre):
+        """Loop de la canción retro elegida para ese momento (en caché)."""
+        if nombre not in self.loops:
+            base = "apuro" if nombre == "apuro2" else nombre
+            c = CANCIONES[ELEGIDAS[base]]
+            if base == "apuro":
+                audio = chip.render(c, tempo=1.3, transp=1, vueltas=4)
+                if nombre == "apuro":
+                    audio = np.concatenate([chip.jingle_apuro(c), audio])
+            else:
+                audio = chip.render(c, vueltas=2)
+            self.loops[nombre] = self._a_sonido(audio)
+        return self.loops[nombre]
+
+    def _a_sonido(self, audio):
+        if self.rate != chip.RATE:
+            x = np.linspace(0, len(audio) - 1, int(len(audio) * self.rate / chip.RATE))
+            audio = np.interp(x, np.arange(len(audio)), audio).astype(np.float32)
+        datos = (audio * 0.8 * 32767).astype(np.int16)
+        if self.canales > 1:
+            datos = np.repeat(datos[:, None], self.canales, axis=1)
+        return pygame.sndarray.make_sound(np.ascontiguousarray(datos))
 
     # ------------------------------------------------------------------
     def poner(self, nombre, volumen=0.55, forzar=False):
@@ -58,11 +89,15 @@ class Musica:
                 pygame.mixer.music.play(-1, fade_ms=800)
             else:
                 pygame.mixer.music.fadeout(600)
-                clave = (nombre, self.estilo)
-                if clave not in self.loops:
-                    self.loops[clave] = self._sintetizar(nombre, self.estilo)
+                if ("apuro" if nombre == "apuro2" else nombre) in ELEGIDAS:
+                    sonido = self._chip(nombre)
+                else:
+                    clave = (nombre, self.estilo)
+                    if clave not in self.loops:
+                        self.loops[clave] = self._sintetizar(nombre, self.estilo)
+                    sonido = self.loops[clave]
                 self.canal.set_volume(volumen)
-                self.canal.play(self.loops[clave], loops=-1, fade_ms=500)
+                self.canal.play(sonido, loops=-1, fade_ms=300)
         except Exception:
             self.ok = False
 

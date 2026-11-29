@@ -320,6 +320,16 @@ class EndScene(Scene):
         elif ev.key in (pygame.K_RETURN, pygame.K_ESCAPE, pygame.K_KP_ENTER):
             self.app.go_title()
 
+    def _clase(self, surf, f, sp):
+        """Final secreto: los compañeros que salvaste celebran detrás de Chais."""
+        puestos = [(-62, 140), (88, 126), (178, 140), (268, 128), (358, 142)]
+        for i, (nombre, (dx, y)) in enumerate(zip(C.CLASE, puestos)):
+            salto = abs(math.sin(self.t * 5 + i * 1.3)) * 10
+            img = pygame.transform.scale(sp.students[(i * 5 + 2) % 12][int(self.t * 4 + i) % 2], (64, 110))
+            x = S.WIDTH // 2 + 120 + dx
+            surf.blit(img, (x, y - salto))
+            ui.text(surf, f, nombre, (x + 32, y - salto - 2), 13, (220, 255, 220), True, "midbottom")
+
     def _burra(self, surf, f):
         """La burrita espera, arranca con Chais... y el capibara la persigue."""
         c = self.t - 1.2
@@ -377,6 +387,9 @@ class EndScene(Scene):
                 ui.text(surf, f, "APROBADO", (stamp.centerx, stamp.centery + 30), 24, (200, 30, 30), True, "center",
                         shadow=False)
             title, color = "¡CHAIS APROBÓ!", (150, 255, 180)
+            if self.stats.get("clase"):
+                title = "¡CHAIS Y SU CLASE APROBARON!"
+                self._clase(surf, f, sp)
             img = pygame.transform.scale(sp.chais[int(self.t * 4) % 2], (90, 155))
             surf.blit(img, (S.WIDTH // 2 + 120, 150))
             dog = pygame.transform.scale(sp.manchas[int(self.t * 4) % 2], (70, 50))
@@ -394,7 +407,8 @@ class EndScene(Scene):
                           "monstruo", 13)
             title, color = "PERDISTE", (255, 140, 140)
         x0 = S.WIDTH // 2 + 70
-        ui.text(surf, f, title, (x0 + 230, 70) if self.win else (x0 + 230, 120), 50, color, True, "center")
+        ui.text(surf, f, title, (x0 + 230, 70) if self.win else (x0 + 230, 120), 50 if len(title) < 20 else 34,
+                color, True, "center")
         font = f.get(20)
         y = 330 if self.win else 190
         for ln in ui.wrap(self.REASONS[self.reason], font, 500):

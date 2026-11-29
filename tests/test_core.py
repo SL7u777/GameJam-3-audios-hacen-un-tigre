@@ -246,6 +246,111 @@ def test_interview_right_answer_gives_truth():
     assert play.time - t0 < 1.0
 
 
+def _entrevista(play, respuesta):
+    from game import content as C
+    play.time = S.PLAY_SECONDS * 0.4
+    play.eventos.pendientes = [(0.0, C.ENTREVISTAS[0])]
+    play.update(1 / 60)
+    e = play.eventos.entrevista
+    if respuesta == "mal":
+        play.eventos.responder((e["ok"] + 1) % 3)
+    for _ in range(60 * 11):
+        play.update(1 / 60)
+        if play.eventos.entrevista is None:
+            break
+
+
+def test_interview_wrong_answer_spawns_three_believers():
+    play = _empty_play()
+    _entrevista(play, "mal")
+    creen = [s for s in play.students if s.state == BELIEVER]
+    assert len(creen) == 3
+    assert all(math.hypot(s.x - play.player.x, s.y - play.player.y) < 250 for s in creen)
+
+
+def test_interview_silence_spawns_captura_monster():
+    play = _empty_play()
+    _entrevista(play, "callado")
+    assert len(play.monsters) == 1 and play.monsters[0].tipo == "captura"
+
+
+def test_tiger_is_solid_and_pushes():
+    play = _empty_play()
+    play.player.x, play.player.y = 760, 1500
+    t = Monster(760, 1470, 6, tiger=True)
+    play.monsters.append(t)
+    play.update(1 / 60)
+    p = play.player
+    assert p.hp == S.PLAYER_MAX_HP - S.TIGRE_GOLPE
+    assert math.hypot(t.x - p.x, t.y - p.y) >= t.radius + p.radius
+    for _ in range(10):
+        play.update(1 / 60)
+    assert p.hp == S.PLAYER_MAX_HP - S.TIGRE_GOLPE      # espera entre golpes
+
+
+def test_secret_event_gives_golden_heyfit_and_class_ending():
+    from game.secreto import CENTRO
+    play = _empty_play()
+    p = play.player
+    p.ammo = 20
+    p.x, p.y = CENTRO[0], CENTRO[1] + 60
+    play.update(1 / 60)
+    assert play.interact and play.interact[1] == "fijas"
+    play.do_interact()
+    assert p.max_hp == S.PLAYER_MAX_HP - S.FIJAS_COSTO_VIDA and p.hp <= p.max_hp and p.ammo == 2
+    play.do_interact()                                   # volver a hablar no cobra de nuevo
+    assert p.max_hp == S.PLAYER_MAX_HP - S.FIJAS_COSTO_VIDA
+    p.x, p.y = POI["willy"][0], POI["willy"][1] + 40
+    play.update(1 / 60)
+    play.do_interact()
+    assert p.dorados == 1
+    play.usar_dorado()
+    assert p.dorado > 0 and p.dorados == 0
+    t = Monster(p.x, p.y, 6, tiger=True)
+    m = Monster(p.x + 5, p.y, 3)
+    play.monsters += [t, m]
+    hp = p.hp
+    for _ in range(30):
+        play.update(1 / 60)
+    assert p.hp == hp and t.hp < t.max_hp and m not in play.monsters
+    p.sources = {"ENFEN", "SENAMHI", "INDECI"}
+    p.x, p.y = GOAL
+    play.monsters.clear()
+    play.update(1 / 60)
+    assert play.ending["win"] and play.stats["clase"]
+
+
+def test_music_priority_and_hurry_up():
+    from game.play import APURO
+    play = _empty_play()
+    play.update(1 / 60)
+    assert play._musica[0] == "fase1"
+    play.rumor.tiger_spawned = True
+    play.eventos.pendientes.clear()
+    play.time = APURO * S.PLAY_SECONDS
+    play.update(1 / 60)
+    play.update(1 / 60)
+    assert play._musica[0] == "apuro"
+    play.player.dorado = 2.0
+    play.update(1 / 60)
+    assert play._musica[0] == "dorado"
+    play.player.dorado = 0.0
+    play.update(1 / 60)
+    assert play._musica[0] == "apuro2"           # sin repetir el aviso
+    play.monsters.append(Monster(play.player.x + 300, play.player.y, 6, tiger=True))
+    play.update(1 / 60)
+    assert play._musica[0] == "tigre"
+
+
+def test_retro_songs_have_full_bars():
+    from game import chip
+    from game.canciones import CANCIONES, ELEGIDAS
+    for cid, c in CANCIONES.items():
+        _, pasos = chip.melodia(c["melodia"])
+        assert pasos == 16 * len(c["acordes"]), cid
+    assert all(v in CANCIONES for v in ELEGIDAS.values())
+
+
 def test_avisos_en_cola_se_dibujan_y_se_vacian():
     play = _empty_play()
     for i in range(6):

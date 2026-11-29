@@ -66,6 +66,7 @@ tiene que juntar las tres **fuentes oficiales** (ENFEN, SENAMHI e INDECI) y desm
 - **Texturas en PNG** (`assets/texturas`): pasto, asfalto, tierra, vereda, adoquín, concreto, ladrillo y techo se cargan con `pygame.image.load` y se repiten en mosaico, igual que la textura `crate.png` de los ejemplos de clase. Las de concreto, ladrillo y techo se usan como mapa de detalle y se tiñen con el color de cada edificio. Se generan con `python tools/generar_texturas.py` (mosaicos sin costura con ruido periódico) y se pueden reemplazar por PNG dibujados a mano; si falta alguna, el juego la genera al iniciar.
 - **Sonidos sintetizados** al cargar el juego, sin archivos de audio.
 - **Música por fases** (`game/musica.py`): si hay archivos en `assets/musica` (`titulo`, `fase1`, `fase2`, `fase3`) se usan esos; si no, se sintetiza un loop chiptune que se acelera a la 1:00 y a las 2:00 pm.
+- **Música retro con melodías propias** (`game/chip.py`, `game/canciones.py`): un sintetizador de 4 canales como las consolas de 8 bits (dos pulsos, triángulo escalonado y ruido LFSR). Las canciones son datos (acordes + melodía en semicorcheas). Suena un tema cuando el Tigre está cerca, otro con el Hey Fit dorado, y a las 2:30 pm un aviso y la versión rápida («¡apúrate!»). `python tools/generar_canciones.py` exporta las candidatas a WAV.
 
 ## Instalación y ejecución
 
@@ -91,7 +92,10 @@ game/
   rumor.py           Sistema del rumor: contagio, audios reenviados, fusión en monstruos
   eventos.py         Cola del comedor, llegada de la burra y entrevista de Montoya
   textures.py        Texturas procedurales y suelo en perspectiva («modo 7»)
-  musica.py          Música por fases (archivos o loop sintetizado)
+  musica.py          Música por fases y por situación (Tigre, Hey Fit dorado, apuro)
+  chip.py            Sintetizador retro de 4 canales (pulso, pulso, triángulo, ruido)
+  canciones.py       Canciones retro como datos y cuál usa el juego en cada momento
+  secreto.py         Evento secreto (el grupo de las fijas falsas)
   play.py            Escena de juego: reglas, interacción, victoria y derrota, dibujo
   hud.py             HUD y minimapa 2D
   scenes.py          Título, intro tipo novela, tutorial y pantallas finales
@@ -100,6 +104,8 @@ game/
   ui.py              Fuentes, globos de diálogo y paneles
 tests/test_core.py   Pruebas automáticas (incluye un bot que juega partidas completas)
 tools/screenshots.py Genera capturas de todas las escenas sin abrir ventana
+tools/generar_texturas.py   Genera las texturas PNG sin costura
+tools/generar_canciones.py  Exporta las canciones candidatas a WAV
 ```
 
 Flujo de escenas: `Título → Intro (5 viñetas) → Tutorial → Juego → Victoria / Derrota`.

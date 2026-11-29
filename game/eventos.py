@@ -8,7 +8,7 @@ from . import content as C
 from . import settings as S
 from . import ui
 from .engine3d import blit_billboard, draw_shadow
-from .entities import BELIEVER, Student
+from .entities import BELIEVER, Monster, Student
 from .rumor import RumorSystem
 
 ALMUERZO = (30 / 180, 90 / 180)          # 12:30 pm a 1:30 pm
@@ -149,26 +149,63 @@ class Eventos:
             play.audio.play("source")
         else:
             e["linea"] = play.rnd.choice(C.MONTOYA_MAL)
-            cerca = sorted((s for s in play.students if s.state != BELIEVER and s.immune <= 0),
-                           key=lambda s: math.hypot(s.x - p.x, s.y - p.y))[:2]
-            for s in cerca:
-                s.believe()
             play.audio.play("hurt")
 
     def update_entrevista(self, dt):
         e = self.entrevista
         e["t"] += dt
         if e["res"] is None and e["t"] > S.ENTREVISTA_TIEMPO:
-            e["res"], e["t"], e["linea"] = False, 0.0, "Bueno, otro día será. ¡Éxitos en su examen!"
+            e["res"], e["t"], e["linea"] = False, 0.0, C.MONTOYA_CALLADO
+            self.play.audio.play("hurt")
         elif e["res"] is not None and e["t"] > 2.6:
             play, p = self.play, self.play.player
             if e["elegida"] is not None and e["res"]:
                 play.toast("¡La entrevista se hizo viral! La gente verifica antes de reenviar. +1 VERDAD [Q]",
                            4.5, (150, 220, 255))
             elif e["elegida"] is not None:
-                play.toast("Tu respuesta se volvió meme... y el rumor sigue corriendo.", 4, (255, 170, 170))
+                self._meme()
+            else:
+                self._captura()
             self.montoya = [p.x + 45, p.y + 5, 3.0]
             self.entrevista = None
+
+    def _junto_a_chais(self, dist, r=12):
+        play, p = self.play, self.play.player
+        for k in range(12):
+            # hacia el sur (más cerca de la cámara) para que se vean bien
+            a = math.pi / 2 + play.rnd.uniform(-1.0, 1.0) * (1 + k / 4)
+            x, y = play.world.nearest_free(p.x + math.cos(a) * dist, p.y + math.sin(a) * dist, r)
+            if not play.world.blocked(x, y, r):
+                return x, y
+        return play.world.nearest_free(p.x, p.y + dist, r)
+
+    def _meme(self):
+        """Respuesta mala: 3 que vieron el video lo creen y llegan juntos."""
+        play = self.play
+        cx, cy = self._junto_a_chais(120)
+        for i in range(3):
+            a = i / 3 * math.tau
+            x, y = play.world.nearest_free(cx + math.cos(a) * 16, cy + math.sin(a) * 16, 10)
+            s = Student(x, y, play.rnd.randrange(12), play.rnd)
+            s.believe()
+            s.speech = None
+            if i == 0:
+                s.say("¡Vi tu video!", "rumor", 2.0)
+            play.students.append(s)
+        play.toast("Tu respuesta se volvió meme: 3 estudiantes creyeron el rumor. ¡Desmiéntelos antes que se junten!",
+                   4.5, (255, 170, 170))
+
+    def _captura(self):
+        """No responder: Montoya sube el video igual y una captura se vuelve monstruo."""
+        play = self.play
+        x, y = self._junto_a_chais(150, 14)
+        m = Monster(x, y, 3, tipo="captura")
+        m.stun = 1.5
+        m.say("¡Tengo tu pantallazo!", "monstruo", 2.2)
+        play.monsters.append(m)
+        play.audio.play("monster")
+        play.toast("Te quedaste callado... Montoya subió el video igual y una CAPTURA se volvió monstruo.",
+                   4.5, (255, 150, 150))
 
     def handle_event(self, ev):
         if ev.type == pygame.KEYDOWN:
