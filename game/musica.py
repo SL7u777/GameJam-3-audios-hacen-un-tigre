@@ -3,7 +3,7 @@
 Si existen archivos en assets/musica (titulo, fase1, fase2, fase3 en .ogg,
 .wav o .mp3) se usan esos. Si no, se sintetiza un loop por fase: la misma
 idea musical, cada vez más rápida y con más capas. Hay varios estilos para
-escoger; la tecla N cambia de estilo durante el juego.
+escoger (Musica.estilo).
 """
 import os
 
@@ -32,7 +32,6 @@ class Musica:
         self.ok = pygame.mixer.get_init() is not None
         self.actual = None
         self.estilo = 0
-        self.aviso_t = 0.0
         self.archivos, self.loops = {}, {}
         if not self.ok:
             return
@@ -67,29 +66,12 @@ class Musica:
         except Exception:
             self.ok = False
 
-    def siguiente_estilo(self):
-        self.estilo = (self.estilo + 1) % len(ESTILOS)
-        self.aviso_t = 2.5
-        if self.actual:
-            self.poner(self.actual, forzar=True)
-
     def parar(self, ms=1200):
         if not self.ok:
             return
         self.actual = None
         self.canal.fadeout(ms)
         pygame.mixer.music.fadeout(ms)
-
-    def dibujar_aviso(self, surf, fonts, dt):
-        if self.aviso_t <= 0:
-            return
-        self.aviso_t -= dt
-        letra, nombre, _ = ESTILOS[self.estilo]
-        fuente = " (se usan tus archivos)" if self.actual in self.archivos else ""
-        img = fonts.get(16, True).render(f"Música {letra}: {nombre}{fuente}   [N] cambiar", True, (255, 240, 200))
-        r = img.get_rect(bottomright=(surf.get_width() - 16, surf.get_height() - 410))
-        pygame.draw.rect(surf, (30, 18, 24), r.inflate(16, 10), border_radius=8)
-        surf.blit(img, r)
 
     # ------------------------------------------------------------------
     def _sintetizar(self, nombre, estilo):

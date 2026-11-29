@@ -81,14 +81,14 @@ class Eventos:
                 s.believe()
                 s.say("¡Escuchen este audio!", "rumor", 2.5)
                 play.audio.play("seed")
-                play.toast("En la cola alguien puso el audio en altavoz...", 3, (180, 255, 190))
+                play.toast("En la cola alguien puso el audio en altavoz...", 3, (180, 255, 190), nivel="ambiente")
             if frac >= ALMUERZO[1]:
                 self.almuerzo = 2
                 play.rumor.foco = None
                 for s in vivos:
                     s.target = (s.x, s.y + 60)
                     s.wait = 0
-                play.toast("1:30 pm — Se acabó el almuerzo. La cola se dispersa.", 3)
+                play.toast("1:30 pm — Se acabó el almuerzo", 3, nivel="ambiente")
 
     def _burra(self, frac):
         play = self.play

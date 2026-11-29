@@ -255,39 +255,48 @@ class TutorialScene(Scene):
         surf.fill((28, 16, 22))
         f = self.fonts
         ui.text(surf, f, "CÓMO SE JUEGA", (S.WIDTH // 2, 50), 44, S.AMARILLO, True, "center")
-        ui.panel(surf, (70, 100, 560, 430))
-        ui.text(surf, f, "Controles", (95, 115), 26, (255, 255, 255), True)
+        ui.panel(surf, (70, 96, 560, 474))
+        ui.text(surf, f, "Controles", (95, 110), 26, (255, 255, 255), True)
         for i, (k, d) in enumerate(C.TUTORIAL):
-            y = 165 + i * 48
+            y = 160 + i * 50
             kr = pygame.Rect(95, y, 170, 36)
             pygame.draw.rect(surf, (235, 225, 205), kr, border_radius=6)
             pygame.draw.rect(surf, S.GUINDA, kr, 2, border_radius=6)
             ui.text(surf, f, k, kr.center, 17, (60, 20, 30), True, "center", shadow=False)
             ui.text(surf, f, d, (282, y + 8), 17, (240, 235, 225))
-        ui.panel(surf, (650, 100, 560, 430))
-        ui.text(surf, f, "Reglas", (675, 115), 26, (255, 255, 255), True)
-        y = 160
-        font = f.get(18)
+        ui.panel(surf, (650, 96, 560, 474))
+        ui.text(surf, f, "Reglas", (675, 110), 26, (255, 255, 255), True)
+        y = 150
+        font = f.get(17)
         for tip in C.TUTORIAL_TIPS:
             for ln in ui.wrap("• " + tip, font, 510):
                 surf.blit(font.render(ln, True, (240, 235, 225)), (675, y))
-                y += 26
-            y += 10
+                y += 23
+            y += 6
         sp = self.app.sprites
-        icons = [(sp.heyfit, "Hey Fit"), (sp.plancha_pack, "Planchas"), (sp.manchas[0], "Manchas"),
-                 (sp.monster[0], "Monstruo"), (sp.sources["ENFEN"], "Fuente")]
-        for i, (img, name) in enumerate(icons):
-            s = pygame.transform.scale(img, (int(img.get_width() * 44 / img.get_height()), 44))
-            x = 690 + i * 100
-            surf.blit(s, s.get_rect(midbottom=(x + 30, 490)))
-            ui.text(surf, f, name, (x + 30, 495), 13, (220, 220, 220), False, "midtop")
-        ui.panel(surf, (70, 550, 1140, 80), border=S.CHAT)
+        filas = [
+            [(sp.heyfit, "Hey Fit"), (sp.plancha_pack, "Planchas"), (sp.manchas[0], "Manchas"),
+             (sp.sources["ENFEN"], "Fuente")],
+            [(sp.monster[0], "Audio"), (sp.captura[0], "Captura"), (sp.nota_voz[0], "Nota de voz"),
+             (sp.tiger[0], "EL TIGRE")],
+        ]
+        ui.text(surf, f, "Monstruos del rumor:", (675, y + 78), 15, S.CHAT, True)
+        for fila, (img_h, base) in zip(filas, ((36, y + 46), (46, y + 150))):
+            for i, (img, name) in enumerate(fila):
+                esc = pygame.transform.scale(img, (int(img.get_width() * img_h / img.get_height()), img_h))
+                x = 735 + i * 125
+                surf.blit(esc, esc.get_rect(midbottom=(x, base)))
+                ui.text(surf, f, name, (x, base + 3), 13, (220, 220, 220), False, "midtop")
+        ui.panel(surf, (70, 582, 1140, 72), border=S.CHAT)
         ui.text(surf, f, "GANAS: llegas al Rectorado con ENFEN + SENAMHI + INDECI antes de las 3:00 pm.",
-                (95, 562), 19, (150, 255, 180), True)
+                (95, 590), 19, (150, 255, 180), True)
         ui.text(surf, f, "PIERDES: 3 monstruos llegan al rector, se acaba el tiempo o Chais se queda sin vida.",
-                (95, 594), 19, (255, 160, 160), True)
+                (95, 620), 19, (255, 160, 160), True)
         if int(self.t * 2) % 2 == 0:
-            ui.text(surf, f, "ENTER para empezar", (S.WIDTH // 2, 670), 28, S.AMARILLO, True, "center")
+            ui.text(surf, f, "ENTER para empezar", (S.WIDTH // 2, 688), 26, S.AMARILLO, True, "center")
+
+
+CARRIL_Y = 520
 
 
 class EndScene(Scene):
@@ -317,7 +326,7 @@ class EndScene(Scene):
         x = 230 + max(0.0, c) ** 2 * 95
         if x > S.WIDTH + 40:
             return self._capibara(surf, f, c)
-        x, y = int(x), S.HEIGHT - 196
+        x, y = int(x), CARRIL_Y
         pygame.draw.rect(surf, (245, 245, 240), (x, y, 240, 56), border_radius=8)
         pygame.draw.rect(surf, (170, 30, 40), (x, y + 38, 240, 12))
         pygame.draw.rect(surf, S.AMARILLO, (x, y + 34, 240, 4))
@@ -335,21 +344,22 @@ class EndScene(Scene):
     def _capibara(self, surf, f, c):
         if c < 0.4:
             return
-        y = S.HEIGHT - 196
+        y = CARRIL_Y
         rx = int(-90 + (c - 0.4) * 240)
         if rx > S.WIDTH:
             return
         paso = int(self.t * 8) % 2
         img = pygame.transform.scale(self.app.sprites.capibara[paso], (90, 57))
         surf.blit(img, (rx, y + 10 - paso * 3))
-        ui.bubble(surf, f, "¡Espérame, burrita!", rx + 50, y + 4, "normal", 14)
+        if 30 < rx < S.WIDTH - 140:
+            ui.bubble(surf, f, "¡Espérame, burrita!", rx + 50, y + 4, "normal", 14)
 
     def draw(self, surf):
         f, sp = self.fonts, self.app.sprites
         if self.win:
             surf.fill((24, 40, 30))
-            paper = pygame.Rect(0, 0, 460, 400)
-            paper.center = (S.WIDTH // 2 - 190, 300)
+            paper = pygame.Rect(0, 0, 460, 360)
+            paper.center = (S.WIDTH // 2 - 190, 270)
             pygame.draw.rect(surf, (255, 255, 250), paper)
             pygame.draw.rect(surf, (60, 60, 60), paper, 2)
             ui.text(surf, f, "UNIVERSIDAD NACIONAL DE INGENIERÍA", (paper.centerx, paper.y + 26), 16, S.GUINDA, True,
@@ -386,7 +396,7 @@ class EndScene(Scene):
         x0 = S.WIDTH // 2 + 70
         ui.text(surf, f, title, (x0 + 230, 70) if self.win else (x0 + 230, 120), 50, color, True, "center")
         font = f.get(20)
-        y = 360 if self.win else 190
+        y = 330 if self.win else 190
         for ln in ui.wrap(self.REASONS[self.reason], font, 500):
             ui.text(surf, f, ln, (x0, y), 20, (240, 235, 225))
             y += 28
