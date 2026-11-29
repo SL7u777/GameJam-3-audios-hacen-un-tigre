@@ -67,8 +67,8 @@ TIGER_HP = 360
 TIGER_SPEED = 44
 RECTOR_METER_MAX = 3
 # tipos de monstruo (desde la 1:00 pm): probabilidad de cada uno al fusionarse
-PROB_VOZ = 0.3
-PROB_CAPTURA = 0.35
+PROB_VOZ = 0.35
+PROB_CAPTURA = 0.4
 ALTAVOZ_CADA = 6.0
 ALTAVOZ_RADIO = 140
 

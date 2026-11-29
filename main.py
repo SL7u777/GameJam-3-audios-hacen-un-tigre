@@ -65,10 +65,13 @@ class App:
             for ev in pygame.event.get():
                 if ev.type == pygame.QUIT:
                     self.running = False
+                elif ev.type == pygame.KEYDOWN and ev.key == pygame.K_n:
+                    self.musica.siguiente_estilo()
                 else:
                     self.scene.handle_event(ev)
             self.scene.update(dt)
             self.scene.draw(self.screen)
+            self.musica.dibujar_aviso(self.screen, self.fonts, dt)
             pygame.display.flip()
         pygame.quit()
 

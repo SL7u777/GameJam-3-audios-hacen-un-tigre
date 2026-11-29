@@ -312,14 +312,11 @@ class EndScene(Scene):
             self.app.go_title()
 
     def _burra(self, surf, f):
-        """La burrita llega, se va... y alguien la persigue."""
-        c = (self.t - 0.6) % 9.0
-        if c < 1.5:
-            x = -260 + c / 1.5 * 490
-        elif c < 3.0:
-            x = 230
-        else:
-            x = 230 + (c - 3.0) ** 2 * 95
+        """La burrita espera, arranca con Chais... y el capibara la persigue."""
+        c = self.t - 1.2
+        x = 230 + max(0.0, c) ** 2 * 95
+        if x > S.WIDTH + 40:
+            return self._capibara(surf, f, c)
         x, y = int(x), S.HEIGHT - 196
         pygame.draw.rect(surf, (245, 245, 240), (x, y, 240, 56), border_radius=8)
         pygame.draw.rect(surf, (170, 30, 40), (x, y + 38, 240, 12))
@@ -330,13 +327,22 @@ class EndScene(Scene):
             pygame.draw.circle(surf, (30, 30, 34), (wx, y + 56), 11)
             pygame.draw.circle(surf, (150, 150, 155), (wx, y + 56), 4)
         ui.text(surf, f, "LA BURRITA", (x + 120, y - 14), 15, S.AMARILLO, True, "center")
-        if c > 3.2:
-            rx = int(-60 + (c - 3.2) * 210)
-            img = self.app.sprites.corredor[int(self.t * 8) % 2]
-            img = pygame.transform.scale(img, (60, 93))
-            surf.blit(img, (rx, y - 26 - (int(self.t * 8) % 2) * 4))
-            if -40 < rx < S.WIDTH:
-                ui.bubble(surf, f, "¡Espérame, burrita!", rx + 30, y - 30, "normal", 14)
+        if c < 0:
+            ui.text(surf, f, "Chais se va a casa en la burrita...", (x + 260, y + 20), 16, (200, 230, 210), False,
+                    "midleft")
+        self._capibara(surf, f, c)
+
+    def _capibara(self, surf, f, c):
+        if c < 0.4:
+            return
+        y = S.HEIGHT - 196
+        rx = int(-90 + (c - 0.4) * 240)
+        if rx > S.WIDTH:
+            return
+        paso = int(self.t * 8) % 2
+        img = pygame.transform.scale(self.app.sprites.capibara[paso], (90, 57))
+        surf.blit(img, (rx, y + 10 - paso * 3))
+        ui.bubble(surf, f, "¡Espérame, burrita!", rx + 50, y + 4, "normal", 14)
 
     def draw(self, surf):
         f, sp = self.fonts, self.app.sprites

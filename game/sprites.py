@@ -275,35 +275,23 @@ def nota_voz(frame=0):
     return _outline(s)
 
 
-def corredor(frame=0):
-    """Final: el estudiante que se quedó sin burrita (chompa negra, cerquillo)."""
-    s = _canvas(20, 31)
-    piel, pelo, chompa, jean = (196, 140, 104), (18, 16, 18), (38, 36, 40), (60, 66, 90)
-    if frame == 0:
-        pygame.draw.rect(s, jean, (4, 22, 4, 5))
-        pygame.draw.rect(s, jean, (12, 22, 4, 6))
-        pygame.draw.rect(s, (230, 230, 230), (1, 26, 6, 2))
-        pygame.draw.rect(s, (230, 230, 230), (13, 28, 6, 2))
-    else:
-        pygame.draw.rect(s, jean, (7, 22, 5, 7))
-        pygame.draw.rect(s, (230, 230, 230), (7, 28, 7, 2))
-        pygame.draw.rect(s, jean, (10, 22, 4, 4))
-    pygame.draw.rect(s, chompa, (5, 12, 11, 11))
-    for x, y in ((7, 15), (12, 18), (9, 20)):
-        s.set_at((x, y), (60, 58, 62))
-    brazo = (1, 13) if frame == 0 else (2, 16)
-    pygame.draw.rect(s, chompa, (brazo[0], brazo[1], 4, 3))
-    pygame.draw.rect(s, chompa, (15, 11 if frame == 0 else 14, 4, 3))
-    pygame.draw.rect(s, (20, 20, 24), (17, 8 if frame == 0 else 11, 3, 4))
-    pygame.draw.rect(s, piel, (7, 4, 8, 8))
-    pygame.draw.rect(s, pelo, (6, 1, 10, 4))
-    for x in range(6, 16, 2):
-        s.set_at((x, 0), pelo)
-    pygame.draw.rect(s, pelo, (7, 5, 7, 1))
-    pygame.draw.rect(s, pelo, (6, 4, 2, 4))
-    s.set_at((12, 7), OUTLINE)
-    s.set_at((14, 7), OUTLINE)
-    pygame.draw.line(s, (140, 80, 70), (11, 10), (13, 10))
+def capibara(frame=0):
+    """Final: el capibara que se quedó sin burrita."""
+    s = _canvas(30, 19)
+    pelo, oscuro, hocico = (156, 108, 66), (112, 76, 44), (92, 62, 38)
+    pasos = ((5, 1), (10, 0), (18, 1), (23, 0)) if frame == 0 else ((5, 0), (10, 1), (18, 0), (23, 1))
+    for lx, off in pasos:
+        pygame.draw.rect(s, oscuro, (lx, 13 + off, 3, 5 - off))
+    pygame.draw.rect(s, pelo, (2, 6, 21, 9), border_radius=4)
+    pygame.draw.rect(s, oscuro, (3, 13, 19, 2))
+    for x, y in ((6, 8), (11, 9), (15, 7), (9, 11)):
+        s.set_at((x, y), oscuro)
+    pygame.draw.rect(s, pelo, (19, 3, 10, 9), border_radius=2)
+    pygame.draw.rect(s, hocico, (25, 6, 5, 6), border_radius=1)
+    pygame.draw.rect(s, oscuro, (20, 2, 3, 2))
+    s.set_at((23, 6), OUTLINE)
+    s.set_at((28, 7), OUTLINE)
+    pygame.draw.line(s, (60, 40, 25), (26, 10), (29, 10))
     return _outline(s)
 
 
@@ -424,7 +412,7 @@ class SpriteBank:
         self.monster = [monster(0), monster(1)]
         self.captura = [captura(0), captura(1)]
         self.nota_voz = [nota_voz(0), nota_voz(1)]
-        self.corredor = [corredor(0), corredor(1)]
+        self.capibara = [capibara(0), capibara(1)]
         self.tiger = [tiger(0), tiger(1)]
         self.heyfit = heyfit()
         self.plancha_pack = plancha_pack()

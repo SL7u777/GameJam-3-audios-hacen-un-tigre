@@ -48,7 +48,7 @@ class PlayScene:
         self.stats = {"curados": 0, "monstruos": 0, "planchas": 0}
         self.look = [0.0, 40.0]
         self.shake = 0.0
-        self.cd = {"willy": 0.0, "copier": 0.0, "rector": 0.0, "ammo_msg": 0.0, "hurt_snd": 0.0}
+        self.cd = {"willy": 0.0, "copier": 0.0, "rector": 0.0, "ammo_msg": 0.0, "hurt_snd": 0.0, "lleno": 0.0}
         self.hint = None             # (fuente, tiempo) parpadea en el minimapa
         self.board_stop = None
         self.interact = None
@@ -474,6 +474,9 @@ class PlayScene:
                 self.audio.play("pickup")
             elif it.kind == "planchas":
                 if p.ammo >= S.PLAYER_MAX_AMMO:
+                    if self.cd["lleno"] <= 0:
+                        self.cd["lleno"] = 2.0
+                        self.float_text(p.x, p.y, 70, f"Planchas al máximo ({S.PLAYER_MAX_AMMO})", (255, 240, 180))
                     continue
                 p.ammo = min(S.PLAYER_MAX_AMMO, p.ammo + S.PLANCHA_PACK)
                 self.toast(f"Planchas de exámenes pasados +{S.PLANCHA_PACK}", 2.0)
