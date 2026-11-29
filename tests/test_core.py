@@ -298,6 +298,8 @@ def test_secret_event_gives_golden_heyfit_and_class_ending():
     assert play.interact and play.interact[1] == "fijas"
     play.do_interact()
     assert p.max_hp == S.PLAYER_MAX_HP - S.FIJAS_COSTO_VIDA and p.hp <= p.max_hp and p.ammo == 2
+    assert p.perdida == S.FIJAS_COSTO_VIDA and p.sacrificio_t > 0
+    play.draw(app().screen)
     play.do_interact()                                   # volver a hablar no cobra de nuevo
     assert p.max_hp == S.PLAYER_MAX_HP - S.FIJAS_COSTO_VIDA
     p.x, p.y = POI["willy"][0], POI["willy"][1] + 40

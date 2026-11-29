@@ -62,6 +62,8 @@ class Player(Entity):
         self.lento = 1.0
         self.dorado = 0.0            # Hey Fit dorado activo (segundos)
         self.dorados = 0             # Hey Fit dorados guardados
+        self.perdida = 0             # vida máxima sacrificada (se ve gris en la barra)
+        self.sacrificio_t = 0.0      # animación del sacrificio
 
     def update(self, dt, move, world):
         self.tick_speech(dt)
@@ -69,6 +71,7 @@ class Player(Entity):
         self.hurt_t = max(0.0, self.hurt_t - dt)
         self.boost_t = max(0.0, self.boost_t - dt)
         self.dorado = max(0.0, self.dorado - dt)
+        self.sacrificio_t = max(0.0, self.sacrificio_t - dt)
         if self.riding:
             self.x, self.y = self.riding.x, self.riding.y
             self.moving = False

@@ -66,7 +66,10 @@ class Secreto:
             return
         self.estado = "ayudados"
         p.max_hp -= S.FIJAS_COSTO_VIDA
+        p.perdida += S.FIJAS_COSTO_VIDA
+        p.sacrificio_t = 1.2
         p.hp = min(p.hp, p.max_hp)
+        play.float_text(p.x, p.y, 70, f"−{S.FIJAS_COSTO_VIDA} vida máx.", (255, 120, 120))
         p.ammo -= round(p.ammo * S.FIJAS_COSTO_PLANCHAS)
         for s in self.alumnos:
             s.speech = None

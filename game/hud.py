@@ -134,7 +134,7 @@ def draw_hud(surf, play, fonts):
     ui.text(surf, fonts, clock, (24, 18), 30, col, bold=True)
     ui.text(surf, fonts, "Examen: 3:00 pm", (160, 28), 15, (230, 200, 120))
     ui.text(surf, fonts, "Vida", (24, 60), 15)
-    ui.bar(surf, (70, 60, 230, 18), p.hp / p.max_hp, (220, 60, 70) if p.hp < 35 else (90, 200, 110))
+    _barra_vida(surf, play, pygame.Rect(70, 60, 230, 18))
     ui.text(surf, fonts, f"Planchas: {p.ammo}", (24, 88), 17, (250, 250, 240), bold=True)
     ui.text(surf, fonts, f"Verdad [Q]: {p.wave_charges}", (165, 88), 17, (150, 200, 255), bold=True)
     if p.boost_t > 0:
@@ -181,6 +181,37 @@ def draw_hud(surf, play, fonts):
     # ---- minimapa -----------------------------------------------------------
     play.map_renderer.draw(surf, play, (S.WIDTH - 185, S.HEIGHT - 372, 170, 357))
     ui.text(surf, fonts, "M: mapa grande", (S.WIDTH - 100, S.HEIGHT - 398), 13, (230, 230, 230), anchor="midtop")
+
+
+def _barra_vida(surf, play, rect):
+    """Vida en verde; la vida máxima sacrificada queda bloqueada en gris al final."""
+    p = play.player
+    color = (220, 60, 70) if p.hp < 35 else (90, 200, 110)
+    if not p.perdida:
+        ui.bar(surf, rect, p.hp / p.max_hp, color)
+        return
+    total = p.max_hp + p.perdida
+    pygame.draw.rect(surf, (50, 40, 45), rect, border_radius=5)
+    inner = rect.inflate(-4, -4)
+    w_vida = int(inner.width * p.hp / total)
+    w_max = int(inner.width * p.max_hp / total)
+    if w_vida:
+        pygame.draw.rect(surf, color, (inner.x, inner.y, w_vida, inner.height), border_radius=4)
+    gris = pygame.Rect(inner.x + w_max, inner.y, inner.right - inner.x - w_max, inner.height)
+    pygame.draw.rect(surf, (95, 92, 98), gris)
+    antes = surf.get_clip()
+    surf.set_clip(gris)
+    for x in range(gris.x - gris.height, gris.right, 6):
+        pygame.draw.line(surf, (70, 68, 74), (x, gris.bottom), (x + gris.height, gris.y), 2)
+    surf.set_clip(antes)
+    if p.sacrificio_t > 0:
+        k = p.sacrificio_t / 1.2
+        if int(p.sacrificio_t * 10) % 2:
+            capa = pygame.Surface(gris.size, pygame.SRCALPHA)
+            capa.fill((230, 50, 50, int(220 * k)))
+            surf.blit(capa, gris)
+    pygame.draw.line(surf, (220, 220, 220), (gris.x, rect.y + 2), (gris.x, rect.bottom - 3), 2)
+    pygame.draw.rect(surf, (255, 255, 255), rect, 2, border_radius=5)
 
 
 def _insignia_dorada(surf, play, fonts):
