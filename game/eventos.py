@@ -219,7 +219,7 @@ class Eventos:
         velo = pygame.Surface((S.WIDTH, S.HEIGHT), pygame.SRCALPHA)
         velo.fill((10, 5, 10, 150))
         surf.blit(velo, (0, 0))
-        caja = pygame.Rect(0, 0, 900, 430)
+        caja = pygame.Rect(0, 0, 900, 400)
         caja.center = (S.WIDTH // 2, S.HEIGHT // 2 + 10)
         ui.panel(surf, caja, alpha=235, border=S.AMARILLO)
         retrato = pygame.transform.scale(self.play.sprites.montoya, (114, 196))
@@ -249,7 +249,6 @@ class Eventos:
             y += 54
         if e["res"] is None:
             frac = max(0.0, 1 - e["t"] / S.ENTREVISTA_TIEMPO)
-            barra = pygame.Rect(x0, y + 22, caja.right - x0 - 30, 14)
+            barra = pygame.Rect(x0, y + 8, caja.right - x0 - 30, 14)
             col = S.CHAT if frac > 0.5 else (S.AMARILLO if frac > 0.25 else (230, 60, 60))
             ui.bar(surf, barra, frac, col)
-            ui.text(surf, f, "¡RÁPIDO!  1, 2 o 3 (o clic)", (x0, y), 16, col, True)
