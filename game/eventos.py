@@ -158,7 +158,7 @@ class Eventos:
     def update_entrevista(self, dt):
         e = self.entrevista
         e["t"] += dt
-        if e["res"] is None and e["t"] > 15:
+        if e["res"] is None and e["t"] > S.ENTREVISTA_TIEMPO:
             e["res"], e["t"], e["linea"] = False, 0.0, "Bueno, otro día será. ¡Éxitos en su examen!"
         elif e["res"] is not None and e["t"] > 2.6:
             play, p = self.play, self.play.player
@@ -219,7 +219,7 @@ class Eventos:
         velo = pygame.Surface((S.WIDTH, S.HEIGHT), pygame.SRCALPHA)
         velo.fill((10, 5, 10, 150))
         surf.blit(velo, (0, 0))
-        caja = pygame.Rect(0, 0, 900, 400)
+        caja = pygame.Rect(0, 0, 900, 430)
         caja.center = (S.WIDTH // 2, S.HEIGHT // 2 + 10)
         ui.panel(surf, caja, alpha=235, border=S.AMARILLO)
         retrato = pygame.transform.scale(self.play.sprites.montoya, (114, 196))
@@ -248,6 +248,8 @@ class Eventos:
             self.rects.append(r)
             y += 54
         if e["res"] is None:
-            quedan = max(0, 15 - int(e["t"]))
-            ui.text(surf, f, f"Responde con 1, 2 o 3 (o clic)   ·   {quedan} s", (caja.centerx, caja.bottom - 26),
-                    16, (210, 210, 210), False, "center")
+            frac = max(0.0, 1 - e["t"] / S.ENTREVISTA_TIEMPO)
+            barra = pygame.Rect(x0, y + 22, caja.right - x0 - 30, 14)
+            col = S.CHAT if frac > 0.5 else (S.AMARILLO if frac > 0.25 else (230, 60, 60))
+            ui.bar(surf, barra, frac, col)
+            ui.text(surf, f, "¡RÁPIDO!  1, 2 o 3 (o clic)", (x0, y), 16, col, True)

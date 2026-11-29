@@ -44,6 +44,7 @@ def main(out):
     snap(app, "03_tutorial.png", out)
 
     play = PlayScene(app, seed=1)
+    play.eventos.pendientes.clear()
     app.change(play)
     play.move_vector = lambda: (0, 0)
     run_frames(app, 60)

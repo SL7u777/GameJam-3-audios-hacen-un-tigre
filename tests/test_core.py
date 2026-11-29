@@ -222,6 +222,18 @@ def test_interview_right_answer_gives_truth():
     assert play.time - t0 < 1.0
 
 
+def test_avisos_en_cola_se_dibujan_y_se_vacian():
+    play = _empty_play()
+    for i in range(6):
+        play.toast(f"aviso importante {i}", 4)
+        play.toast(f"+{i} planchas", 2, nivel="personal")
+        play.toast("Alguien reenvió el audio...", 2, nivel="ambiente")
+    for _ in range(60 * 30):
+        play.update(1 / 60)
+        play.draw(app().screen)
+    assert not play.avisos.cola and not play.avisos.personales and not play.avisos.ambiente
+
+
 def test_idle_player_eventually_loses():
     play = _bot_game(seed=11, smart=False)
     assert play.ending and not play.ending["win"]

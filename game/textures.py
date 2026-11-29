@@ -1,13 +1,55 @@
-"""Texturas procedurales y suelo texturizado en perspectiva (estilo «modo 7").
+"""Texturas y suelo texturizado en perspectiva (estilo «modo 7").
 
-Todo se genera con numpy al cargar el juego: no hay imágenes externas.
+Si en assets/texturas hay imágenes PNG (pasto, asfalto, tierra, vereda,
+adoquin, concreto, ladrillo, techo) se cargan con pygame.image.load, como en
+los ejemplos de clase, y se repiten en mosaico. Si falta alguna, esa textura
+se genera con numpy al cargar el juego.
 """
 import math
+import os
 
 import numpy as np
 import pygame
 
 from . import settings as S
+
+
+CARPETA = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets", "texturas")
+_cache = {}
+
+
+def cargar(nombre):
+    """Textura PNG de assets/texturas, o None si no existe."""
+    if nombre not in _cache:
+        ruta = os.path.join(CARPETA, nombre + ".png")
+        try:
+            _cache[nombre] = pygame.image.load(ruta) if os.path.exists(ruta) else None
+        except pygame.error:
+            _cache[nombre] = None
+    return _cache[nombre]
+
+
+def mosaico(destino, tile, rect, escala=1.0):
+    """Repite una textura dentro de rect (recortada a ese rectángulo)."""
+    if escala != 1.0:
+        tile = pygame.transform.scale(tile, (max(1, int(tile.get_width() * escala)),
+                                             max(1, int(tile.get_height() * escala))))
+    rect = pygame.Rect(rect)
+    antes = destino.get_clip()
+    destino.set_clip(rect.clip(antes))
+    tw, th = tile.get_size()
+    for x in range(rect.x - rect.x % tw, rect.right, tw):
+        for y in range(rect.y - rect.y % th, rect.bottom, th):
+            destino.blit(tile, (x, y))
+    destino.set_clip(antes)
+
+
+def tenir(tile, color):
+    """Usa la textura como mapa de detalle y la pinta del color del edificio."""
+    arr = pygame.surfarray.array3d(tile).astype(np.float32)
+    luz = arr.mean(axis=2)
+    luz /= max(1.0, float(luz.mean()))
+    return _a_superficie(luz[..., None] * np.array(color, np.float32))
 
 
 def _ruido(w, h, rng, tamanos=(1, 2, 4)):
@@ -83,9 +125,19 @@ class Suelo:
         rng = np.random.default_rng(11)
         s = pygame.Surface((W, H))
         s.fill(S.SUELO)
+        tex = {n: cargar(n) for n in ("tierra", "pasto", "asfalto", "vereda", "adoquin")}
+
+        def pinta(rect, color, nombre):
+            if tex[nombre] is not None:
+                mosaico(s, tex[nombre], rect)
+            else:
+                pygame.draw.rect(s, color, rect)
+
+        if tex["tierra"] is not None:
+            mosaico(s, tex["tierra"], s.get_rect())
 
         # Av. Túpac Amaru: dos carriles, línea central y reja guinda
-        pygame.draw.rect(s, (112, 110, 108), R(self.X0, self.Y0, 130, self.Y1))
+        pinta(R(self.X0, self.Y0, 130, self.Y1), (112, 110, 108), "asfalto")
         for yy in range(self.Y0, self.Y1, 60):
             pygame.draw.rect(s, (240, 240, 230), R(63, yy, 67, yy + 30))
         pygame.draw.rect(s, (175, 172, 165), R(118, self.Y0, 132, self.Y1))
@@ -97,7 +149,7 @@ class Suelo:
 
         for g in GRASS:
             x0, y0, x1, y1 = min(g[0], g[2]), min(g[1], g[3]), max(g[0], g[2]), max(g[1], g[3])
-            pygame.draw.rect(s, S.CESPED, R(x0, y0, x1, y1))
+            pinta(R(x0, y0, x1, y1), S.CESPED, "pasto")
 
         # Estadio: pista atlética con carriles y cancha con franjas de podado
         pygame.draw.ellipse(s, (178, 82, 62), R(245, 575, 645, 1145))
@@ -114,9 +166,9 @@ class Suelo:
 
         # Pistas con sardinel, línea central y cruces peatonales
         for x0, y0, x1, y1 in ROADS:
-            pygame.draw.rect(s, (205, 200, 190), R(x0 - 8, y0 - 8, x1 + 8, y1 + 8))
+            pinta(R(x0 - 8, y0 - 8, x1 + 8, y1 + 8), (205, 200, 190), "vereda")
         for x0, y0, x1, y1 in ROADS:
-            pygame.draw.rect(s, S.PISTA, R(x0, y0, x1, y1))
+            pinta(R(x0, y0, x1, y1), S.PISTA, "asfalto")
         for x0, y0, x1, y1 in ROADS:
             vertical = (y1 - y0) > (x1 - x0)
             if vertical:
@@ -135,6 +187,9 @@ class Suelo:
 
         # Plaza del Rectorado: adoquín rojo
         for rx0, ry0, rx1, ry1 in ((1000, 3410, 1600, 3480), (1240, 3410, 1360, 3590)):
+            if tex["adoquin"] is not None:
+                mosaico(s, tex["adoquin"], R(rx0, ry0, rx1, ry1))
+                continue
             pygame.draw.rect(s, (168, 62, 56), R(rx0, ry0, rx1, ry1))
             for yy in range(ry0, ry1, 10):
                 pygame.draw.line(s, (140, 48, 44), P(rx0, yy), P(rx1, yy))
@@ -146,7 +201,7 @@ class Suelo:
         # Veredas de concreto junto a los edificios
         for b in world.buildings:
             if b.style not in ("pilar", "tribuna"):
-                pygame.draw.rect(s, (214, 208, 196), R(b.x0 - 10, b.y1, b.x1 + 10, b.y1 + 14))
+                pinta(R(b.x0 - 10, b.y1, b.x1 + 10, b.y1 + 14), (214, 208, 196), "vereda")
 
         # Flechas pintadas que marcan la ruta al Rectorado
         for x, y, ang in world.arrows:
@@ -155,7 +210,7 @@ class Suelo:
                    (x + ca * 2, y + sa * 2), (x - ca * 10 + sa * 18, y - sa * 10 - ca * 18)]
             pygame.draw.polygon(s, (235, 230, 200), [P(*p) for p in pts])
 
-        arr = _granular(s, rng, 0.07)
+        arr = _granular(s, rng, 0.03 if any(t is not None for t in tex.values()) else 0.07)
         verde = (arr[..., 1] > arr[..., 0] + 15)
         hojas = rng.random(verde.shape) < 0.18
         arr[verde & hojas] *= 0.82
@@ -197,6 +252,13 @@ def _ventanas(s, x0, x1, z0, z1, alto, cols, filas, vidrio, marco, pad=0.18, rng
 
 def _pared(w, h, color, rng, ladrillo=False, losas=30):
     s = pygame.Surface((w, h))
+    png = cargar("ladrillo" if ladrillo else "concreto")
+    if png is not None:
+        mosaico(s, tenir(png, color), s.get_rect())
+        if not ladrillo:
+            for z in range(losas, h, losas):
+                pygame.draw.line(s, _oscuro(color, 0.86), (0, h - z), (w, h - z))
+        return s
     s.fill(color)
     if ladrillo:
         mortero = _oscuro(color, 1.25)
@@ -249,10 +311,14 @@ def techo(b, rng, color=None):
     w, d = max(4, int(b.x1 - b.x0)), max(4, int(b.y1 - b.y0))
     col = color or _oscuro(b.color, 1.12)
     s = pygame.Surface((w, d))
-    s.fill(_oscuro(col, 0.92))
-    pygame.draw.rect(s, _oscuro(col, 1.08), (0, 0, w, d), 3)
-    arr = _granular(s, rng, 0.09)
-    s = _a_superficie(arr)
+    png = cargar("techo")
+    if png is not None:
+        mosaico(s, tenir(png, _oscuro(col, 0.92)), s.get_rect())
+        pygame.draw.rect(s, _oscuro(col, 1.08), (0, 0, w, d), 3)
+    else:
+        s.fill(_oscuro(col, 0.92))
+        pygame.draw.rect(s, _oscuro(col, 1.08), (0, 0, w, d), 3)
+        s = _a_superficie(_granular(s, rng, 0.09))
     if w > 60 and d > 60:
         for _ in range(int(rng.integers(1, 3))):
             tx, ty = int(rng.uniform(15, w - 15)), int(rng.uniform(15, d - 15))

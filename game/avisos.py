@@ -65,12 +65,13 @@ class Avisos:
         if not self.cola:
             return
         texto, t, color, edad = self.cola[0]
+        edad = max(0.0, edad)
         font = self.fonts.get(18, True)
         lineas = ui.wrap(texto, font, 620)
         h = 14 + 24 * len(lineas)
         caja = pygame.Rect(S.WIDTH // 2 - 330, 100, 660, h)
         caja.y -= int(max(0.0, 0.18 - edad) * 120)
-        alfa = int(215 * min(1.0, t * 2, edad * 6))
+        alfa = max(0, int(215 * min(1.0, t * 2, edad * 6)))
         ui.panel(surf, caja, alpha=alfa, border=color)
         pygame.draw.rect(surf, color, (caja.x + 6, caja.y + 7, 5, h - 14), border_radius=2)
         for i, ln in enumerate(lineas):

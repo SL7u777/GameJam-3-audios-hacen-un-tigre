@@ -71,6 +71,7 @@ PROB_VOZ = 0.35
 PROB_CAPTURA = 0.4
 ALTAVOZ_CADA = 6.0
 ALTAVOZ_RADIO = 140
+ENTREVISTA_TIEMPO = 7.0
 
 # --- Objetos --------------------------------------------------------------------
 HEYFIT_HEAL = 35
