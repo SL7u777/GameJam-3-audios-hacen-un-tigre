@@ -362,6 +362,16 @@ def test_retro_songs_have_full_bars():
     assert all(v in CANCIONES for v in ELEGIDAS.values())
 
 
+def test_variantes_aumentan_con_la_hora():
+    rumor = _empty_play().rumor
+    voz = [Monster(0, 0, 3, tipo="voz")]
+    for ph, minimo in ((0, 1.0), (1, 0.62), (2, 0.42)):
+        tipos = [rumor._tipo(ph, []) for _ in range(3000)]
+        assert tipos.count("audio") / 3000 >= minimo
+    tipos = [rumor._tipo(1, voz) for _ in range(3000)]
+    assert "voz" not in tipos and tipos.count("captura") / 3000 < 0.27
+
+
 def test_avisos_en_cola_se_dibujan_y_se_vacian():
     play = _empty_play()
     for i in range(6):

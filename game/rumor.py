@@ -120,12 +120,11 @@ class RumorSystem:
                 s.seek = None
 
     def _tipo(self, ph, monsters):
-        if ph == 0:
-            return "audio"
+        voz, captura = S.PROB_VOZ[ph], S.PROB_CAPTURA[ph]
         r = self.rnd.random()
-        if r < S.PROB_VOZ and not any(m.tipo == "voz" for m in monsters):
-            return "voz"
-        if r < S.PROB_VOZ + S.PROB_CAPTURA:
+        if r < voz:
+            return "audio" if any(m.tipo == "voz" for m in monsters) else "voz"
+        if r < voz + captura:
             return "captura"
         return "audio"
 

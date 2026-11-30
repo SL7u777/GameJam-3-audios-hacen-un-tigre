@@ -69,9 +69,9 @@ TIGRE_GOLPE = 20         # el Tigre es sólido: si lo tocas te empuja y te quita
 TIGRE_EMPUJE = 45
 TIGRE_GOLPE_CD = 0.8
 RECTOR_METER_MAX = 3
-# tipos de monstruo (desde la 1:00 pm): probabilidad de cada uno al fusionarse
-PROB_VOZ = 0.35
-PROB_CAPTURA = 0.4
+# tipos de monstruo por fase (antes 1 pm, 1-2 pm, desde 2 pm); el resto es audio
+PROB_VOZ = (0.0, 0.10, 0.20)
+PROB_CAPTURA = (0.0, 0.20, 0.30)
 ALTAVOZ_CADA = 6.0
 ALTAVOZ_RADIO = 140
 ENTREVISTA_TIEMPO = 7.0
