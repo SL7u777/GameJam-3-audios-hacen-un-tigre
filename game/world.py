@@ -279,14 +279,14 @@ class World:
         for hill in HILLS:
             x0, y0, x1, y1, h = hill
             if y1 > fy - R - 600 and y0 < fy + R:
-                out.append((None, y1 - 1e6, lambda s, c, hill=hill: draw_hill(s, c, *hill[:4], hill[4], (150, 120, 90))))
+                out.append((None, y1 - 1e12, lambda s, c, hill=hill: draw_hill(s, c, *hill[:4], hill[4], (150, 120, 90))))
         for b in self.buildings:
             if b.x1 < fx - R or b.x0 > fx + R or b.y1 < fy - R or b.y0 > fy + R * 0.8:
                 continue
             if not self._en_pantalla(cam, b):
                 continue
             px, py = (min(max(cam.x, b.x0), b.x1), min(max(cam.y, b.y0), b.y1)) if cam.fp else (b.x0, b.y1)
-            out.append((px, py, lambda s, c, b=b: self.draw_building(s, c, b)))
+            out.append((px, py, (b.x0, b.y0, b.x1, b.y1), lambda s, c, b=b: self.draw_building(s, c, b)))
         for (x, y) in TREE_POSITIONS:
             if abs(x - fx) < R and -R < y - fy < R * 0.8:
                 img = sprites.trees[(int(x) // 7) % 2]

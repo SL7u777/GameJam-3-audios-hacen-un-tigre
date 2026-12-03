@@ -114,11 +114,57 @@ CANCIONES = {
                       "A5/1 C#6/1 E6/1 A6/1 E6/1 C#6/1 A5/2 r/2 A6/2 G#6/2 F#6/2 |"
                       "B5/2 D#6/2 F#6/2 B6/2 A6/2 F#6/2 D#6/4",
            "bajo": "gallop", "armonia": "arp16", "bateria": "drive"},
+
+    # ---------------- 6. Aula R-205 (tutorial, tranquila) -------------------------------
+    "6a": {"titulo": "Pizarra", "bpm": 96, "swing": 0.15, "duty": 0.25,
+           "acordes": ["Cmaj7", "Am7", "Dm7", "G7", "Cmaj7", "Am7", "Dm7 G7", "Cmaj7"],
+           "melodia": "E5/4 G5/2 B5/2 A5/4 G5/4 | C5/2 E5/2 A5/4 G5/2 E5/2 r/4 |"
+                      "F5/4 A5/2 C6/2 B5/2 A5/2 F5/4 | G5/6 F5/2 D5/4 r/4 |"
+                      "E5/2 G5/2 B5/4 D6/2 C6/2 B5/4 | A5/4 E5/2 G5/2 C6/6 r/2 |"
+                      "D6/2 C6/2 A5/2 F5/2 G5/2 B5/2 D6/4 | C6/8 r/8",
+           "bajo": "walk", "armonia": "pad", "bateria": "tick"},
+    "6b": {"titulo": "Primer día", "bpm": 112, "duty": 0.125,
+           "acordes": ["F", "C", "Dm", "Bb", "F", "C", "Bb C", "F"],
+           "melodia": "A5/2 C6/2 F6/4 E6/2 C6/2 A5/4 | G5/2 C6/2 E6/4 D6/2 C6/2 G5/4 |"
+                      "F5/2 A5/2 D6/4 C6/2 A5/2 F5/4 | D5/2 F5/2 Bb5/6 r/6 |"
+                      "A5/2 C6/2 F6/4 G6/2 F6/2 C6/4 | E6/2 C6/2 G5/4 C6/2 E6/2 G6/4 |"
+                      "F6/2 D6/2 Bb5/4 E6/2 C6/2 G5/4 | F5/8 r/8",
+           "bajo": "bounce", "armonia": "arp8", "bateria": "sparse"},
+
+    # ---------------- 7. Comedor (hora del almuerzo) -------------------------------------
+    "7a": {"titulo": "Hora del almuerzo", "bpm": 132, "swing": 0.18, "duty": 0.5,
+           "acordes": ["G", "C", "D", "G", "Em", "C", "Am D7", "G"],
+           "melodia": "B5/3 D6/3 G6/2 r/2 G6/2 F#6/2 E6/2 | E6/3 C6/3 G5/2 r/2 C6/2 D6/2 E6/2 |"
+                      "F#6/3 D6/3 A5/2 r/2 A5/2 B5/2 C6/2 | B5/6 G5/2 D5/2 E5/2 F#5/4 |"
+                      "G5/3 B5/3 E6/2 r/2 E6/2 D6/2 B5/2 | C6/3 E6/3 G6/2 r/2 G6/2 A6/2 G6/2 |"
+                      "E6/2 C6/2 A5/2 C6/2 D6/2 F#6/2 A6/2 F#6/2 | G6/6 D6/2 B5/4 r/4",
+           "bajo": "calypso", "armonia": "stab", "bateria": "calypso"},
+    "7b": {"titulo": "Menú del día", "bpm": 120, "swing": 0.1, "duty": 0.25,
+           "acordes": ["Dm7", "G7", "Cmaj7", "A7", "Dm7", "G7", "Em7 A7", "Dm7"],
+           "melodia": "r/2 F5/2 A5/2 C6/2 D6/4 C6/2 A5/2 | r/2 F5/2 G5/2 B5/2 D6/4 B5/2 G5/2 |"
+                      "r/2 E5/2 G5/2 B5/2 C6/2 E6/2 D6/4 | C#6/4 A5/2 E5/2 G5/4 r/4 |"
+                      "r/2 D6/2 F6/2 E6/2 D6/2 C6/2 A5/4 | r/2 B5/2 D6/2 F6/2 E6/4 D6/4 |"
+                      "G5/2 B5/2 E6/4 C#6/2 E6/2 G6/4 | F6/2 E6/2 D6/8 r/4",
+           "bajo": "groove", "armonia": "echo", "bateria": "groove"},
+
+    # ---------------- 8. Despacho del rector (final) -------------------------------------
+    "8a": {"titulo": "Despacho", "bpm": 84, "duty": 0.5,
+           "acordes": ["C", "F", "G", "C", "Am", "F", "Dm G", "C"],
+           "melodia": "E5/8 G5/4 C6/4 | A5/8 F5/4 C6/4 | B5/6 A5/2 G5/4 D5/4 | E5/12 r/4 |"
+                      "C6/6 B5/2 A5/4 E5/4 | F5/6 G5/2 A5/4 C6/4 | D6/4 C6/2 A5/2 B5/4 G5/4 | C6/12 r/4",
+           "bajo": "walk", "armonia": "pad", "bateria": "sparse"},
+    "8b": {"titulo": "Audiencia con el rector", "bpm": 100, "duty": 0.25,
+           "acordes": ["Am", "F", "C", "G", "Am", "F", "Dm E7", "A"],
+           "melodia": "A5/4 C6/4 E6/6 D6/2 | C6/4 A5/4 F5/6 r/2 | G5/4 C6/4 E6/4 G6/4 | F6/4 D6/4 B5/6 r/2 |"
+                      "E6/2 D6/2 C6/2 B5/2 A5/4 E6/4 | F6/2 E6/2 D6/2 C6/2 A5/4 C6/4 |"
+                      "D6/4 F6/4 E6/2 D6/2 B5/2 G#5/2 | A5/4 C#6/4 E6/8",
+           "bajo": "ostinato", "armonia": "arp8", "bateria": "march"},
 }
 
 MOMENTOS = {
     "1": "Campus alegre (fase 1)", "2": "Groove misterioso (fase 2)", "3": "Rumor tenso (fase 3)",
     "4": "El Tigre (jefe)", "5": "Hey Fit dorado",
+    "6": "Aula R-205 (tutorial)", "7": "Comedor (almuerzo)", "8": "Despacho del rector (final)",
 }
 
 # canción que usa el juego en cada momento (se cambia cuando el equipo escoja)

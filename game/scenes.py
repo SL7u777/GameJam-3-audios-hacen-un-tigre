@@ -7,7 +7,7 @@ import pygame
 from . import content as C
 from . import settings as S
 from . import ui
-from .engine3d import Camera
+from .engine3d import Camera, ordenar_pintor
 from .world import World, point_on_route, route_length
 
 
@@ -36,7 +36,7 @@ def draw_backdrop(surf, world, cam, t):
     world.draw_ground(surf, cam, (x, y))
     items = []
     world.collect_drawables(cam, (x, y), world.sprites, items)
-    items.sort(key=lambda it: cam.orden(it[0], it[1]))
+    ordenar_pintor(items, cam)
     for *_, fn in items:
         fn(surf, cam)
     world.draw_labels(surf, cam, (x, y))

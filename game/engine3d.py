@@ -142,6 +142,50 @@ class Camera:
         return -margin < sx < self.w + margin and -margin < sy < self.h + margin
 
 
+def _cruza(ax, ay, bx, by, caja):
+    """¿El segmento a→b atraviesa el rectángulo (x0, y0, x1, y1)? (Liang-Barsky)"""
+    x0, y0, x1, y1 = caja
+    t0, t1 = 0.0, 1.0
+    dx, dy = bx - ax, by - ay
+    for p, q in ((-dx, ax - x0), (dx, x1 - ax), (-dy, ay - y0), (dy, y1 - ay)):
+        if p == 0:
+            if q < 0:
+                return False
+            continue
+        t = q / p
+        if p < 0:
+            if t > t1:
+                return False
+            t0 = max(t0, t)
+        else:
+            if t < t0:
+                return False
+            t1 = min(t1, t)
+    return t0 < t1 and t0 < 0.97
+
+
+def ordenar_pintor(items, cam):
+    """Ordena (x, y, [caja,] dibujar) de lo lejano a lo cercano.
+
+    En primera persona la distancia al punto más cercano de un edificio largo
+    falla con quien está parado frente a su pared: por eso un personaje va detrás
+    de un edificio sólo si la línea de vista hacia él atraviesa ese edificio.
+    """
+    if not cam.fp:
+        items.sort(key=lambda t: cam.orden(t[0], t[1]))
+        return
+    cajas = [(cam.orden(t[0], t[1]), t[2]) for t in items if len(t) == 4]
+
+    def clave(t):
+        k = cam.orden(t[0], t[1])
+        if len(t) == 4 or t[0] is None:
+            return (k, 0, 0.0)
+        tapan = [kb for kb, c in cajas if _cruza(cam.x, cam.y, t[0], t[1], c)]
+        return (max(tapan), -1, k) if tapan else (1e18, 0, k)
+
+    items.sort(key=clave)
+
+
 # ----------------------------------------------------------------------------
 # Primitivas de dibujo
 # ----------------------------------------------------------------------------

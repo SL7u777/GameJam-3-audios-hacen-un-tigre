@@ -8,7 +8,7 @@ import pygame
 from . import content as C
 from . import settings as S
 from . import ui
-from .engine3d import Camera, blit_billboard, draw_obox, draw_shadow
+from .engine3d import Camera, blit_billboard, draw_obox, draw_shadow, ordenar_pintor
 from .entities import (BELIEVER, CURED, Burrita, Manchas, Monster, Pickup, Plancha, Player,
                        Student)
 from .hud import MapRenderer, draw_hud, draw_objective_arrow
@@ -947,7 +947,7 @@ class PlayScene:
             items.append((pl.x, pl.y, lambda s, c, pl=pl: self._draw_plancha(s, c, pl)))
         self.eventos.drawables(items)
         self.secreto.drawables(items, vis)
-        items.sort(key=lambda t: cam.orden(t[0], t[1]))
+        ordenar_pintor(items, cam)
         for *_, fn in items:
             fn(surf, cam)
 
@@ -976,7 +976,7 @@ class PlayScene:
         items.append((p.x, p.y, lambda s, cm: self._draw_player(s, cm)))
         for pl in self.planchas:
             items.append((pl.x, pl.y, lambda s, cm, pl=pl: self._draw_plancha(s, cm, pl)))
-        items.sort(key=lambda t: cam.orden(t[0], t[1]))
+        ordenar_pintor(items, cam)
         for *_, fn in items:
             fn(surf, cam)
         c.draw_top(surf, cam)

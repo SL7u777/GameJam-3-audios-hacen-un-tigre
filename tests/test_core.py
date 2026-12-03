@@ -53,6 +53,17 @@ def test_camera_primera_persona_gira():
     assert not cam.fp and cam.zk == 1.0 and cam.orden(0, 7) == 7
 
 
+def test_pintor_primera_persona_pared_larga():
+    from game.engine3d import ordenar_pintor
+    cam = Camera(S.WIDTH, S.HEIGHT)
+    cam.primera(0, 0, 0.0)                                  # mirando al norte, pared larga a la izquierda
+    pared = (-100, -600, -40, -100)
+    items = [(-40, -100, pared, "edificio"), (-30, -400, "frente"), (-150, -400, "detras")]
+    ordenar_pintor(items, cam)
+    orden = [t[-1] for t in items]
+    assert orden.index("detras") < orden.index("edificio") < orden.index("frente")
+
+
 def test_clip_behind_camera():
     cam = Camera(S.WIDTH, S.HEIGHT)
     cam.look_at(800, 1500)
