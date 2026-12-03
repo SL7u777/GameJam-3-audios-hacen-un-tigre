@@ -154,17 +154,21 @@ class PlayScene:
                 self.big_map = not self.big_map
             elif ev.key == pygame.K_v:
                 self.alternar_fp()
+        elif ev.type == pygame.MOUSEMOTION and self._raton:
+            self.yaw = (self.yaw + ev.rel[0] * S.MOUSE_SENS) % math.tau
         elif ev.type == pygame.MOUSEBUTTONDOWN and ev.button == 1 and not self.paused:
+            if self.cam.fp:                          # en primera persona sale hacia la mira
+                p = self.player
+                self.shoot(target=(p.x + p.facing[0] * 100, p.y + p.facing[1] * 100))
+                return
             g = self.cam.unproject_ground(*ev.pos)
             if g:
                 self.shoot(target=g)
-            elif self.cam.fp:
-                p = self.player
-                self.shoot(target=(p.x + p.facing[0] * 100, p.y + p.facing[1] * 100))
 
     def move_vector(self):
         k = pygame.key.get_pressed()
-        mx = (k[pygame.K_d] or k[pygame.K_RIGHT]) - (k[pygame.K_a] or k[pygame.K_LEFT])
+        fp = self.fp and not self.dentro          # en primera persona las flechas giran
+        mx = (k[pygame.K_d] or (k[pygame.K_RIGHT] and not fp)) - (k[pygame.K_a] or (k[pygame.K_LEFT] and not fp))
         my = (k[pygame.K_s] or k[pygame.K_DOWN]) - (k[pygame.K_w] or k[pygame.K_UP])
         return mx, my
 
@@ -352,6 +356,7 @@ class PlayScene:
     # Actualización
     # ------------------------------------------------------------------
     def update(self, dt):
+        self._capturar_mouse()
         if self.paused:
             return
         self.avisos.update(dt)
@@ -400,6 +405,9 @@ class PlayScene:
             self.dentro.update(dt)
             if self.dentro.debe_salir():
                 self.salir()
+        com = self.cuartos["comedor"]
+        if self.eventos.almuerzo == 2 and not com.vaciado and self.dentro is not com:
+            com.vaciar()
         obj = self._afuera() if self.dentro else p
         self.world.update(dt)
         self._update_bus(dt)
@@ -432,18 +440,35 @@ class PlayScene:
         if self.fp:
             self.yaw = math.atan2(p.facing[0], -p.facing[1])
             msg = ("Primera persona al salir: adentro la cámara es fija" if self.dentro
-                   else "Primera persona: W/S caminar, A/D girar, V para volver")
+                   else "Primera persona: mouse para mirar, WASD para moverte, V para volver")
         else:
             msg = "Tercera persona (V: primera persona)"
         self.toast(msg, 2.6, nivel="personal")
 
+    @property
+    def _raton(self):
+        """¿El mouse mueve la vista? Sólo en primera persona y jugando en el campus."""
+        return (self.fp and not self.dentro and not self.paused and not self.ending
+                and not self.eventos.entrevista and not self.big_map)
+
+    def _capturar_mouse(self):
+        quiero = self._raton and not getattr(self.app, "headless", False)
+        if quiero != pygame.event.get_grab():
+            pygame.event.set_grab(quiero)
+            pygame.mouse.set_visible(not quiero)
+
+    def giro_flechas(self):
+        k = pygame.key.get_pressed()
+        return k[pygame.K_RIGHT] - k[pygame.K_LEFT]
+
     def _mover_fp(self, dt, mv):
-        """A/D giran y W/S caminan hacia donde mira Chais."""
-        giro, paso = mv[0], -mv[1]
-        self.yaw = (self.yaw + giro * S.GIRO * dt) % math.tau
-        if not paso:
+        """El mouse (o las flechas) gira; W/S avanzan y A/D van de costado."""
+        self.yaw = (self.yaw + self.giro_flechas() * S.GIRO * dt) % math.tau
+        lado, paso = mv[0], -mv[1]
+        if not (lado or paso):
             return (0, 0)
-        return (math.sin(self.yaw) * paso, -math.cos(self.yaw) * paso)
+        s, c = math.sin(self.yaw), math.cos(self.yaw)
+        return (s * paso + c * lado, -c * paso + s * lado)
 
     def _relativo(self, x, y):
         """(costado, adelante) de un punto respecto de hacia dónde mira Chais."""
@@ -808,9 +833,11 @@ class PlayScene:
         self.look = [0.0, 40.0]
         self.yaw = math.pi
         self.cd["puerta"] = 1.5
-        if not self.reloj:
+        if not self.reloj:                 # fin del tutorial: arsenal base
             self.reloj = True
+            p.ammo, p.wave_charges = S.PLAYER_START_AMMO, 0
             self._avisos_inicio()
+            self.toast("Afuera, la verdad [Q] se carga con cada fuente oficial.", 4, (200, 220, 255))
 
     def _puerta(self, clave):
         if clave == "comedor":

@@ -48,7 +48,7 @@ TUTORIAL = [
     ("E", "Hablar / recoger / subir a la Burrita"),
     ("Q", "Difundir la verdad (onda; 1 carga por fuente oficial)"),
     ("M", "Mapa grande"),
-    ("V", "Primera / tercera persona"),
+    ("V", "Primera / tercera persona (mouse para mirar)"),
     ("P / ESC", "Pausa"),
 ]
 
@@ -165,8 +165,11 @@ AULA_LINEAS = ["¿Y si de verdad cierran la UNI?", "Mi tío dice que es fijo..."
 AULA_PROFE = ["El examen es a las 3:00 pm en punto.", "Nada de audios: solo fuentes oficiales.",
               "El FEN no toma exámenes. ¡A estudiar!"]
 AULA_INICIO = ("Aula R-205: un compañero se creyó el audio del rumor y lo está pasando a todos. "
-               "Desmiéntelo con una plancha [ESPACIO] y sal por la puerta.")
-AULA_CURADO = "¡Así se desmiente! Ahora sal del aula y sigue las flechas."
+               "Desmiéntelo con una plancha [ESPACIO].")
+AULA_TRES = ("¡Ya se lo pasó a otros 3! Si 3 creyentes se juntan, forman un MONSTRUO del rumor. "
+             "Cuéntales la verdad: planchas [ESPACIO] o la verdad [Q], que desmiente a todos los de cerca.")
+AULA_JUNTOS = "¡Se juntaron! Así nace un monstruo del rumor. Acércate y usa la verdad [Q]: desmiente a todos juntos."
+AULA_CURADO = "¡Así se desmiente! Ahora sal del aula y sigue la flecha amarilla."
 COMEDOR_LINEAS = ["¿Ya viste la tele?", "Dicen que mañana no hay comedor...", "Este arroz con pollo está buenazo",
                   "¿Me pasas la chicha?", "Si cierran la UNI, ¿quién me da almuerzo?"]
 COMEDOR_SENORA = ["¡Provecho, joven!", "¡Siguiente!", "Hoy hay arroz con pollo"]

@@ -21,6 +21,7 @@ class App:
     def __init__(self, headless=False):
         pygame.mixer.pre_init(22050, -16, 1, 512)
         pygame.init()
+        self.headless = headless
         flags = 0 if headless else pygame.SCALED | pygame.RESIZABLE
         self.screen = pygame.display.set_mode((S.WIDTH, S.HEIGHT), flags)
         pygame.display.set_caption(S.TITLE)
@@ -35,6 +36,8 @@ class App:
 
     # --- cambio de escenas -------------------------------------------------
     def change(self, scene):
+        pygame.event.set_grab(False)          # la primera persona captura el mouse; se libera al cambiar
+        pygame.mouse.set_visible(True)
         self.scene = scene
 
     def go_title(self):

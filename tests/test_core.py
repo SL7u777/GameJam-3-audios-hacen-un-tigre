@@ -259,11 +259,21 @@ def test_aula_inicial_es_tutorial():
     for _ in range(30):
         play.update(1 / 60)
     assert aula.audio.state != BELIEVER
+    assert aula.fase == 1 and all(g.state == BELIEVER for g in aula.tres) and p.wave_charges == 1
+    for _ in range(60 * 15):                              # los dejas juntarse
+        play.update(1 / 60)
+    assert aula.juntos and play.time == 0 and not play.monsters
+    assert "[Q]" in play.objective()[0]
+    g = aula.tres[0]
+    p.x, p.y = g.x, g.y + 60
+    play.wave()
     play.update(1 / 60)
     assert aula.curado and "Sal" in play.objective()[0]
+    p.ammo = 3
     p.x, p.y = aula.puerta_x, aula.y1 + 10
     play.update(1 / 60)
     assert play.dentro is None and play.reloj and (p.x, p.y) == aula.salida
+    assert p.ammo == S.PLAYER_START_AMMO and p.wave_charges == 0
     play.update(1 / 60)
     assert play.time > 0
     play.draw(app().screen)
@@ -288,7 +298,7 @@ def test_comedor_solo_en_almuerzo_y_cura():
     com = play.dentro
     assert com and com.nombre == "comedor"
     p.hp = 30
-    p.x, p.y = com.senora.x, com.y0 + 110
+    p.x, p.y = com.senora().x, com.y0 + 110
     play.update(1 / 60)
     assert play.interact[1] == "almorzar"
     play.do_interact()
@@ -297,6 +307,23 @@ def test_comedor_solo_en_almuerzo_y_cura():
     play.do_interact()
     assert p.hp == 30
     play.draw(app().screen)
+
+
+def test_creyentes_del_comedor_salen_al_campus():
+    from game.eventos import ALMUERZO
+    play = _empty_play()
+    play.eventos.pendientes.clear()
+    com = play.cuartos["comedor"]
+    com.gente[-2].cure()                                   # uno lo desmentiste adentro
+    play.time = ALMUERZO[0] * S.PLAY_SECONDS
+    play.update(1 / 60)
+    antes = sum(1 for s in play.students if s.state == BELIEVER)
+    play.time = ALMUERZO[1] * S.PLAY_SECONDS
+    play.update(1 / 60)
+    play.update(1 / 60)
+    assert com.vaciado and play.eventos.almuerzo == 2
+    assert sum(1 for s in play.students if s.state == BELIEVER) >= antes + 1
+    assert all(g.img is not None for g in com.gente)
 
 
 def test_dentro_no_hay_monstruos_ni_entrevistas():
@@ -327,10 +354,14 @@ def test_primera_persona():
     for _ in range(30):
         play.update(1 / 60)
     assert p.y < y0 - 40 and play.cam.fp and abs(p.facing[1] + 1) < 1e-6
-    play.move_vector = lambda: (1, 0)
+    x0 = p.x
+    play.move_vector = lambda: (1, 0)                     # A/D: de costado
     for _ in range(30):
         play.update(1 / 60)
-    assert abs(play.yaw - S.GIRO * 0.5) < 0.05
+    assert p.x > x0 + 40 and play.yaw == 0.0
+    play.handle_event(pygame.event.Event(pygame.MOUSEMOTION, rel=(100, 0), pos=(0, 0), buttons=(0, 0, 0)))
+    assert abs(play.yaw - 100 * S.MOUSE_SENS) < 1e-9
+    play.update(1 / 60)
     play.draw(app().screen)
     atras = Student(p.x - p.facing[0] * 120, p.y - p.facing[1] * 120, 0, play.rnd)
     atras.believe()

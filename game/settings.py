@@ -24,7 +24,8 @@ LUZ_DX, LUZ_DY = 0.45, 0.32
 # primera persona (tecla V)
 OJO = 50              # altura de los ojos de Chais
 HORIZONTE = 0.42      # el horizonte cae a esta fracción del alto de pantalla
-GIRO = 2.6            # radianes por segundo al girar con A / D
+GIRO = 2.6            # radianes por segundo al girar con las flechas
+MOUSE_SENS = 0.0035   # radianes por píxel de mouse
 VISTA_FP = 1700       # hasta dónde se ve el suelo en primera persona
 ALTURA_FP = 1.8       # los edificios se ven así de más altos (la escala del mapa es para la vista de arriba)
 

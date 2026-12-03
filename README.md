@@ -40,7 +40,7 @@ tiene que juntar las tres **fuentes oficiales** (ENFEN, SENAMHI e INDECI) y desm
 | E | Hablar, recoger, subir a la Burrita |
 | Q | Difundir la verdad: onda que desmiente a todos alrededor (1 carga por cada fuente oficial) |
 | M / TAB | Mapa grande 2D |
-| V | Primera / tercera persona. En primera persona W/S caminan, A/D giran y la plancha sale hacia adelante |
+| V | Primera / tercera persona. En primera persona el mouse mira, W/S avanzan, A/D van de costado, las flechas también giran y la plancha sale hacia la mira |
 | P / ESC | Pausa (en pausa, M vuelve al menú) |
 | 1 / 2 / 3 | Responder la entrevista de Montoya (también con clic) |
 

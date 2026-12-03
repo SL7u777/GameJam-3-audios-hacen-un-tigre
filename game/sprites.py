@@ -148,9 +148,9 @@ def profe():
     return person((120, 92, 64), pants=(60, 55, 50), hair=(70, 60, 50), book=True)
 
 
-def senora():
-    """La señora del comedor: mandil y malla blanca en el pelo."""
-    s = person((210, 120, 135), pants=(70, 60, 70), hair=(30, 24, 20), apron=True, long_hair=True)
+def senora(blusa=(210, 120, 135), pelo=(30, 24, 20), piel=SKIN):
+    """Señora del comedor: mandil y malla blanca en el pelo."""
+    s = person(blusa, pants=(70, 60, 70), hair=pelo, skin=piel, apron=True, long_hair=True)
     pygame.draw.rect(s, (245, 245, 245), (5, 3, 8, 3))
     return s
 
@@ -433,7 +433,9 @@ class SpriteBank:
         self.willy = willy()
         self.rector = rector()
         self.profe = profe()
-        self.senora = senora()
+        self.senoras = [senora(), senora((90, 140, 175), (70, 50, 38), (198, 142, 106)),
+                        senora((140, 165, 105), (95, 92, 96), (228, 180, 142))]
+        self.senora = self.senoras[0]
         self.secretaria = secretaria()
         self.montoya = montoya()
         self.manchas = [manchas(0), manchas(1)]

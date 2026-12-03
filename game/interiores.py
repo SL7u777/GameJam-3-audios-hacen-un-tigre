@@ -300,18 +300,61 @@ class Aula(Cuarto):
         for i in ocupados:
             self.persona(*sitios[i], flip=bool(i % 2))
         self.audio = self.gente[1 + ocupados.index(7)]
+        self.tres = [self.gente[1 + ocupados.index(i)] for i in (3, 6, 13)]
+        # al creerse el rumor caminan por el pasillo hasta juntarse frente a la pizarra
+        pasillos = [self.x0 + 207.5 + k * 115 for k in range(4)]
+        ym = self.y0 + 138
+        self.rutas = {}
+        for g, mx in zip(self.tres, (self.cx - 50, self.cx, self.cx + 50)):
+            ax = min(pasillos, key=lambda a: abs(a - g.x))
+            self.rutas[id(g)] = [(ax, g.y), (ax, ym), (mx, ym)]
         self.planta(self.x1 - 30, self.y0 + 30)
+        self.fase = 0                # 0: el del audio, 1: los otros tres, 2: listo
+        self.juntos = False
         self.curado = False
 
     def al_entrar(self):
-        if not self.curado and self.audio.state != BELIEVER:
+        if self.fase == 0 and self.audio.state != BELIEVER:
             self.audio.state = BELIEVER
             self.audio.say(C.AULA_AUDIO, "rumor", 4.0)
 
     def actualizar(self, dt):
-        if not self.curado and self.audio.state != BELIEVER:
-            self.curado = True
-            self.play.toast(C.AULA_CURADO, 3.5, (200, 255, 200))
+        play = self.play
+        if self.fase == 0 and self.audio.state != BELIEVER:
+            self.fase = 1
+            for g in self.tres:
+                g.believe()
+            play.player.wave_charges = max(1, play.player.wave_charges)     # una de práctica
+            play.toast(C.AULA_TRES, 7, (180, 255, 190))
+        elif self.fase == 1:
+            creen = [g for g in self.tres if g.state == BELIEVER]
+            for g in creen:
+                ruta = self.rutas[id(g)]
+                g.moving = bool(ruta)
+                if not ruta:
+                    continue
+                tx, ty = ruta[0]
+                dx, dy = tx - g.x, ty - g.y
+                d = math.hypot(dx, dy)
+                paso = 42 * dt
+                if d <= paso:
+                    g.x, g.y = tx, ty
+                    ruta.pop(0)
+                else:
+                    g.x, g.y = g.x + dx / d * paso, g.y + dy / d * paso
+                    g.flip = dx < 0
+                g.anim_t += dt * 0.9
+            if len(creen) == 3 and not self.juntos and not any(self.rutas[id(g)] for g in creen):
+                self.juntos = True
+                for g in creen:
+                    g.say("¡Cierran la UNI!", "rumor", 2.5)
+                play.toast(C.AULA_JUNTOS, 6, (255, 200, 150))
+            if not creen:
+                for g in self.tres:
+                    g.moving = False
+                self.fase = 2
+                self.curado = True
+                play.toast(C.AULA_CURADO, 3.5, (200, 255, 200))
 
     def propia(self):
         if self.cerca((self.profe.x, self.profe.y + 50)):
@@ -326,8 +369,15 @@ class Aula(Cuarto):
             self.profe.say(linea, "curado", 3.0)
 
     def objetivo(self):
-        if self.audio.state == BELIEVER:
-            return ("Cura a tu compañero con una plancha [ESPACIO]", (self.audio.x, self.audio.y))
+        p = self.play.player
+        if self.fase == 0:
+            return ("Desmiente a tu compañero con una plancha [ESPACIO]", (self.audio.x, self.audio.y))
+        creen = [g for g in self.tres if g.state == BELIEVER]
+        if self.fase == 1 and creen:
+            g = min(creen, key=lambda g: math.hypot(g.x - p.x, g.y - p.y))
+            if self.juntos and p.wave_charges:
+                return ("¡Se juntaron! Acércate y usa la verdad [Q]", (g.x, g.y))
+            return (f"Desmiente a los que se creyeron el rumor ({len(creen)})", (g.x, g.y))
         return super().objetivo()
 
     def pintar_piso(self, s, rect, P):
@@ -369,7 +419,9 @@ class Comedor(Cuarto):
         for ox in (210, 300, 400):
             self.extras.append((None, y0 + 82, lambda s, c, ox=ox: draw_tank(s, c, x0 + ox, y0 + 64, 32, 13, 11,
                                                                        (150, 152, 158))))
-        self.senora = self.persona(x0 + 340, y0 + 40, img=sp.senora, nombre="Señora del comedor")
+        self.senoras = [self.persona(x0 + ox, y0 + 40, img=img, nombre=nombre, flip=ox > 340)
+                        for ox, img, nombre in ((230, sp.senoras[1], None), (340, sp.senoras[0], "Señoras del comedor"),
+                                                (450, sp.senoras[2], None))]
         for fila in range(2):
             for col in range(3):
                 x, y = x0 + 140 + col * 250, y0 + 190 + fila * 120
@@ -381,9 +433,33 @@ class Comedor(Cuarto):
             g.state = BELIEVER
         self.planta(x0 + 40, y0 + 30)
         self.comido = False
+        self.vaciado = False
+
+    def vaciar(self):
+        """Fin del almuerzo: los que siguen creyendo salen al campus a contarlo."""
+        self.vaciado = True
+        play = self.play
+        creyentes = [g for g in self.gente if g.state == BELIEVER]
+        self.gente = [g for g in self.gente if g.img is not None]
+        (px, py), _ = PUERTAS["comedor"]
+        for i, g in enumerate(creyentes):
+            x, y = play.world.nearest_free(px - 30 + i * 40, py + 40)
+            s = Student(x, y, g.variant, play.rnd)
+            s.believe()
+            s.say(play.rnd.choice(C.RUMOR_LINES), "rumor", 2.5)
+            play.students.append(s)
+        if creyentes:
+            play.toast(f"Salieron del comedor {len(creyentes)} que se creyeron el rumor... y lo van contando.",
+                       4, (180, 255, 190), nivel="ambiente")
+        return len(creyentes)
+
+    def senora(self):
+        """La señora del mostrador más cercana a Chais."""
+        p = self.play.player
+        return min(self.senoras, key=lambda s: abs(s.x - p.x))
 
     def propia(self):
-        if self.cerca((self.senora.x, self.y0 + 110), 90):
+        if self.cerca((self.senora().x, self.y0 + 110), 90):
             return ("Ya almorzaste" if self.comido else "Almorzar (vida al máximo)", "almorzar")
         return None
 
@@ -392,19 +468,19 @@ class Comedor(Cuarto):
         if kind != "almorzar":
             return
         if self.comido:
-            self.senora.say("¡Ya comiste, joven! Deja para los demás.", "normal", 2.4)
+            self.senora().say("¡Ya comiste, joven! Deja para los demás.", "normal", 2.4)
             return
         self.comido = True
         cura = int(p.max_hp - p.hp)
         p.hp = p.max_hp
-        self.senora.say(play.rnd.choice(C.COMEDOR_SENORA), "curado", 2.4)
+        self.senora().say(play.rnd.choice(C.COMEDOR_SENORA), "curado", 2.4)
         play.toast(C.COMEDOR_ALMUERZO, 3, (150, 255, 180), nivel="personal")
         play.float_text(p.x, p.y, 70, f"+{cura}", (120, 255, 150))
         play.audio.play("pickup")
 
     def objetivo(self):
         if not self.comido:
-            return ("Almuerza en el mostrador [E]", (self.senora.x, self.y0 + 110))
+            return ("Almuerza en el mostrador [E]", (self.senora().x, self.y0 + 110))
         return super().objetivo()
 
     def pintar_piso(self, s, rect, P):
