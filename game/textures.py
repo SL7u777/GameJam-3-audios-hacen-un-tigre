@@ -392,7 +392,7 @@ def _pared(w, h, color, rng, ladrillo=False, losas=30):
 
 
 # posición de la puerta en la fachada sur (fracción del ancho)
-PUERTA = {"concreto": 0.5, "ladrillo": 0.5, "biblioteca": 0.5, "comedor": 0.5, "coliseo": 0.5}
+PUERTA = {"concreto": 0.5, "ladrillo": 0.5, "biblioteca": 0.5, "comedor": 0.875, "coliseo": 0.5}
 AZOTEA = ("concreto", "ladrillo", "biblioteca", "ciencias", "rectorado", "comedor")
 TANQUE = (34, 34, 38)
 

@@ -1,0 +1,522 @@
+"""Interiores: el aula del Pabellón R, el comedor y el Rectorado.
+
+Cada interior es un cuarto con su propio piso en perspectiva (el mismo
+«modo 7» del campus), paredes y muebles hechos con cajas y gente quieta que
+conversa. La pared sur es bajita para ver adentro, como en una maqueta.
+Los cuartos están lejos del campus (desde x = 6000) para que ningún sistema
+de afuera los toque.
+"""
+import math
+
+import numpy as np
+import pygame
+
+from . import content as C
+from . import settings as S
+from . import ui
+from .engine3d import blit_billboard, draw_box, draw_poly, draw_tank, wall_quad
+from .entities import BELIEVER, Student
+from .textures import Suelo, _a_superficie, _oscuro, _pared, _ruido_suave, _suave, sombra_poligono
+
+MURO = 14
+VANO = 34               # medio ancho de la puerta
+OSCURO = (22, 18, 20)
+
+
+class Caja:
+    def __init__(self, x0, y0, x1, y1, h, color, z0=0.0, tex=None, top=None, solida=True,
+                 deco=None, lado=None, orden=None):
+        self.x0, self.y0, self.x1, self.y1, self.h = x0, y0, x1, y1, h
+        self.color, self.z0, self.tex, self.top = color, z0, tex, top
+        self.solida, self.deco, self.lado = solida, deco, lado
+        self.orden = y1 if orden is None else orden
+
+    def draw(self, surf, cam):
+        draw_box(surf, cam, self.x0, self.y0, self.x1, self.y1, self.h, self.color, top=self.top, z0=self.z0,
+                 tex=self.tex, south_decor=self.deco, side_decor=self.lado)
+
+
+class Piso(Suelo):
+    """Piso del cuarto horneado una vez, con las sombras de muebles y paredes."""
+
+    def __init__(self, cuarto, cam):
+        self.X0, self.Y0 = cuarto.x0 - 60, cuarto.y0 - 60
+        self.X1, self.Y1 = cuarto.x1 + 60, cuarto.y1 + 120
+        super().__init__(cuarto, cam)
+
+    def _hornear(self, cuarto):
+        k = self.ESC
+        W, H = int((self.X1 - self.X0) * k), int((self.Y1 - self.Y0) * k)
+        P = lambda x, y: (int((x - self.X0) * k), int((y - self.Y0) * k))
+        s = pygame.Surface((W, H))
+        s.fill(OSCURO)
+        a, b = P(cuarto.x0, cuarto.y0), P(cuarto.x1, cuarto.y1 + MURO)
+        piso = pygame.Rect(a, (b[0] - a[0], b[1] - a[1]))
+        s.set_clip(piso)
+        cuarto.pintar_piso(s, piso, P)
+        s.set_clip(None)
+        a, b = P(cuarto.puerta_x - 60, cuarto.y1 + MURO), P(cuarto.puerta_x + 60, cuarto.y1 + 90)
+        pygame.draw.rect(s, (200, 196, 186), (a, (b[0] - a[0], b[1] - a[1])))
+        rng = np.random.default_rng(4)
+        arr = pygame.surfarray.array3d(s).astype(np.float32)
+        arr *= (1 + 0.07 * _ruido_suave(W, H, 18, rng))[..., None]
+        sol = pygame.Surface((W, H))
+        for c in cuarto.cajas:
+            pts = sombra_poligono(c.x0, c.y0, c.x1, c.y1, c.z0 * 0.5, (c.z0 + c.h) * 0.5)
+            pygame.draw.polygon(sol, (255, 0, 0), [P(*p) for p in pts])
+        m = _suave(pygame.surfarray.array_red(sol).astype(np.float32) / 255, 2)
+        arr *= (1 - 0.3 * m)[..., None]
+        out = _a_superficie(arr)
+        return out.convert() if pygame.display.get_surface() else out
+
+
+def _baldosas(s, rect, lado, a, b, P, junta=None):
+    """Mosaico de baldosas (ajedrez si a != b) sobre el rectángulo del piso."""
+    paso = max(2, int(lado * Piso.ESC))
+    for i, x in enumerate(range(rect.x, rect.right, paso)):
+        for j, y in enumerate(range(rect.y, rect.bottom, paso)):
+            pygame.draw.rect(s, a if (i + j) % 2 == 0 else b, (x, y, paso, paso))
+            if junta:
+                pygame.draw.rect(s, junta, (x, y, paso, paso), 1)
+
+
+class Cuarto:
+    nombre, de = "", ""
+    ancho, fondo, alto = 760, 420, 120
+    puerta = 0.5
+    color_muro = (226, 220, 205)
+    lineas = ()
+    mirar = -60                   # la cámara mira un poco al norte del centro: el cuarto baja en pantalla
+
+    def __init__(self, play, origen, salida):
+        self.play = play
+        self.x0, self.y0 = origen
+        self.x1, self.y1 = self.x0 + self.ancho, self.y0 + self.fondo
+        self.cx, self.cy = (self.x0 + self.x1) / 2, (self.y0 + self.y1) / 2
+        self.puerta_x = self.x0 + self.ancho * self.puerta
+        self.salida = salida
+        self.entrada = (self.puerta_x, self.y1 - 34)
+        self.cajas, self.gente, self.extras = [], [], []
+        self.habla_t = 1.5
+        self.rng = np.random.default_rng(len(self.nombre) + 1)
+        self.fuente = lambda n, b=True: play.fonts.get(n, b)
+        self._paredes()
+        self.construir()
+        self.solidas = [c for c in self.cajas if c.solida]
+        self.piso = None
+
+    # --- geometría ----------------------------------------------------------
+    def _paredes(self):
+        x0, y0, x1, y1, h = self.x0, self.y0, self.x1, self.y1, self.alto
+        corte = (58, 48, 50)
+        self.cajas.append(Caja(x0 - MURO, y0 - MURO, x1 + MURO, y0, h, self.color_muro, tex=self.fondo_tex(),
+                               top=corte, orden=y0 - 2000))
+        for xa, xi in ((x0 - MURO, x0 + 0.6), (x1, x1 - 0.6)):
+            self.cajas.append(Caja(xa, y0, xa + MURO, y1, h, self.color_muro, top=corte, orden=y0 - 1000,
+                                   lado=lambda s, c, lado, xi=xi: self._ventanas(s, c, xi)))
+        px = self.puerta_x
+        self.cajas.append(Caja(x0 - MURO, y1, px - VANO, y1 + MURO, 24, self.color_muro, top=corte))
+        self.cajas.append(Caja(px + VANO, y1, x1 + MURO, y1 + MURO, 24, self.color_muro, top=corte))
+
+    def _ventanas(self, surf, cam, x):
+        """Ventanas con luz de día en la cara interior de las paredes laterales."""
+        n = 3
+        largo = (self.fondo - 120) / n
+        for i in range(n):
+            ya = self.y0 + 60 + i * largo + 14
+            draw_poly(surf, cam, wall_quad(x, ya, x, ya + largo - 28, 44, self.alto - 22), (120, 112, 104))
+            draw_poly(surf, cam, wall_quad(x, ya + 3, x, ya + largo - 31, 47, self.alto - 25), (176, 208, 228))
+
+    def fondo_tex(self):
+        w, h = self.ancho + 2 * MURO, self.alto
+        return _pared(w, h, _oscuro(self.color_muro, 0.95), self.rng, losas=1000)
+
+    def construir(self):
+        pass
+
+    def pintar_piso(self, s, rect, P):
+        _baldosas(s, rect, 40, (196, 192, 184), (190, 186, 178), P, (176, 172, 165))
+
+    def persona(self, x, y, variante=None, img=None, nombre=None, flip=False):
+        g = Student(x, y, int(self.rng.integers(12)) if variante is None else variante, self.play.rnd)
+        g.img, g.nombre, g.flip = img, nombre, flip
+        self.gente.append(g)
+        return g
+
+    def planta(self, x, y):
+        sp = self.play.sprites
+        self.extras.append((y, lambda s, c: blit_billboard(s, c, sp.palm, x, y, 0, 48)))
+        self.cajas.append(Caja(x - 9, y - 9, x + 9, y + 2, 12, (150, 80, 50), top=(70, 50, 35)))
+
+    # --- colisiones (misma interfaz que World) --------------------------------
+    def blocked(self, x, y, r):
+        if not (self.x0 + r <= x <= self.x1 - r and self.y0 + r <= y <= self.y1 + 40):
+            return True
+        if y > self.y1 - r and abs(x - self.puerta_x) > VANO - r:
+            return True
+        return any(c.x0 - r < x < c.x1 + r and c.y0 - r < y < c.y1 + r for c in self.solidas)
+
+    def move(self, x, y, dx, dy, r):
+        if self.blocked(x, y, r):
+            return x + dx, y + dy
+        if not self.blocked(x + dx, y, r):
+            x += dx
+        if not self.blocked(x, y + dy, r):
+            y += dy
+        return x, y
+
+    def nearest_free(self, x, y, r=12):
+        return (x, y) if not self.blocked(x, y, r) else self.entrada
+
+    # --- lógica ---------------------------------------------------------------
+    def cerca(self, pos, r=S.INTERACT_RANGE):
+        p = self.play.player
+        return math.hypot(pos[0] - p.x, pos[1] - p.y) < r
+
+    def debe_salir(self):
+        return self.play.player.y > self.y1 + 6
+
+    def update(self, dt):
+        rnd = self.play.rnd
+        for g in self.gente:
+            g.tick_speech(dt)
+            g.anim_t += dt * 0.12
+            if g.state == BELIEVER:
+                g.chat_t -= dt
+                if g.chat_t <= 0:
+                    g.chat_t = rnd.uniform(3, 6)
+                    g.say(rnd.choice(C.RUMOR_LINES), "rumor", 1.8)
+        self.habla_t -= dt
+        if self.habla_t <= 0:
+            self.habla_t = rnd.uniform(1.6, 3.0)
+            libres = [g for g in self.gente if not g.speech and g.state != BELIEVER and g.img is None]
+            if libres and self.lineas:
+                rnd.choice(libres).say(rnd.choice(self.lineas), "normal", 2.2)
+        self.actualizar(dt)
+
+    def actualizar(self, dt):
+        pass
+
+    def al_entrar(self):
+        pass
+
+    def interaccion(self):
+        propia = self.propia()
+        if propia:
+            return propia
+        if self.cerca((self.puerta_x, self.y1 + 10), 40):          # no al entrar: tapaba a Chais
+            return (f"Salir {self.de}", "salir")
+        return None
+
+    def propia(self):
+        return None
+
+    def interactuar(self, kind):
+        pass
+
+    def objetivo(self):
+        return (f"Sal {self.de} por la puerta", (self.puerta_x, self.y1 + 30))
+
+    # --- dibujo ---------------------------------------------------------------
+    def draw_ground(self, surf, cam):
+        if self.piso is None:
+            self.piso = Piso(self, cam)
+        self.piso.draw(surf, cam)
+
+    def drawables(self, items, dibujar_persona):
+        for c in self.cajas:
+            items.append((c.orden, c.draw))
+        for g in self.gente:
+            items.append((g.y, lambda s, c, g=g: dibujar_persona(s, c, g)))
+        items.extend(self.extras)
+
+    def draw_top(self, surf, cam):
+        for g in self.gente:
+            if not g.nombre or g.speech:
+                continue
+            pr = cam.project(g.x, g.y, g.height + 8)
+            if pr:
+                ui.text(surf, self.play.fonts, g.nombre, (pr[0], pr[1]), 13, (255, 255, 255), True, "midbottom")
+
+
+# ----------------------------------------------------------------------------
+def _cartel(s, fuente, rect, fondo, lineas, color, marco=None):
+    if marco:
+        pygame.draw.rect(s, marco, rect.inflate(8, 8))
+    pygame.draw.rect(s, fondo, rect)
+    y = rect.y + 5
+    for texto, tam in lineas:
+        img = fuente(tam).render(texto, True, color)
+        s.blit(img, img.get_rect(midtop=(rect.centerx, y)))
+        y += img.get_height() + 1
+
+
+class Aula(Cuarto):
+    """Aula R-205 del Pabellón R: aquí empieza el día de Chais."""
+    nombre, de = "aula", "del aula"
+    ancho, fondo = 760, 420
+    puerta = 0.16
+    lineas = C.AULA_LINEAS
+
+    def fondo_tex(self):
+        s = super().fondo_tex()
+        w, h = s.get_size()
+        s.fill((150, 152, 150), (0, h - 34, w, 34))
+        pygame.draw.line(s, (120, 122, 120), (0, h - 35), (w, h - 35))
+        r = pygame.Rect(w // 2 - 175, 16, 350, 66)
+        pygame.draw.rect(s, (115, 85, 55), r.inflate(10, 10))
+        pygame.draw.rect(s, (40, 72, 54), r)
+        for _ in range(60):
+            s.set_at((int(self.rng.integers(r.x, r.right)), int(self.rng.integers(r.y, r.bottom))), (70, 100, 82))
+        for texto, tam, y in (("EXAMEN FINAL  3:00 PM", 22, 6), ("Cálculo III", 15, 32), ("f'(x) = 2x + 1", 15, 48)):
+            img = self.fuente(tam).render(texto, True, (236, 240, 230))
+            s.blit(img, img.get_rect(midtop=(r.centerx, r.y + y)))
+        pygame.draw.rect(s, (160, 130, 95), (r.x, r.bottom + 5, r.w, 3))
+        reloj = (w - 110, 36)
+        pygame.draw.circle(s, (250, 250, 245), reloj, 13)
+        pygame.draw.circle(s, (40, 40, 45), reloj, 13, 2)
+        pygame.draw.line(s, (40, 40, 45), reloj, (reloj[0], reloj[1] - 9), 2)
+        pygame.draw.line(s, (40, 40, 45), reloj, (reloj[0] + 7, reloj[1]), 2)
+        _cartel(s, self.fuente, pygame.Rect(70, 26, 96, 30), (150, 30, 45), [("AULA R-205", 14)], (255, 255, 255))
+        return s
+
+    def construir(self):
+        sp, cx = self.play.sprites, self.cx
+        self.cajas.append(Caja(cx - 62, self.y0 + 62, cx + 62, self.y0 + 90, 26, (140, 98, 64), top=(166, 122, 82)))
+        self.profe = self.persona(cx + 14, self.y0 + 56, img=sp.profe, nombre="Profe")
+        sitios = []
+        for fila in range(3):
+            for col in range(5):
+                x, y = self.x0 + 150 + col * 115, self.y0 + 178 + fila * 78
+                self.cajas.append(Caja(x - 19, y, x + 19, y + 15, 18, (190, 165, 118), top=(214, 190, 140)))
+                sitios.append((x, y - 3))
+        ocupados = [0, 2, 3, 6, 7, 8, 10, 11, 13]
+        for i in ocupados:
+            self.persona(*sitios[i], flip=bool(i % 2))
+        self.audio = self.gente[1 + ocupados.index(7)]
+        self.planta(self.x1 - 30, self.y0 + 30)
+        self.curado = False
+
+    def al_entrar(self):
+        if not self.curado and self.audio.state != BELIEVER:
+            self.audio.state = BELIEVER
+            self.audio.say(C.AULA_AUDIO, "rumor", 4.0)
+
+    def actualizar(self, dt):
+        if not self.curado and self.audio.state != BELIEVER:
+            self.curado = True
+            self.play.toast(C.AULA_CURADO, 3.5, (200, 255, 200))
+
+    def propia(self):
+        if self.cerca((self.profe.x, self.profe.y + 50)):
+            return ("Hablar con el profe", "profe")
+        return None
+
+    def interactuar(self, kind):
+        if kind == "profe":
+            n = len(self.play.player.sources)
+            linea = (f"¿Ya tienes las fuentes? Llevas {n}/3. El rector las necesita." if n
+                     else self.play.rnd.choice(C.AULA_PROFE))
+            self.profe.say(linea, "curado", 3.0)
+
+    def objetivo(self):
+        if self.audio.state == BELIEVER:
+            return ("Cura a tu compañero con una plancha [ESPACIO]", (self.audio.x, self.audio.y))
+        return super().objetivo()
+
+    def pintar_piso(self, s, rect, P):
+        _baldosas(s, rect, 40, (200, 197, 188), (194, 191, 182), P, (178, 175, 167))
+
+
+class Comedor(Cuarto):
+    """El comedor universitario: almorzar llena la vida (una vez)."""
+    nombre, de = "comedor", "del comedor"
+    ancho, fondo = 820, 440
+    puerta = 0.86
+    color_muro = (232, 226, 210)
+    lineas = C.COMEDOR_LINEAS
+
+    def fondo_tex(self):
+        s = super().fondo_tex()
+        w, h = s.get_size()
+        s.fill((236, 238, 236), (0, h - 52, w, 52))
+        for x in range(0, w, 12):
+            pygame.draw.line(s, (200, 204, 204), (x, h - 52), (x, h))
+        for y in range(h - 52, h, 12):
+            pygame.draw.line(s, (200, 204, 204), (0, y), (w, y))
+        pygame.draw.rect(s, (60, 54, 52), (140, h - 50, 400, 30))
+        _cartel(s, self.fuente, pygame.Rect(200, 10, 180, 54), (40, 44, 42),
+                [("MENÚ DEL DÍA", 15), ("Arroz con pollo", 13), ("Chicha morada", 13)], (250, 240, 200), (120, 90, 60))
+        tv = pygame.Rect(600, 14, 120, 62)
+        pygame.draw.rect(s, (25, 25, 28), tv.inflate(8, 8))
+        pygame.draw.rect(s, (60, 90, 140), tv)
+        pygame.draw.rect(s, (200, 30, 40), (tv.x, tv.bottom - 20, tv.w, 20))
+        img = self.fuente(12).render("¿CIERRAN LA UNI?", True, (255, 255, 255))
+        s.blit(img, img.get_rect(center=(tv.centerx, tv.bottom - 10)))
+        img = self.fuente(12).render("ÚLTIMA HORA", True, (255, 230, 120))
+        s.blit(img, img.get_rect(center=(tv.centerx, tv.y + 14)))
+        return s
+
+    def construir(self):
+        sp, x0, y0 = self.play.sprites, self.x0, self.y0
+        self.cajas.append(Caja(x0 + 140, y0 + 48, x0 + 540, y0 + 82, 32, (172, 178, 186), top=(205, 210, 216)))
+        for ox in (210, 300, 400):
+            self.extras.append((y0 + 82, lambda s, c, ox=ox: draw_tank(s, c, x0 + ox, y0 + 64, 32, 13, 11,
+                                                                       (150, 152, 158))))
+        self.senora = self.persona(x0 + 340, y0 + 40, img=sp.senora, nombre="Señora del comedor")
+        for fila in range(2):
+            for col in range(3):
+                x, y = x0 + 140 + col * 250, y0 + 190 + fila * 120
+                self.cajas.append(Caja(x - 92, y, x + 92, y + 34, 24, (214, 214, 208), top=(234, 234, 228)))
+                for k in range(3):
+                    if self.rng.random() < 0.8:
+                        self.persona(x - 60 + k * 60, y - 3, flip=bool(k % 2))
+        for g in self.gente[-3:-1]:
+            g.state = BELIEVER
+        self.planta(x0 + 40, y0 + 30)
+        self.comido = False
+
+    def propia(self):
+        if self.cerca((self.senora.x, self.y0 + 110), 90):
+            return ("Ya almorzaste" if self.comido else "Almorzar (vida al máximo)", "almorzar")
+        return None
+
+    def interactuar(self, kind):
+        play, p = self.play, self.play.player
+        if kind != "almorzar":
+            return
+        if self.comido:
+            self.senora.say("¡Ya comiste, joven! Deja para los demás.", "normal", 2.4)
+            return
+        self.comido = True
+        cura = int(p.max_hp - p.hp)
+        p.hp = p.max_hp
+        self.senora.say(play.rnd.choice(C.COMEDOR_SENORA), "curado", 2.4)
+        play.toast(C.COMEDOR_ALMUERZO, 3, (150, 255, 180), nivel="personal")
+        play.float_text(p.x, p.y, 70, f"+{cura}", (120, 255, 150))
+        play.audio.play("pickup")
+
+    def objetivo(self):
+        if not self.comido:
+            return ("Almuerza en el mostrador [E]", (self.senora.x, self.y0 + 110))
+        return super().objetivo()
+
+    def pintar_piso(self, s, rect, P):
+        _baldosas(s, rect, 40, (224, 212, 188), (176, 96, 74), P)
+
+
+class Rectorado(Cuarto):
+    """Despacho del rector: aquí se entregan las tres fuentes oficiales."""
+    nombre, de = "rectorado", "del Rectorado"
+    ancho, fondo, alto = 760, 470, 140
+    puerta = 0.5
+    color_muro = (236, 226, 204)
+    mirar = -100
+
+    def fondo_tex(self):
+        s = super().fondo_tex()
+        w, h = s.get_size()
+        s.fill((96, 62, 42), (0, h - 54, w, 54))
+        for x in range(0, w, 38):
+            pygame.draw.rect(s, (110, 72, 50), (x + 4, h - 48, 30, 40), 1)
+        pygame.draw.rect(s, (130, 90, 60), (0, h - 56, w, 3))
+        placa = pygame.Rect(w // 2 - 160, 12, 320, 34)
+        _cartel(s, self.fuente, placa, (120, 28, 40), [("UNIVERSIDAD NACIONAL DE INGENIERÍA", 15), ("Rectorado", 12)],
+                (240, 210, 120), (200, 160, 70))
+        for i, col in enumerate(((200, 30, 40), (250, 250, 250), (200, 30, 40))):
+            s.fill(col, (w // 2 - 230 + i * 14, 20, 14, 46))
+        pygame.draw.line(s, (180, 150, 90), (w // 2 - 232, 14), (w // 2 - 232, 84), 2)
+        for x in (60, 150, w - 210, w - 120):
+            r = pygame.Rect(x, 22, 54, 50)
+            pygame.draw.rect(s, (190, 150, 70), r.inflate(8, 8))
+            pygame.draw.rect(s, (60, 50, 46), r)
+            pygame.draw.ellipse(s, (215, 175, 140), (r.centerx - 9, r.y + 8, 18, 22))
+            pygame.draw.rect(s, (35, 35, 42), (r.centerx - 16, r.y + 32, 32, 18))
+            pygame.draw.rect(s, (235, 235, 230), (r.centerx - 3, r.y + 32, 6, 8))
+        return s
+
+    def construir(self):
+        sp, cx, x0, y0, x1 = self.play.sprites, self.cx, self.x0, self.y0, self.x1
+        self.cajas.append(Caja(cx - 95, y0 + 86, cx + 95, y0 + 124, 30, (112, 72, 46), top=(136, 90, 58)))
+        self.cajas.append(Caja(cx + 40, y0 + 92, cx + 70, y0 + 112, 2, (245, 245, 240), z0=30, solida=False,
+                               top=(245, 245, 240)))
+        self.rector = self.persona(cx, y0 + 78, img=sp.rector, nombre="Rector")
+        for dx in (-78, 78):
+            self.cajas.append(Caja(cx + dx - 16, y0 + 150, cx + dx + 16, y0 + 176, 20, (140, 36, 46),
+                                   top=(160, 44, 54)))
+        for xa in (x0, x1 - 28):
+            self.cajas.append(Caja(xa, y0 + 40, xa + 28, y0 + 260, 96, (98, 64, 42), top=(84, 54, 36),
+                                   lado=lambda s, c, lado, xa=xa: self._libros(s, c, xa)))
+        self.cajas.append(Caja(x0 + 90, self.y1 - 150, x0 + 200, self.y1 - 118, 26, (120, 80, 52),
+                               top=(146, 100, 66)))
+        self.secretaria = self.persona(x0 + 145, self.y1 - 158, img=sp.secretaria, nombre="Secretaria")
+        self.planta(x0 + 50, self.y1 - 40)
+        self.planta(x1 - 50, self.y1 - 40)
+        self.listo = False
+
+    def _libros(self, surf, cam, xa):
+        x = xa + 28.5 if xa < self.cx else xa - 0.5
+        cols = ((118, 42, 40), (48, 66, 100), (60, 90, 62), (156, 130, 76), (88, 58, 80), (140, 120, 100))
+        for z in (8, 36, 64):
+            y, i = self.y0 + 48, 0
+            while y < self.y0 + 250:
+                largo = 14 + (i * 7) % 12
+                quad = wall_quad(x, y, x, min(y + largo, self.y0 + 252), z, z + 22)
+                draw_poly(surf, cam, quad, cols[(i * 7 + z) % 6])
+                y += largo + 2
+                i += 1
+
+    def actualizar(self, dt):
+        play = self.play
+        if self.listo or play.ending or not self.cerca((self.rector.x, self.rector.y + 30), 110):
+            return
+        if len(play.player.sources) == 3:
+            self.listo = True
+            self.rector.say("¡Fuentes oficiales! La UNI sigue abierta.", "curado", 4.0)
+            play.ganar()
+        elif not self.rector.speech:
+            self.rector.say(play.rnd.choice(C.RECTOR_LINEAS), "normal", 2.5)
+
+    def al_entrar(self):
+        self.secretaria.say(C.RECTOR_SECRETARIA, "normal", 3.0)
+
+    def propia(self):
+        if self.cerca((self.secretaria.x, self.secretaria.y + 50)):
+            return ("Hablar con la secretaria", "secretaria")
+        return None
+
+    def interactuar(self, kind):
+        if kind == "secretaria":
+            self.secretaria.say(C.RECTOR_SECRETARIA, "normal", 2.6)
+
+    def objetivo(self):
+        if len(self.play.player.sources) == 3:
+            return ("¡Entrégale las 3 fuentes al rector!", (self.rector.x, self.rector.y + 40))
+        return super().objetivo()
+
+    def pintar_piso(self, s, rect, P):
+        paso, largo = max(2, int(12 * Piso.ESC)), max(4, int(60 * Piso.ESC))
+        for i, x in enumerate(range(rect.x, rect.right, paso)):
+            off = (i * largo // 3) % largo
+            for y in range(rect.y - off, rect.bottom, largo):
+                tono = (148, 98, 60) if (i + y // largo) % 3 else (136, 90, 56)
+                pygame.draw.rect(s, tono, (x, max(rect.y, y), paso, largo))
+                pygame.draw.line(s, (110, 72, 44), (x, max(rect.y, y)), (x + paso - 1, max(rect.y, y)))
+        a, b = P(self.cx - 46, self.y0 + 128), P(self.cx + 46, self.y1 + MURO)
+        alfombra = pygame.Rect(a, (b[0] - a[0], b[1] - a[1]))
+        pygame.draw.rect(s, (160, 30, 40), alfombra)
+        pygame.draw.rect(s, (210, 170, 80), alfombra, 2)
+
+
+# claves, clase, origen (lejos del campus) y punto de salida afuera
+CUARTOS = {
+    "aula": (Aula, (6000, 6000), (344, 440)),
+    "comedor": (Comedor, (8000, 6000), (650, 2490)),
+    "rectorado": (Rectorado, (10000, 6000), (1300, 3640)),
+}
+PUERTAS = {"aula": ((344, 414), "Entrar a la Facultad de Ciencias"),
+           "comedor": ((650, 2416), "Entrar al Comedor")}
+
+
+def crear_cuartos(play):
+    return {k: cls(play, origen, salida) for k, (cls, origen, salida) in CUARTOS.items()}

@@ -44,7 +44,7 @@ class App:
         self.change(TutorialScene(self))
 
     def start_game(self):
-        self.change(PlayScene(self))
+        self.change(PlayScene(self, en_aula=True))
 
     def go_end(self, win, reason, stats, elapsed):
         self.change(EndScene(self, win, reason, stats, elapsed))

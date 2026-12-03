@@ -133,6 +133,32 @@ def willy():
     return person((70, 120, 80), pants=(60, 60, 70), hair=(25, 20, 18), apron=True, hat="cap")
 
 
+def rector():
+    """El rector: terno oscuro, camisa blanca, corbata guinda, lentes y canas."""
+    s = person((42, 44, 56), pants=(36, 38, 48), hair=(205, 205, 205))
+    pygame.draw.rect(s, (240, 240, 235), (7, 13, 4, 4))
+    pygame.draw.line(s, S.GUINDA, (9, 14), (9, 20))
+    for x, col in ((6, OUTLINE), (7, (180, 210, 230)), (8, OUTLINE), (9, OUTLINE), (10, (180, 210, 230)),
+                   (11, OUTLINE)):
+        s.set_at((x, 8), col)
+    return s
+
+
+def profe():
+    return person((120, 92, 64), pants=(60, 55, 50), hair=(70, 60, 50), book=True)
+
+
+def senora():
+    """La señora del comedor: mandil y malla blanca en el pelo."""
+    s = person((210, 120, 135), pants=(70, 60, 70), hair=(30, 24, 20), apron=True, long_hair=True)
+    pygame.draw.rect(s, (245, 245, 245), (5, 3, 8, 3))
+    return s
+
+
+def secretaria():
+    return person((170, 60, 80), pants=(50, 45, 60), hair=(45, 30, 25), long_hair=True)
+
+
 # ----------------------------------------------------------------------------
 # Perritos
 # ----------------------------------------------------------------------------
@@ -405,6 +431,10 @@ class SpriteBank:
         self.students = [[student(v, 0), student(v, 1)] for v in range(12)]
         self.scientist = scientist()
         self.willy = willy()
+        self.rector = rector()
+        self.profe = profe()
+        self.senora = senora()
+        self.secretaria = secretaria()
         self.montoya = montoya()
         self.manchas = [manchas(0), manchas(1)]
         self.vaquita = vaquita_ghost()

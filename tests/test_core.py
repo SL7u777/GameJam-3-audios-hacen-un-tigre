@@ -142,12 +142,31 @@ def test_losing_cancels_interview():
     assert play.ending and play.eventos.entrevista is None
 
 
+def _ante_el_rector(play):
+    """Desde la puerta del Rectorado: entra y camina hasta el rector."""
+    p = play.player
+    p.x, p.y = GOAL
+    play.update(1 / 60)
+    assert play.dentro and play.dentro.nombre == "rectorado" and not play.ending
+    r = play.dentro.rector
+    p.x, p.y = r.x, r.y + 70
+    play.update(1 / 60)
+
+
 def test_win_with_three_sources():
     play = _empty_play()
     play.player.sources = {"ENFEN", "SENAMHI", "INDECI"}
+    _ante_el_rector(play)
+    assert play.ending and play.ending["win"]
+    play.draw(app().screen)
+
+
+def test_rectorado_closed_without_sources():
+    play = _empty_play()
+    play.player.sources = {"SENAMHI"}
     play.player.x, play.player.y = GOAL
     play.update(1 / 60)
-    assert play.ending and play.ending["win"]
+    assert play.dentro is None and not play.ending
 
 
 def test_lose_when_time_runs_out():
@@ -171,6 +190,9 @@ def _bot_game(seed, smart=True, max_t=S.PLAY_SECONDS + 40):
         if not smart:
             return (0, 0)
         p = play.player
+        if play.dentro:
+            tx, ty = play.objective()[1]
+            return ((tx - p.x > 4) - (tx - p.x < -4), (ty - p.y > 4) - (ty - p.y < -4))
         i = min(idx[0], len(path) - 1)
         waiting = i in needs and needs[i] not in p.sources and \
             math.hypot(path[i][0] - p.x, path[i][1] - p.y) < 14
@@ -205,6 +227,72 @@ def _bot_game(seed, smart=True, max_t=S.PLAY_SECONDS + 40):
             if p.wave_charges and any(math.hypot(m.x - p.x, m.y - p.y) < 150 for m in play.monsters):
                 play.wave()
     return play
+
+
+def test_aula_inicial_es_tutorial():
+    play = PlayScene(app(), seed=3, en_aula=True)
+    aula, p = play.dentro, play.player
+    assert aula.nombre == "aula" and aula.audio.state == BELIEVER
+    assert play.objective()[1] == (aula.audio.x, aula.audio.y)
+    for _ in range(120):
+        play.update(1 / 60)
+    assert play.time == 0 and not play.monsters
+    play.draw(app().screen)
+    aula.audio.cure()
+    play.update(1 / 60)
+    assert aula.curado and "Sal" in play.objective()[0]
+    p.x, p.y = aula.puerta_x, aula.y1 + 10
+    play.update(1 / 60)
+    assert play.dentro is None and play.reloj and (p.x, p.y) == aula.salida
+    play.update(1 / 60)
+    assert play.time > 0
+    play.draw(app().screen)
+
+
+def test_comedor_solo_en_almuerzo_y_cura():
+    from game.eventos import ALMUERZO
+    from game.interiores import PUERTAS
+    play = _empty_play()
+    p = play.player
+    p.x, p.y = PUERTAS["comedor"][0]
+    play.update(1 / 60)
+    assert play.interact[1:] == ("puerta", "comedor")
+    play.do_interact()
+    assert play.dentro is None
+    play.time = ALMUERZO[0] * S.PLAY_SECONDS
+    play.update(1 / 60)
+    assert play.eventos.almuerzo == 1
+    p.x, p.y = PUERTAS["comedor"][0]
+    play.update(1 / 60)
+    play.do_interact()
+    com = play.dentro
+    assert com and com.nombre == "comedor"
+    p.hp = 30
+    p.x, p.y = com.senora.x, com.y0 + 110
+    play.update(1 / 60)
+    assert play.interact[1] == "almorzar"
+    play.do_interact()
+    assert p.hp == p.max_hp
+    p.hp = 30
+    play.do_interact()
+    assert p.hp == 30
+    play.draw(app().screen)
+
+
+def test_dentro_no_hay_monstruos_ni_entrevistas():
+    from game import content as C
+    play = _empty_play()
+    play.entrar("aula")
+    p = play.player
+    m = Monster(play.afuera[0] + 20, play.afuera[1], 3)
+    play.monsters.append(m)
+    play.time = S.PLAY_SECONDS * 0.4
+    play.eventos.pendientes = [(0.0, C.ENTREVISTAS[0])]
+    hp = p.hp
+    for _ in range(120):
+        play.update(1 / 60)
+    assert p.hp == hp and play.eventos.entrevista is None
+    assert play.pos_mapa() == play.afuera
 
 
 def test_lunch_queue_forms_and_slows():
@@ -316,9 +404,8 @@ def test_secret_event_gives_golden_heyfit_and_class_ending():
         play.update(1 / 60)
     assert p.hp == hp and t.hp < t.max_hp and m not in play.monsters
     p.sources = {"ENFEN", "SENAMHI", "INDECI"}
-    p.x, p.y = GOAL
     play.monsters.clear()
-    play.update(1 / 60)
+    _ante_el_rector(play)
     assert play.ending["win"] and play.stats["clase"]
 
 

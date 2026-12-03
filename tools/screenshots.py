@@ -43,6 +43,12 @@ def main(out):
     app.change(TutorialScene(app))
     snap(app, "03_tutorial.png", out)
 
+    aula = PlayScene(app, seed=1, en_aula=True)
+    app.change(aula)
+    aula.move_vector = lambda: (0, 0)
+    run_frames(app, 60)
+    snap(app, "11_aula.png", out)
+
     play = PlayScene(app, seed=1)
     play.eventos.pendientes.clear()
     app.change(play)
@@ -81,6 +87,15 @@ def main(out):
     play.big_map = True
     snap(app, "08_mapa.png", out)
     play.big_map = False
+
+    play.monsters.clear()
+    for clave, nombre in (("comedor", "12_comedor.png"), ("rectorado", "13_despacho_rector.png")):
+        play.entrar(clave)
+        a = play.avisos
+        a.cola, a.personales, a.ambiente = [], [], []
+        run_frames(app, 40)
+        snap(app, nombre, out)
+        play.salir()
 
     app.change(EndScene(app, True, "rector", play.stats, 175))
     app.scene.t = 2

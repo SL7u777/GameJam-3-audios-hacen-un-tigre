@@ -108,7 +108,7 @@ class MapRenderer:
         mp = P(play.manchas.x, play.manchas.y)
         pygame.draw.circle(surf, (255, 255, 255), mp, 3)
         pygame.draw.circle(surf, (0, 0, 0), mp, 3, 1)
-        pp = P(play.player.x, play.player.y)
+        pp = P(*play.pos_mapa())
         pygame.draw.circle(surf, (255, 255, 255), pp, 6)
         pygame.draw.circle(surf, S.GUINDA, pp, 4)
         fx, fy = play.player.facing

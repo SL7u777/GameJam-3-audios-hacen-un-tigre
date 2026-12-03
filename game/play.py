@@ -1,6 +1,7 @@
 """Escena principal de juego: une mundo, entidades, rumor, HUD y reglas."""
 import math
 import random
+from types import SimpleNamespace
 
 import pygame
 
@@ -13,6 +14,7 @@ from .entities import (BELIEVER, CURED, Burrita, Manchas, Monster, Pickup, Planc
 from .hud import MapRenderer, draw_hud, draw_objective_arrow
 from .avisos import Avisos
 from .eventos import Eventos
+from .interiores import PUERTAS, crear_cuartos
 from .rumor import RumorSystem
 from .secreto import Secreto
 from .world import (GOAL, GOAL_RADIUS, HEYFIT_SPOTS, PLANCHA_SPOTS, POI, START, World)
@@ -22,7 +24,7 @@ APURO = 150 / 180            # 2:30 pm: suena la versión rápida
 
 
 class PlayScene:
-    def __init__(self, app, seed=None):
+    def __init__(self, app, seed=None, en_aula=False):
         self.app = app
         self.fonts, self.sprites, self.audio = app.fonts, app.sprites, app.audio
         self.rnd = random.Random(seed)
@@ -54,7 +56,7 @@ class PlayScene:
         self.look = [0.0, 40.0]
         self.shake = 0.0
         self.cd = {"willy": 0.0, "copier": 0.0, "rector": 0.0, "ammo_msg": 0.0, "hurt_snd": 0.0, "lleno": 0.0,
-                   "tigre": 0.0}
+                   "tigre": 0.0, "puerta": 0.0}
         self.hint = None             # (fuente, tiempo) parpadea en el minimapa
         self.board_stop = None
         self.interact = None
@@ -63,6 +65,18 @@ class PlayScene:
         self.secreto = Secreto(self)
         self.tipos_vistos = set()
         self._musica = [None, False]       # (pista actual, ¿ya sonó el aviso de apuro?)
+        self.cuartos = crear_cuartos(self)
+        self.dentro = None                 # cuarto donde está Chais (None = campus)
+        self.afuera = START                # dónde se quedó Chais afuera
+        self.fundido = 0.0
+        self.reloj = not en_aula           # en el aula inicial el día aún no arranca
+        if en_aula:
+            self.entrar("aula")
+            self.toast(C.AULA_INICIO, 6, (255, 235, 180))
+        else:
+            self._avisos_inicio()
+
+    def _avisos_inicio(self):
         self.toast("Son las 12:00 pm. Examen a las 3:00 pm. ¡Sigue las flechas al Rectorado!", 5)
         self.toast("SENAMHI ya publicó (Estadio). ENFEN sale a la 1:00 pm e INDECI a la 1:40 pm.", 6)
 
@@ -91,6 +105,8 @@ class PlayScene:
         return {"ENFEN": POI["cientifico"], "SENAMHI": POI["SENAMHI"], "INDECI": POI["INDECI"]}
 
     def objective(self):
+        if self.dentro:
+            return self.dentro.objetivo()
         p = self.player
         missing = [n for n in ("ENFEN", "SENAMHI", "INDECI") if n not in p.sources]
         if not missing:
@@ -175,7 +191,8 @@ class PlayScene:
         """A quién le caería la plancha si se pulsa ESPACIO."""
         p = self.player
         best, best_d = None, S.AUTOAIM_RANGE
-        for e in [s for s in self.students if s.state == BELIEVER] + self.monsters:
+        gente = self.dentro.gente if self.dentro else self.students
+        for e in [s for s in gente if s.state == BELIEVER] + ([] if self.dentro else self.monsters):
             d = math.hypot(e.x - p.x, e.y - p.y)
             if d < best_d:
                 best, best_d = e, d
@@ -189,11 +206,11 @@ class PlayScene:
         p.wave_charges -= 1
         self.effects.append({"type": "wave", "x": p.x, "y": p.y, "t": 0.0})
         self.audio.play("wave")
-        for s in self.students:
+        for s in self.dentro.gente if self.dentro else self.students:
             if s.state == BELIEVER and math.hypot(s.x - p.x, s.y - p.y) < S.WAVE_RADIUS:
                 s.cure()
                 self.stats["curados"] += 1
-        for m in self.monsters:
+        for m in [] if self.dentro else self.monsters:
             if math.hypot(m.x - p.x, m.y - p.y) < S.WAVE_RADIUS + m.radius:
                 m.hit(S.WAVE_DAMAGE, stun=1.5)
                 self.float_text(m.x, m.y, m.height, f"-{S.WAVE_DAMAGE}", (150, 200, 255))
@@ -215,6 +232,8 @@ class PlayScene:
         p = self.player
         if p.riding:
             return None
+        if self.dentro:
+            return self.dentro.interaccion()
         R = S.INTERACT_RANGE
         near = lambda pos, r=R: math.hypot(pos[0] - p.x, pos[1] - p.y) < r
         if near(POI["lapida_vaquita"]):
@@ -232,6 +251,9 @@ class PlayScene:
             return ("Sacar copias de planchas", "copier")
         if self.bus.stopped and near((self.bus.x, self.bus.y), 100):
             return ("Subir a la Burrita", "bus")
+        for clave, (pos, texto) in PUERTAS.items():
+            if near(pos, 70):
+                return (texto, "puerta", clave)
         return None
 
     def do_interact(self):
@@ -239,7 +261,12 @@ class PlayScene:
         if not it:
             return
         kind, p = it[1], self.player
-        if kind == "vaquita":
+        if self.dentro:
+            self.salir() if kind == "salir" else self.dentro.interactuar(kind)
+            return
+        if kind == "puerta":
+            self._puerta(it[2])
+        elif kind == "vaquita":
             self.toast(C.VAQUITA_TEXT, 5, (255, 220, 220))
             if not p.vaquita_blessing:
                 p.vaquita_blessing = True
@@ -327,6 +354,9 @@ class PlayScene:
             self.update_camera(dt)
             return
 
+        if not self.reloj:
+            self._update_tutorial(dt)
+            return
         before = self.time
         self.time += dt
         frac = self.time / S.PLAY_SECONDS
@@ -346,7 +376,12 @@ class PlayScene:
             self.hint = (self.hint[0], self.hint[1] - dt) if self.hint[1] > dt else None
 
         p = self.player
-        p.update(dt, self.move_vector(), self.world)
+        p.update(dt, self.move_vector(), self.zona)
+        if self.dentro:
+            self.dentro.update(dt)
+            if self.dentro.debe_salir():
+                self.salir()
+        obj = self._afuera() if self.dentro else p
         self.world.update(dt)
         self._update_bus(dt)
         self.eventos.update(dt)
@@ -355,18 +390,31 @@ class PlayScene:
             s.update(dt, self.world)
         if p.dorado > 0:
             self._toque_dorado()
-        self.rumor.update(dt, frac, self.students, self.monsters, p, self.world)
+        self.rumor.update(dt, frac, self.students, self.monsters, obj, self.world)
         self._handle_rumor_events()
         self.students = [s for s in self.students if s.alive]
-        self._update_monsters(dt)
+        self._update_monsters(dt, obj)
         self._update_planchas(dt)
         self._update_pickups(dt)
-        self._update_manchas(dt)
+        self._update_manchas(dt, obj)
         self.interact = self.find_interaction()
         self._check_goal()
         self._check_lose()
         if self.ending:
             self.eventos.entrevista = None
+        self.update_camera(dt)
+
+    def _update_tutorial(self, dt):
+        """Aula inicial: el reloj y el campus esperan a que Chais salga."""
+        self._elegir_musica(0.0)
+        for k in self.cd:
+            self.cd[k] = max(0.0, self.cd[k] - dt)
+        self.player.update(dt, self.move_vector(), self.zona)
+        self.dentro.update(dt)
+        if self.dentro.debe_salir():
+            self.salir()
+        self._update_planchas(dt)
+        self.interact = self.find_interaction()
         self.update_camera(dt)
 
     def _elegir_musica(self, frac):
@@ -389,6 +437,14 @@ class PlayScene:
 
     def update_camera(self, dt):
         p = self.player
+        self.fundido = max(0.0, self.fundido - dt)
+        if self.dentro:
+            sx = sy = 0.0
+            if self.shake > 0:
+                self.shake -= dt
+                sx, sy = self.rnd.uniform(-6, 6), self.rnd.uniform(-6, 6)
+            self.cam.look_at(self.dentro.cx + sx, self.dentro.cy + self.dentro.mirar + sy)
+            return
         if p.moving:
             tx, ty = p.facing[0] * S.CAM_LOOKAHEAD, p.facing[1] * S.CAM_LOOKAHEAD
         else:
@@ -448,14 +504,14 @@ class PlayScene:
                 self.toast("2:00 pm — El audio se hizo viral... ¡apareció EL TIGRE!", 5, (255, 180, 80))
         self.rumor.events.clear()
 
-    def _update_monsters(self, dt):
+    def _update_monsters(self, dt, obj):
         p = self.player
         for m in self.monsters:
             if not m.alive:
                 self._monster_defeated(m)
                 continue
-            m.update(dt, self.world, p)
-            d = math.hypot(m.x - p.x, m.y - p.y)
+            m.update(dt, self.world, obj)
+            d = 1e9 if self.dentro else math.hypot(m.x - p.x, m.y - p.y)
             if d < m.radius + p.radius and p.dorado > 0 and not p.riding:
                 m.hit(S.DORADO_DANO_TIGRE * dt if m.tiger else m.hp + 1)
             elif m.tiger and d < m.radius + p.radius and not p.riding:
@@ -524,10 +580,10 @@ class PlayScene:
 
     def _update_planchas(self, dt):
         for pl in self.planchas:
-            pl.update(dt, self.world)
+            pl.update(dt, self.zona)
             if not pl.alive:
                 continue
-            for m in self.monsters:
+            for m in [] if self.dentro else self.monsters:
                 if math.hypot(m.x - pl.x, m.y - pl.y) < m.radius + 6:
                     m.hit(S.PLANCHA_DAMAGE)
                     self.float_text(m.x, m.y, m.height, f"-{S.PLANCHA_DAMAGE}", (255, 255, 255))
@@ -536,7 +592,7 @@ class PlayScene:
                     break
             if not pl.alive:
                 continue
-            for s in self.students:
+            for s in self.dentro.gente if self.dentro else self.students:
                 if s.state == BELIEVER and math.hypot(s.x - pl.x, s.y - pl.y) < s.radius + 8:
                     s.cure()
                     self.stats["curados"] += 1
@@ -572,11 +628,11 @@ class PlayScene:
             it.take()
         self.pickups = [it for it in self.pickups if it.alive]
 
-    def _update_manchas(self, dt):
+    def _update_manchas(self, dt, obj):
         m, p = self.manchas, self.player
         if p.riding and m.following:
             m.x, m.y = p.x, p.y
-        m.update(dt, self.world, p)
+        m.update(dt, self.world, obj)
         if not m.following or m.bark_cd > 0 or p.riding:
             return
         R = S.MANCHAS_BARK_RADIUS
@@ -597,19 +653,78 @@ class PlayScene:
 
     def _check_goal(self):
         p = self.player
-        if math.hypot(p.x - GOAL[0], p.y - GOAL[1]) > GOAL_RADIUS:
+        if self.dentro or math.hypot(p.x - GOAL[0], p.y - GOAL[1]) > GOAL_RADIUS:
             return
         if len(p.sources) == 3:
-            self.ending = {"win": True, "reason": "rector", "t": 0.0}
-            self.stats["clase"] = self.secreto.ayudo
-            self.app.musica.parar(600)
-            self.audio.play("win")
-            self.toast("El rector lee los comunicados oficiales: «La UNI sigue abierta. ¡Al examen!»", 4,
-                       (255, 240, 150))
+            if self.cd["puerta"] <= 0:
+                self.entrar("rectorado")
+                self.toast("Entraste al Rectorado: entrégale las 3 fuentes al rector.", 4, (255, 240, 150))
         elif self.cd["rector"] <= 0:
             self.cd["rector"] = 4.0
             faltan = ", ".join(n for n in ("ENFEN", "SENAMHI", "INDECI") if n not in p.sources)
             self.toast(f"Rector: «Sin fuentes oficiales no puedo decidir. Tráeme: {faltan}»", 4, (255, 220, 180))
+
+    def ganar(self):
+        self.ending = {"win": True, "reason": "rector", "t": 0.0}
+        self.stats["clase"] = self.secreto.ayudo
+        self.app.musica.parar(600)
+        self.audio.play("win")
+        self.toast("El rector lee los comunicados oficiales: «La UNI sigue abierta. ¡Al examen!»", 4,
+                   (255, 240, 150))
+
+    # ------------------------------------------------------------------
+    # Interiores
+    # ------------------------------------------------------------------
+    @property
+    def zona(self):
+        """Lo que choca con Chais: el campus o el cuarto donde está."""
+        return self.dentro or self.world
+
+    def pos_mapa(self):
+        return self.afuera if self.dentro else (self.player.x, self.player.y)
+
+    def _afuera(self):
+        """Chais «visto desde afuera»: en la puerta y fuera del alcance de los monstruos."""
+        p = self.player
+        return SimpleNamespace(x=self.afuera[0], y=self.afuera[1], facing=(0.0, 1.0), riding=True, hp=p.hp,
+                               sources=p.sources, radius=p.radius)
+
+    def entrar(self, clave):
+        p, c = self.player, self.cuartos[clave]
+        if not self.dentro:
+            self.afuera = c.salida
+        self.dentro = c
+        p.x, p.y = c.entrada
+        p.facing = (0.0, -1.0)
+        self.planchas.clear()
+        self.fundido = 0.45
+        self.audio.play("pickup")
+        c.al_entrar()
+
+    def salir(self):
+        p, c = self.player, self.dentro
+        self.dentro = None
+        p.x, p.y = c.salida
+        p.facing = (0.0, 1.0)
+        self.planchas.clear()
+        self.fundido = 0.45
+        self.look = [0.0, 40.0]
+        self.cd["puerta"] = 1.5
+        if not self.reloj:
+            self.reloj = True
+            self._avisos_inicio()
+
+    def _puerta(self, clave):
+        if clave == "comedor":
+            estado = self.eventos.almuerzo
+            if estado != 1:
+                self.toast("El comedor abre a las 12:30 pm" if estado == 0 else "Se acabó el almuerzo: el comedor cerró",
+                           2.6, nivel="personal")
+                return
+            cola = [s for s in self.eventos.cola if s.alive and s.state != BELIEVER and not s.speech]
+            if cola:
+                self.rnd.choice(cola).say(self.rnd.choice(C.COMEDOR_COLADO), "normal", 2.2)
+        self.entrar(clave)
 
     def _check_lose(self):
         reason = None
@@ -634,6 +749,38 @@ class PlayScene:
     # Dibujo
     # ------------------------------------------------------------------
     def draw(self, surf):
+        if self.dentro:
+            self._draw_dentro(surf)
+        else:
+            self._draw_campus(surf)
+        self._draw_vida_baja(surf)
+        draw_hud(surf, self, self.fonts)
+        self._draw_flechas_borde(surf)
+        self.avisos.draw(surf, self.cam, self.player)
+        if self.interact:
+            w = max(380, self.fonts.get(19, True).size(f"[E] {self.interact[0]}")[0] + 40)
+            ui.panel(surf, (S.WIDTH // 2 - w // 2, S.HEIGHT - 110, w, 40), border=S.AMARILLO)
+            ui.text(surf, self.fonts, f"[E] {self.interact[0]}", (S.WIDTH // 2, S.HEIGHT - 100), 19,
+                    S.AMARILLO, True, "midtop")
+        elif self.player.riding:
+            ui.panel(surf, (S.WIDTH // 2 - 190, S.HEIGHT - 110, 380, 40), border=S.AMARILLO)
+            ui.text(surf, self.fonts, "Viajando en la Burrita...", (S.WIDTH // 2, S.HEIGHT - 100), 19,
+                    S.AMARILLO, True, "midtop")
+        if self.big_map:
+            h = S.HEIGHT - 60
+            w = int(S.WORLD_W * h / S.WORLD_H)
+            self.map_renderer.draw(surf, self, (S.WIDTH // 2 - w // 2, 30, w, h), labels=True)
+        self.eventos.draw_overlay(surf)
+        if self.paused:
+            self._draw_pause(surf)
+        if self.ending:
+            self._draw_ending_banner(surf)
+        if self.fundido > 0:
+            velo = pygame.Surface((S.WIDTH, S.HEIGHT))
+            velo.set_alpha(int(255 * min(1.0, self.fundido / 0.45)))
+            surf.blit(velo, (0, 0))
+
+    def _draw_campus(self, surf):
         cam, sp = self.cam, self.sprites
         focus = (cam.tx, cam.ty)
         surf.fill(S.SUELO)
@@ -685,28 +832,34 @@ class PlayScene:
         draw_objective_arrow(surf, self, cam)
         self._draw_mira(surf)
         self._draw_rain(surf)
-        self._draw_vida_baja(surf)
-        draw_hud(surf, self, self.fonts)
-        self._draw_flechas_borde(surf)
-        self.avisos.draw(surf, self.cam, self.player)
-        if self.interact:
-            w = max(380, self.fonts.get(19, True).size(f"[E] {self.interact[0]}")[0] + 40)
-            ui.panel(surf, (S.WIDTH // 2 - w // 2, S.HEIGHT - 110, w, 40), border=S.AMARILLO)
-            ui.text(surf, self.fonts, f"[E] {self.interact[0]}", (S.WIDTH // 2, S.HEIGHT - 100), 19,
-                    S.AMARILLO, True, "midtop")
-        elif self.player.riding:
-            ui.panel(surf, (S.WIDTH // 2 - 190, S.HEIGHT - 110, 380, 40), border=S.AMARILLO)
-            ui.text(surf, self.fonts, "Viajando en la Burrita...", (S.WIDTH // 2, S.HEIGHT - 100), 19,
-                    S.AMARILLO, True, "midtop")
-        if self.big_map:
-            h = S.HEIGHT - 60
-            w = int(S.WORLD_W * h / S.WORLD_H)
-            self.map_renderer.draw(surf, self, (S.WIDTH // 2 - w // 2, 30, w, h), labels=True)
-        self.eventos.draw_overlay(surf)
-        if self.paused:
-            self._draw_pause(surf)
-        if self.ending:
-            self._draw_ending_banner(surf)
+
+    def _draw_dentro(self, surf):
+        cam, c, p = self.cam, self.dentro, self.player
+        surf.fill((22, 18, 20))
+        c.draw_ground(surf, cam)
+        for e in self.effects:
+            if e["type"] == "wave":
+                self._draw_ring(surf, e)
+        items = []
+        c.drawables(items, self._draw_persona)
+        items.append((p.y, lambda s, cm: self._draw_player(s, cm)))
+        for pl in self.planchas:
+            items.append((pl.y, lambda s, cm, pl=pl: self._draw_plancha(s, cm, pl)))
+        items.sort(key=lambda t: t[0])
+        for _, fn in items:
+            fn(surf, cam)
+        c.draw_top(surf, cam)
+        self._draw_bubbles(surf)
+        self._draw_effects_top(surf)
+        draw_objective_arrow(surf, self, cam)
+        self._draw_mira(surf)
+
+    def _draw_persona(self, surf, cam, g):
+        if g.img is None:
+            self._draw_student(surf, cam, g)
+            return
+        draw_shadow(surf, cam, g.x, g.y, 11)
+        blit_billboard(surf, cam, self.app.flip(g.img, g.flip), g.x, g.y, 0, 56)
 
     # --- piezas de dibujo --------------------------------------------------
     def _draw_npc(self, surf, cam, img, x, y):
@@ -854,8 +1007,11 @@ class PlayScene:
 
     def _draw_bubbles(self, surf):
         cam, p = self.cam, self.player
-        ents = [s for s in self.students if s.speech] + [m for m in self.monsters if m.speech]
-        ents += [e for e in (p, self.manchas, self.bus) if e.speech]
+        if self.dentro:
+            ents = [g for g in self.dentro.gente if g.speech] + ([p] if p.speech else [])
+        else:
+            ents = [s for s in self.students if s.speech] + [m for m in self.monsters if m.speech]
+            ents += [e for e in (p, self.manchas, self.bus) if e.speech]
         for e in ents:
             if math.hypot(e.x - p.x, e.y - p.y) > 650:
                 continue
@@ -921,7 +1077,7 @@ class PlayScene:
         """Flechas rojas en el borde para monstruos que no se ven y van al Rectorado."""
         p, cam = self.player, self.cam
         centro = cam.project(p.x, p.y, 0)
-        if not centro or self.ending:
+        if not centro or self.ending or self.dentro:
             return
         x0, y0, x1, y1 = 34, 190, S.WIDTH - 210, S.HEIGHT - 72
         for m in self.monsters:

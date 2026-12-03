@@ -21,7 +21,7 @@ tiene que juntar las tres **fuentes oficiales** (ENFEN, SENAMHI e INDECI) y desm
 
 | | |
 |---|---|
-| **Ganas** | Llegas a la entrada del Rectorado con **ENFEN + SENAMHI + INDECI** antes de las 3:00 pm. |
+| **Ganas** | Entras al Rectorado con **ENFEN + SENAMHI + INDECI** y se las entregas al rector antes de las 3:00 pm. |
 | **Pierdes** | 3 monstruos del rumor llegan al rector (el Tigre cuenta como 2), Chais se queda sin vida o dan las 3:00 pm. |
 | **Duración** | La partida dura 3,5 minutos reales (de 12:00 a 3:00 pm en el reloj del juego). Con la intro, menos de 5 minutos en total. |
 
@@ -50,7 +50,8 @@ tiene que juntar las tres **fuentes oficiales** (ENFEN, SENAMHI e INDECI) y desm
 - **Donde Willy**: la bodega. Willy da una **pista**, marca en el minimapa la fuente que falta y te invita una Hey Fit.
 - **Manchas**: el perrito blanco con negro de la facultad. Cuando lo encuentras (por Admisión), te sigue y **ladra**: desmiente a los creyentes cercanos y aturde a los monstruos.
 - **La Burrita**: el bus de la UNI. Recorre la ruta y para en 4 paraderos (Ciencias, Estadio, Biblioteca y Rectorado). Con **E** subes y te bajas en el siguiente paradero. A la 1:00 y a las 2:00 pm **llega la burra** con estudiantes nuevos, y algunos ya escucharon el audio en el bus.
-- **Cola del comedor**: de 12:30 a 1:30 pm se forma la cola frente al Comedor. Ahí caminas más lento y el rumor se contagia el doble de rápido; a los pocos segundos alguien pone el audio en altavoz.
+- **Cola del comedor**: de 12:30 a 1:30 pm se forma la cola frente al Comedor. Ahí caminas más lento y el rumor se contagia el doble de rápido; a los pocos segundos alguien pone el audio en altavoz. En ese horario puedes **entrar al comedor** (E en la puerta) y almorzar una vez: la vida se llena.
+- **Interiores**: la partida empieza en el **aula R-205 de Ciencias**, donde un compañero pone el audio; lo curas con una plancha y sales (el reloj arranca al salir). El final es en el **despacho del rector**: con las 3 fuentes entras al Rectorado y caminas hasta su escritorio. Adentro los monstruos no te alcanzan, pero el campus sigue corriendo: Manchas te espera en la puerta.
 - **Entrevista sorpresa**: dos veces por partida aparece **Montoya** con su micrófono y te hace una pregunta (1, 2 o 3). Si aciertas, el video se vuelve viral: desmiente a todos alrededor y ganas +1 VERDAD. Si fallas, tu respuesta se vuelve meme y el rumor avanza. El juego se congela mientras respondes.
 - **Lápida de Vaquita**: junto a Ciencias, en homenaje a la perrita de la facultad. Al visitarla, Vaquita te cuida: **+25 de vida máxima**.
 - **El profe del sombrero**: un científico de Ciencias que te entrega el comunicado del ENFEN. Es un homenaje a los científicos de la UNI, como el físico nuclear **Modesto Montoya** (ver Créditos).
@@ -65,6 +66,7 @@ tiene que juntar las tres **fuentes oficiales** (ENFEN, SENAMHI e INDECI) y desm
 - **Texturas procedurales** generadas con numpy: el suelo es una sola textura del campus (pistas, cruces peatonales, pista atlética, adoquín del Rectorado) dibujada en perspectiva fila por fila, como el «modo 7» de las consolas de 16 bits. Las fachadas y los techos llevan su propia textura (ventanas, ladrillo, concreto manchado, tanques de agua) pegada por franjas en perspectiva (`game/textures.py`, `tex_plane` en `engine3d.py`).
 - **Luz y sombras horneadas**: una sola dirección de luz (`LUZ_DX`, `LUZ_DY` en `settings.py`) decide las sombras de edificios, casetas, tanques y árboles, que se dibujan una vez dentro de la textura del suelo y de cada techo (polígono de sombra + desenfoque de caja con numpy), así que no cuestan nada por frame. Las caras laterales se iluminan según esa luz y llevan ventanas, zócalo y cornisa. Las azoteas tienen parapeto, caseta de escalera, tanques negros, aires acondicionados y tragaluces; las pistas tienen huellas de llantas, parches, rajaduras y buzones.
 - **Recorte a pantalla**: los polígonos que casi tocan el plano cercano se recortan al rectángulo de la pantalla (Sutherland-Hodgman) antes de rellenarlos, y los edificios que no caen en pantalla no se dibujan.
+- **Interiores en corte** (`game/interiores.py`): cada cuarto es un espacio aparte con el mismo motor 3D y cámara fija, la pared sur baja como en una casa de muñecas para ver adentro, piso horneado con baldosas, parquet o alfombra y sombras de los muebles con la misma luz del campus. La entrada y la salida usan un fundido a negro.
 - **Texturas en PNG** (`assets/texturas`): pasto, asfalto, tierra, vereda, adoquín, concreto, ladrillo y techo se cargan con `pygame.image.load` y se repiten en mosaico, igual que la textura `crate.png` de los ejemplos de clase. Las de concreto, ladrillo y techo se usan como mapa de detalle y se tiñen con el color de cada edificio. Se generan con `python tools/generar_texturas.py` (mosaicos sin costura con ruido periódico) y se pueden reemplazar por PNG dibujados a mano; si falta alguna, el juego la genera al iniciar.
 - **Sonidos sintetizados** al cargar el juego, sin archivos de audio.
 - **Música por fases** (`game/musica.py`): si hay archivos en `assets/musica` (`titulo`, `fase1`, `fase2`, `fase3`) se usan esos; si no, se sintetiza un loop chiptune que se acelera a la 1:00 y a las 2:00 pm.
@@ -99,6 +101,7 @@ game/
   canciones.py       Canciones retro como datos y cuál usa el juego en cada momento
   secreto.py         Evento secreto (el grupo de las fijas falsas)
   play.py            Escena de juego: reglas, interacción, victoria y derrota, dibujo
+  interiores.py      Aula de Ciencias, Comedor y despacho del rector (cuartos con cámara fija)
   hud.py             HUD y minimapa 2D
   scenes.py          Título, intro tipo novela, tutorial y pantallas finales
   content.py         Textos: historia, diálogos, frases de monstruos, pistas
@@ -110,7 +113,7 @@ tools/generar_texturas.py   Genera las texturas PNG sin costura
 tools/generar_canciones.py  Exporta las canciones candidatas a WAV
 ```
 
-Flujo de escenas: `Título → Intro (5 viñetas) → Tutorial → Juego → Victoria / Derrota`.
+Flujo de escenas: `Título → Intro (5 viñetas) → Tutorial → Juego (empieza en el aula) → Victoria / Derrota`.
 
 ### Pruebas
 
@@ -121,6 +124,7 @@ python -m pytest -q
 
 Las pruebas cubren la cámara 3D (proyectar y desproyectar), el recorte de polígonos, que los edificios no bloqueen las pistas,
 que **2 creyentes no formen monstruo y 3 sí**, que las planchas desmientan, el medidor del rector, la victoria y la derrota,
+los interiores (aula inicial con el reloj detenido, comedor sólo en el almuerzo, entrega al rector)
 y partidas completas jugadas por un bot.
 
 ## Capturas
@@ -130,6 +134,8 @@ y partidas completas jugadas por un bot.
 | ![](docs/capturas/01_titulo.png) | ![](docs/capturas/02_intro_1.png) |
 | ![](docs/capturas/06_willy_monstruo.png) | ![](docs/capturas/07_rectorado_tigre.png) |
 | ![](docs/capturas/08_mapa.png) | ![](docs/capturas/09_victoria.png) |
+| ![](docs/capturas/11_aula.png) | ![](docs/capturas/12_comedor.png) |
+| ![](docs/capturas/13_despacho_rector.png) | |
 
 ## Créditos y referencias
 

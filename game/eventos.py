@@ -48,7 +48,7 @@ class Eventos:
             self.montoya[2] -= dt
             if self.montoya[2] <= 0:
                 self.montoya = None
-        if self.pendientes and frac >= self.pendientes[0][0] and not p.riding and p.hp > 0:
+        if self.pendientes and frac >= self.pendientes[0][0] and not p.riding and p.hp > 0 and not play.dentro:
             self._iniciar(self.pendientes.pop(0)[1])
 
     def _comedor(self, dt, frac):
@@ -62,8 +62,8 @@ class Eventos:
                 s.puesto = spot
                 self.cola.append(s)
                 play.students.append(s)
-            play.toast("12:30 pm — ¡Abrió el comedor! Se forma la cola... y ahí el chisme corre más rápido.",
-                       5, (255, 220, 150))
+            play.toast("12:30 pm — ¡Abrió el comedor! Entra a almorzar (vida al máximo)... pero en la cola "
+                       "el chisme corre más rápido.", 5, (255, 220, 150))
         elif self.almuerzo == 1:
             self.t_cola += dt
             vivos = [s for s in self.cola if s.alive]
