@@ -811,6 +811,8 @@ class PlayScene:
 
     def _draw_bus(self, surf, cam):
         b = self.bus
+        ca, sa = abs(math.cos(b.ang)), abs(math.sin(b.ang))
+        draw_shadow(surf, cam, b.x, b.y, (ca * b.length + sa * b.width) / 2 + 4, (sa * b.length + ca * b.width) / 2 + 4)
         draw_obox(surf, cam, b.x, b.y, b.ang, b.length, b.width, b.h, (245, 245, 240),
                   bands=((0, 12, (170, 30, 40)), (12, 16, (240, 200, 50)), (22, 38, (50, 60, 75))),
                   top=(235, 235, 230))

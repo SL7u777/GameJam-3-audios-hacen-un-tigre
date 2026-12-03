@@ -60,6 +60,36 @@ def _ruido(w, h, rng, tamanos=(1, 2, 4)):
     return n / len(tamanos) - 0.5
 
 
+def _ruido_suave(w, h, celda, rng):
+    """Ruido de valor interpolado: manchas grandes y suaves (rango ±0.5)."""
+    g = rng.random((w // celda + 2, h // celda + 2), np.float32)
+    x, y = np.arange(w, dtype=np.float32) / celda, np.arange(h, dtype=np.float32) / celda
+    xi, yi = x.astype(int), y.astype(int)
+    tx, ty = x - xi, y - yi
+    tx, ty = (tx * tx * (3 - 2 * tx))[:, None], (ty * ty * (3 - 2 * ty))[None, :]
+    a, b = g[xi][:, yi], g[xi + 1][:, yi]
+    c, d = g[xi][:, yi + 1], g[xi + 1][:, yi + 1]
+    arriba = a + (b - a) * tx
+    return arriba + (c + (d - c) * tx - arriba) * ty - 0.5
+
+
+def _suave(m, r, pasadas=2):
+    """Desenfoque de caja separable (bordes suaves de las sombras)."""
+    for _ in range(pasadas):
+        p = np.pad(m, ((r + 1, r), (0, 0)), mode="edge").cumsum(0)
+        m = (p[2 * r + 1:] - p[:-2 * r - 1]) / (2 * r + 1)
+        p = np.pad(m, ((0, 0), (r + 1, r)), mode="edge").cumsum(1)
+        m = (p[:, 2 * r + 1:] - p[:, :-2 * r - 1]) / (2 * r + 1)
+    return m
+
+
+def sombra_poligono(x0, y0, x1, y1, z0, z1):
+    """Sombra en el suelo de una caja que va de z0 a z1 (unión de sus dos tapas)."""
+    ax, ay, bx, by = z0 * S.LUZ_DX, z0 * S.LUZ_DY, z1 * S.LUZ_DX, z1 * S.LUZ_DY
+    return [(x0 + ax, y0 + ay), (x1 + ax, y0 + ay), (x1 + bx, y0 + by),
+            (x1 + bx, y1 + by), (x0 + bx, y1 + by), (x0 + ax, y1 + ay)]
+
+
 def _a_superficie(arr):
     return pygame.surfarray.make_surface(np.clip(arr, 0, 255).astype(np.uint8))
 
@@ -149,7 +179,13 @@ class Suelo:
 
         for g in GRASS:
             x0, y0, x1, y1 = min(g[0], g[2]), min(g[1], g[3]), max(g[0], g[2]), max(g[1], g[3])
-            pinta(R(x0, y0, x1, y1), S.CESPED, "pasto")
+            r = R(x0, y0, x1, y1)
+            pinta(r, S.CESPED, "pasto")
+            for i, v in enumerate((205, 228)):
+                for borde in ((r.x + i, r.y, 1, r.h), (r.right - 1 - i, r.y, 1, r.h),
+                              (r.x, r.y + i, r.w, 1), (r.x, r.bottom - 1 - i, r.w, 1)):
+                    s.fill((v, v, v), borde, special_flags=pygame.BLEND_RGB_MULT)
+            pygame.draw.rect(s, (196, 192, 182), r.inflate(2, 2), 1)
 
         # Estadio: pista atlética con carriles y cancha con franjas de podado
         pygame.draw.ellipse(s, (178, 82, 62), R(245, 575, 645, 1145))
@@ -164,11 +200,15 @@ class Suelo:
         pygame.draw.line(s, (240, 240, 235), P(345, 860), P(545, 860), 1)
         pygame.draw.circle(s, (240, 240, 235), P(445, 860), int(30 * k), 1)
 
+        self._sendas(s, world, R, pinta)
+
         # Pistas con sardinel, línea central y cruces peatonales
         for x0, y0, x1, y1 in ROADS:
             pinta(R(x0 - 8, y0 - 8, x1 + 8, y1 + 8), (205, 200, 190), "vereda")
         for x0, y0, x1, y1 in ROADS:
             pinta(R(x0, y0, x1, y1), S.PISTA, "asfalto")
+        for road in ROADS:
+            self._desgaste(s, road, R, P, rng)
         for x0, y0, x1, y1 in ROADS:
             vertical = (y1 - y0) > (x1 - x0)
             if vertical:
@@ -217,7 +257,81 @@ class Suelo:
         arr[verde & (rng.random(verde.shape) < 0.05)] *= 1.18
         piedras = (~verde) & (rng.random(verde.shape) < 0.015)
         arr[piedras] *= 0.85
+        arr *= (1 + 0.13 * _ruido_suave(W, H, 70, rng) + 0.06 * _ruido_suave(W, H, 16, rng))[..., None]
+        arr *= (1 - self._sombras(world, W, H, P, k))[..., None]
         return _a_superficie(arr).convert() if pygame.display.get_surface() else _a_superficie(arr)
+
+    def _sombras(self, world, W, H, P, k):
+        """Sombras de edificios y árboles + oscurecido al pie de las paredes."""
+        sol, pie = pygame.Surface((W, H)), pygame.Surface((W, H))
+        cajas, copas = world.sombras()
+        for x0, y0, x1, y1, z0, z1 in cajas:
+            pygame.draw.polygon(sol, (255, 0, 0), [P(*p) for p in sombra_poligono(x0, y0, x1, y1, z0, z1)])
+            if z0 == 0:
+                a, b = P(x0 - 5, y0 - 5), P(x1 + 5, y1 + 5)
+                pygame.draw.rect(pie, (255, 0, 0), (a, (b[0] - a[0], b[1] - a[1])))
+        for x, y, r, z in copas:
+            pygame.draw.line(sol, (255, 0, 0), P(x, y), P(x + z * 0.6 * S.LUZ_DX, y + z * 0.6 * S.LUZ_DY), 2)
+            pygame.draw.circle(sol, (255, 0, 0), P(x + z * S.LUZ_DX, y + z * S.LUZ_DY), int(r * k))
+            pygame.draw.circle(pie, (255, 0, 0), P(x, y), int(r * 0.6 * k))
+        sol = _suave(pygame.surfarray.array_red(sol).astype(np.float32) / 255, 1, 1)
+        pie = _suave(pygame.surfarray.array_red(pie).astype(np.float32) / 255, 3)
+        return np.maximum(0.36 * sol, 0.2 * pie)
+
+    def _sendas(self, s, world, R, pinta):
+        """Caminos de concreto desde la puerta de cada edificio hasta la pista más cercana."""
+        from .world import ROADS
+        for b in world.buildings:
+            if b.style not in PUERTA:
+                continue
+            px, py = b.x0 + (b.x1 - b.x0) * PUERTA[b.style], b.y1 + 14
+            d, qx, qy = min((math.hypot(min(max(px, x0), x1) - px, min(max(py, y0), y1) - py),
+                             min(max(px, x0), x1), min(max(py, y0), y1)) for x0, y0, x1, y1 in ROADS)
+            if d < 6 or d > 330:
+                continue
+            tramos = [(px - 9, min(py, qy), px + 9, max(py, qy)),
+                      (min(px, qx) - 9, qy - 9, max(px, qx) + 9, qy + 9)]
+            otros = [o for o in world.buildings if o is not b]
+            if any(o.x0 - 4 < tx1 and tx0 < o.x1 + 4 and o.y0 - 4 < ty1 and ty0 < o.y1 + 4
+                   for o in otros for tx0, ty0, tx1, ty1 in tramos if tx1 - tx0 > 18 or ty1 - ty0 > 18):
+                continue
+            for tx0, ty0, tx1, ty1 in tramos:
+                if tx1 - tx0 > 18 or ty1 - ty0 > 18:
+                    r = R(tx0, ty0, tx1, ty1)
+                    pinta(r, (205, 200, 190), "vereda")
+                    pygame.draw.rect(s, (168, 162, 150), r, 1)
+
+    def _desgaste(self, s, road, R, P, rng):
+        """Huellas de llantas, parches, rajaduras y buzones en una pista."""
+        x0, y0, x1, y1 = road
+        vertical = (y1 - y0) > (x1 - x0)
+        c = (x0 + x1) / 2 if vertical else (y0 + y1) / 2
+        mult = lambda r, v: s.fill((v, v, v), r, special_flags=pygame.BLEND_RGB_MULT)
+        for off in (-31, -14, 14, 31):
+            mult(R(c + off - 3, y0, c + off + 3, y1) if vertical else R(x0, c + off - 3, x1, c + off + 3), 238)
+        area = (x1 - x0) * (y1 - y0)
+        for _ in range(int(area / 45000) + 1):
+            pw, ph = rng.uniform(30, 70), rng.uniform(18, 40)
+            if vertical:
+                pw, ph = ph, pw
+            px, py = rng.uniform(x0 + 4, max(x0 + 5, x1 - pw - 4)), rng.uniform(y0 + 4, max(y0 + 5, y1 - ph - 4))
+            r = R(px, py, px + pw, py + ph)
+            mult(r, int(rng.choice([222, 236])))
+            pygame.draw.rect(s, (82, 82, 86), r, 1)
+        for _ in range(int(area / 26000) + 1):
+            x, y = P(rng.uniform(x0 + 6, x1 - 6), rng.uniform(y0 + 6, y1 - 6))
+            pts = [(x, y)]
+            for _ in range(int(rng.integers(3, 7))):
+                x, y = x + int(rng.integers(-3, 4)), y + int(rng.integers(-3, 4))
+                pts.append((x, y))
+            pygame.draw.lines(s, (66, 66, 70), False, pts)
+        largo = (y1 - y0) if vertical else (x1 - x0)
+        for t in np.arange(140, largo - 60, 330):
+            q = P(c + 22, y0 + t) if vertical else P(x0 + t, c + 22)
+            pygame.draw.circle(s, (72, 72, 76), q, 4)
+            pygame.draw.circle(s, (104, 104, 108), q, 3)
+            pygame.draw.line(s, (72, 72, 76), (q[0] - 2, q[1]), (q[0] + 2, q[1]))
+            pygame.draw.line(s, (72, 72, 76), (q[0], q[1] - 2), (q[0], q[1] + 2))
 
 
 # ----------------------------------------------------------------------------
@@ -277,6 +391,33 @@ def _pared(w, h, color, rng, ladrillo=False, losas=30):
     return _a_superficie(arr)
 
 
+# posición de la puerta en la fachada sur (fracción del ancho)
+PUERTA = {"concreto": 0.5, "ladrillo": 0.5, "biblioteca": 0.5, "comedor": 0.5, "coliseo": 0.5}
+AZOTEA = ("concreto", "ladrillo", "biblioteca", "ciencias", "rectorado", "comedor")
+TANQUE = (34, 34, 38)
+
+
+def _remates(s, limpia, base, puerta=None, ancho=26):
+    """Zócalo, cornisa y puerta de entrada sobre una fachada ya pintada."""
+    w, h = s.get_size()
+    if puerta is not None:
+        alto = min(28, h // 3)
+        px = int(w * puerta) - ancho // 2
+        hueco = pygame.Rect(px - 6, h - alto - 12, ancho + 12, alto + 12)
+        s.blit(limpia, hueco, hueco)
+        pygame.draw.rect(s, (44, 50, 60), (px, h - alto, ancho, alto))
+        for xx in range(px + 4, px + ancho - 2, 3):
+            s.set_at((xx, h - alto + 3 + (xx - px) // 2), (110, 125, 145))
+        pygame.draw.line(s, (120, 125, 135), (px + ancho // 2, h - alto), (px + ancho // 2, h - 1))
+        pygame.draw.rect(s, _oscuro(base, 0.65), (px - 1, h - alto - 1, ancho + 2, alto + 1), 1)
+        pygame.draw.rect(s, _oscuro(base, 1.2), (px - 8, h - alto - 7, ancho + 16, 4))
+        pygame.draw.line(s, _oscuro(base, 0.55), (px - 8, h - alto - 3), (px + ancho + 7, h - alto - 3))
+    s.fill(_oscuro(base, 0.7), (0, h - 7, w, 7))
+    pygame.draw.line(s, _oscuro(base, 1.1), (0, h - 8), (w, h - 8))
+    pygame.draw.rect(s, _oscuro(base, 1.16), (0, 0, w, 4))
+    pygame.draw.line(s, _oscuro(base, 0.68), (0, 4), (w, 4))
+
+
 def fachada(b, rng):
     """Textura de la cara sur de un edificio (1 píxel = 1 unidad del mundo)."""
     w, h = max(4, int(b.x1 - b.x0)), max(4, int(b.h))
@@ -288,14 +429,19 @@ def fachada(b, rng):
         for i in range(0, n, 2):
             pygame.draw.rect(s, rojo, (int(i * w / n), 6, int(w / n) + 1, h - 10))
         pygame.draw.rect(s, rojo, (0, 0, w, 6))
+        s.fill(_oscuro(rojo, 0.7), (0, h - 5, w, 5))
         return s
+    if est in ("bodega", "copias"):
+        return _pared(w, h, base, rng, losas=1000)
+    if est == "coliseo":
+        base = _oscuro((205, 200, 190), 0.9)
     s = _pared(w, h, base, rng, ladrillo=est == "ladrillo")
+    limpia = s.copy()
     if est == "concreto":
         _ventanas(s, 0, w, 8, h, h, max(3, int(w / 30)), max(2, int(h / 30)), (80, 95, 115), _oscuro(base, 1.15), rng=rng)
     elif est == "ladrillo":
         _ventanas(s, 0, w, 8, h, h, max(3, int(w / 32)), max(2, int(h / 30)), (70, 85, 105), (200, 190, 175), rng=rng)
     elif est == "coliseo":
-        s = _pared(w, h, _oscuro((205, 200, 190), 0.9), rng)
         _ventanas(s, 0, w, 0, h, h, 8, 1, (90, 100, 120), (220, 215, 205), rng=rng)
     elif est == "comedor":
         _ventanas(s, 0, w, 0, h, h, 7, 1, (90, 80, 70), _oscuro(base, 1.15), rng=rng)
@@ -304,33 +450,143 @@ def fachada(b, rng):
     elif est == "ciencias":
         for zb in (12, 48, 82):
             _ventanas(s, 6, w - 70, zb, zb + 22, h, 11, 1, (85, 100, 115), (200, 200, 195), pad=0.04, rng=rng)
+    _remates(s, limpia, base, PUERTA.get(est), 40 if est in ("comedor", "coliseo") else 26)
     return s
+
+
+def azotea(b, rng):
+    """Caseta de escalera y tanques de agua sobre el techo (coordenadas del mundo)."""
+    if b.style not in AZOTEA or b.x1 - b.x0 < 120:
+        return None
+    x0, y0, x1 = b.x0 + 14, b.y0 + 14, b.x1 - 14
+    if b.style == "ciencias":
+        x1 = b.x1 - 95
+    elif b.style == "rectorado":
+        x1 = (b.x0 + b.x1) / 2 - 100
+    out = {"casetas": [], "tanques": []}
+    if b.style == "comedor":
+        cx = x1 - 30
+        out["tanques"] = [(cx, y0 + 12, 8, 0, 15), (cx - 20, y0 + 12, 8, 0, 15)]
+        return out
+    oeste = rng.random() < 0.5
+    cw, cd, ch = 34, 26, 20
+    cx0 = x0 if oeste else x1 - cw
+    out["casetas"].append((cx0, y0, cx0 + cw, y0 + cd, ch))
+    out["tanques"].append((cx0 + cw / 2 + rng.uniform(-5, 5), y0 + cd / 2, 7, ch, 13))
+    tx = cx0 + cw + 14 if oeste else cx0 - 14
+    for i in range(int(rng.integers(1, 3))):
+        out["tanques"].append((tx + (i * 19 if oeste else -i * 19), y0 + 10, 7.5, 0, 15))
+    return out
 
 
 def techo(b, rng, color=None):
     w, d = max(4, int(b.x1 - b.x0)), max(4, int(b.y1 - b.y0))
     col = color or _oscuro(b.color, 1.12)
+    borde = col
+    if b.style == "ladrillo":          # techo de concreto con parapeto de ladrillo
+        col, borde = (198, 192, 182), _oscuro(b.color, 1.05)
     s = pygame.Surface((w, d))
     png = cargar("techo")
     if png is not None:
         mosaico(s, tenir(png, _oscuro(col, 0.92)), s.get_rect())
-        pygame.draw.rect(s, _oscuro(col, 1.08), (0, 0, w, d), 3)
+        arr = pygame.surfarray.array3d(s).astype(np.float32)
     else:
         s.fill(_oscuro(col, 0.92))
-        pygame.draw.rect(s, _oscuro(col, 1.08), (0, 0, w, d), 3)
-        s = _a_superficie(_granular(s, rng, 0.09))
+        arr = _granular(s, rng, 0.09)
+    arr *= (1 + 0.2 * _ruido_suave(w, d, 22, rng))[..., None]
+    for _ in range(int(rng.integers(2, 5))):
+        pw, pd = int(rng.uniform(18, max(19, w * 0.3))), int(rng.uniform(12, max(13, d * 0.3)))
+        px, py = int(rng.uniform(6, max(7, w - pw - 6))), int(rng.uniform(6, max(7, d - pd - 6)))
+        arr[px:px + pw, py:py + pd] *= rng.uniform(0.9, 1.06)
+    s = _a_superficie(arr)
+
+    sombra = pygame.Surface((w, d))
+    sombra.fill((255, 255, 255))
+    gris = (172, 172, 180)
+    L = lambda x, y: (x - b.x0, y - b.y0)
+    ocupado = []
+    az = b.extra.get("azotea")
+    if az:
+        for x0, y0, x1, y1, hh in az["casetas"]:
+            pygame.draw.polygon(sombra, gris, [L(*p) for p in sombra_poligono(x0, y0, x1, y1, 0, hh)])
+            ocupado.append(pygame.Rect(L(x0 - 6, y0 - 6), (x1 - x0 + 12, y1 - y0 + 12)))
+        for x, y, r, z0, hh in az["tanques"]:
+            for i in range(6):
+                z = z0 + hh * i / 5
+                pygame.draw.circle(sombra, gris, L(x + z * S.LUZ_DX, y + z * S.LUZ_DY), int(r))
+            ocupado.append(pygame.Rect(L(x - r - 4, y - r - 4), (2 * r + 8, 2 * r + 8)))
+    cosas = []
     if w > 60 and d > 60:
-        for _ in range(int(rng.integers(1, 3))):
-            tx, ty = int(rng.uniform(15, w - 15)), int(rng.uniform(15, d - 15))
-            pygame.draw.circle(s, (34, 34, 38), (tx, ty), 7)
-            pygame.draw.circle(s, (60, 60, 66), (tx - 2, ty - 2), 3)
-        ax, ay = int(rng.uniform(10, w - 30)), int(rng.uniform(10, d - 20))
-        pygame.draw.rect(s, (175, 178, 182), (ax, ay, 18, 11))
-        pygame.draw.rect(s, (120, 124, 130), (ax, ay, 18, 11), 1)
+        for _ in range(int(rng.integers(2, 4 + w // 120))):
+            tipo = rng.choice(["aire", "aire", "luz", "tubo"])
+            rw, rd = {"aire": (16, 11), "luz": (22, 14), "tubo": (6, 6)}[tipo]
+            for _ in range(15):
+                r = pygame.Rect(int(rng.uniform(10, w - 10 - rw)), int(rng.uniform(10, d - 10 - rd)), rw, rd)
+                if not any(r.inflate(10, 10).colliderect(o) for o in ocupado):
+                    break
+            else:
+                continue
+            ocupado.append(r)
+            cosas.append((tipo, r))
+            alto = {"aire": 8, "luz": 3, "tubo": 10}[tipo]
+            pygame.draw.polygon(sombra, gris, sombra_poligono(r.x, r.y, r.right, r.bottom, 0, alto))
+    s.blit(sombra, (0, 0), special_flags=pygame.BLEND_RGB_MULT)
+    for tipo, r in cosas:
+        if tipo == "aire":
+            pygame.draw.rect(s, (188, 190, 195), r)
+            for gx in range(r.x + r.w // 2 + 1, r.right - 1, 2):
+                pygame.draw.line(s, (150, 153, 160), (gx, r.y + 2), (gx, r.bottom - 3))
+            pygame.draw.circle(s, (70, 72, 78), (r.x + r.w // 4 + 1, r.centery), 3)
+            pygame.draw.rect(s, (118, 122, 130), r, 1)
+        elif tipo == "luz":
+            pygame.draw.rect(s, (205, 205, 210), r)
+            pygame.draw.rect(s, (92, 122, 148), r.inflate(-4, -4))
+            pygame.draw.line(s, (170, 196, 216), (r.x + 4, r.bottom - 4), (r.x + 9, r.y + 2))
+        else:
+            pygame.draw.circle(s, (48, 48, 54), r.center, 3)
+            pygame.draw.circle(s, (90, 90, 98), (r.centerx - 1, r.centery - 1), 1)
+
+    pygame.draw.rect(s, _oscuro(borde, 1.15), (0, 0, w, d), 4)
+    pygame.draw.rect(s, _oscuro(borde, 0.72), (0, 0, w, d), 1)
+    for i, v in enumerate((150, 178, 204, 228)):
+        s.fill((v, v, v), (4 + i, 4, 1, d - 8), special_flags=pygame.BLEND_RGB_MULT)
+        s.fill((v, v, v), (4, 4 + i, w - 8, 1), special_flags=pygame.BLEND_RGB_MULT)
     return s
 
 
-SIN_TEXTURA = ("pilar", "bodega", "copias")
+def gradas(b, rng):
+    """Techo de una tribuna: escalones de concreto con asientos guinda."""
+    w, d = max(4, int(b.x1 - b.x0)), max(4, int(b.y1 - b.y0))
+    s = pygame.Surface((w, d))
+    base, paso = (172, 172, 178), 5
+    for x in range(w):
+        k = 0.7 if x % paso == 0 else 0.94 + 0.1 * (x % paso) / paso
+        pygame.draw.line(s, _oscuro(base, k), (x, 0), (x, d))
+    for x in range(2, w - 2, paso * 2):
+        for y in range(3, d - 3, 4):
+            if rng.random() < 0.85:
+                s.fill((150, 32, 46) if rng.random() < 0.7 else (225, 222, 215), (x, y, 2, 2))
+    externo = 0 if b.x0 < 445 else w - 3
+    s.fill((92, 92, 98), (externo, 0, 3, d))
+    return _a_superficie(_granular(s, rng, 0.05))
+
+
+def calamina(b, rng):
+    """Techo de calamina galvanizada con óxido (quioscos)."""
+    w, d = max(4, int(b.x1 - b.x0)), max(4, int(b.y1 - b.y0))
+    x = np.arange(w)
+    arr = np.empty((w, d, 3), np.float32)
+    arr[:] = (172, 176, 182)
+    arr *= (1 + 0.12 * np.where(x % 4 < 2, 1.0, -1.0))[:, None, None]
+    oxido = np.clip(_ruido_suave(w, d, 10, rng) * 3 - 0.4, 0, 1)[..., None]
+    arr = arr * (1 - oxido) + np.array((150, 92, 62), np.float32) * oxido
+    arr[:, ::26] *= 0.8
+    s = _a_superficie(_granular(_a_superficie(arr), rng, 0.04))
+    pygame.draw.rect(s, (110, 112, 118), (0, 0, w, d), 1)
+    return s
+
+
+SIN_TEXTURA = ("pilar",)
 
 
 def texturas_edificios(buildings):
@@ -339,7 +595,15 @@ def texturas_edificios(buildings):
     for b in buildings:
         if b.style in SIN_TEXTURA:
             continue
+        b.extra["azotea"] = azotea(b, rng)
         sur = fachada(b, rng)
-        top = None if b.style == "coliseo" else techo(b, rng, (225, 215, 195) if b.style == "rectorado" else None)
+        if b.style == "coliseo":
+            top = None
+        elif b.style == "tribuna":
+            top = gradas(b, rng)
+        elif b.style in ("bodega", "copias"):
+            top = calamina(b, rng)
+        else:
+            top = techo(b, rng, (225, 215, 195) if b.style == "rectorado" else None)
         out[id(b)] = (sur, top)
     return out

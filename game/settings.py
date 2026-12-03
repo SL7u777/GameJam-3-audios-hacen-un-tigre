@@ -19,6 +19,8 @@ CAM_FOCAL = 1000      # distancia focal en píxeles de pantalla
 CAM_NEAR = 12.0       # plano cercano para recortar polígonos
 CAM_LOOKAHEAD = 110   # cuánto mira la cámara hacia donde camina Chais
 VIEW_RADIUS = 1250    # sólo se dibuja lo que está a esta distancia
+# luz del oeste-noroeste: la sombra se corre (LUZ_DX, LUZ_DY) por unidad de altura
+LUZ_DX, LUZ_DY = 0.45, 0.32
 
 # --- Tiempo de juego -----------------------------------------------------------
 # 12:00 pm -> 3:00 pm en PLAY_SECONDS segundos reales

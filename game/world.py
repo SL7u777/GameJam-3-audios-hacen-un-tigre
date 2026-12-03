@@ -14,8 +14,8 @@ from dataclasses import dataclass, field
 import pygame
 
 from . import settings as S
-from .engine3d import draw_box, draw_hill, draw_poly, shade, wall_quad, windows_south
-from .textures import Suelo, texturas_edificios
+from .engine3d import LADO, draw_box, draw_hill, draw_poly, draw_shadow, draw_tank, shade, wall_quad, windows_south
+from .textures import TANQUE, Suelo, texturas_edificios
 
 # Ruta Ciencias -> Rectorado (la línea verde del mapa de referencia)
 ROUTE = [(400, 425), (760, 425), (760, 3000), (950, 3200), (950, 3530), (1300, 3530)]
@@ -228,6 +228,26 @@ class World:
                 return x, y
         return START
 
+    def sombras(self):
+        """Cajas (x0, y0, x1, y1, z0, z1) y copas (x, y, radio, altura) que dan sombra al suelo."""
+        cajas = []
+        for b in self.buildings:
+            cajas.append((b.x0, b.y0, b.x1, b.y1, 0, b.h + (30 if b.style == "coliseo" else 0)))
+            if b.style == "ciencias":
+                x1, y1 = b.x1, b.y1
+                px0, px1 = x1 - 120, x1 - 72
+                cajas += [(x1 - 70, b.y0 + 20, x1, y1 + 10, 0, b.h * 0.85), (px0, y1, px0 + 8, y1 + 45, 0, 90),
+                          (px1 - 8, y1, px1, y1 + 45, 0, 90), (px0, y1, px1, y1 + 45, 90, 108)]
+            elif b.style == "rectorado":
+                cx = (b.x0 + b.x1) / 2
+                cajas.append((cx - 80, b.y0 + 20, cx + 80, b.y1 + 25, 0, b.h + 45))
+            az = b.extra.get("azotea")
+            if az:
+                cajas += [(x0, y0, x1, y1, b.h, b.h + hh) for x0, y0, x1, y1, hh in az["casetas"]]
+                cajas += [(x - r, y - r, x + r, y + r, b.h + z0, b.h + z0 + hh) for x, y, r, z0, hh in az["tanques"]]
+        copas = [(x, y, 22, 45) for x, y in TREE_POSITIONS] + [(x, y, 18, 80) for x, y in PALM_POSITIONS]
+        return cajas, copas
+
     def update(self, dt):
         for c in self.cars:
             c["y"] += c["v"] * dt
@@ -263,6 +283,8 @@ class World:
         for b in self.buildings:
             if b.x1 < fx - R or b.x0 > fx + R or b.y1 < fy - R or b.y0 > fy + R * 0.8:
                 continue
+            if not self._en_pantalla(cam, b):
+                continue
             out.append((b.y1, lambda s, c, b=b: self.draw_building(s, c, b)))
         for (x, y) in TREE_POSITIONS:
             if abs(x - fx) < R and -R < y - fy < R * 0.8:
@@ -275,14 +297,29 @@ class World:
             if abs(car["y"] - fy) < R:
                 out.append((car["y"] + 20, lambda s, c, car=car: self._draw_car(s, c, car)))
 
+    @staticmethod
+    def _en_pantalla(cam, b):
+        """¿Alguna parte del edificio (con pórticos, astas y tanques) cae en la pantalla?"""
+        pts = [cam.project(x, y, z) for x in (b.x0, b.x1) for y in (b.y0, b.y1 + 90) for z in (0, b.h + 60)]
+        pts = [p for p in pts if p]
+        if len(pts) < 8:
+            return bool(pts)
+        xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+        return max(xs) > -10 and min(xs) < cam.w + 10 and max(ys) > -10 and min(ys) < cam.h + 10
+
     def _billboard(self, surf, cam, img, x, y, h):
         from .engine3d import blit_billboard
         blit_billboard(surf, cam, img, x, y, 0, h)
 
     def _draw_car(self, surf, cam, car):
+        draw_shadow(surf, cam, car["x"], car["y"], 18, 30)
         x0, y0 = car["x"] - 14, car["y"] - 26
         draw_box(surf, cam, x0, y0, x0 + 28, y0 + 52, 16, car["col"])
-        draw_box(surf, cam, x0 + 3, y0 + 14, x0 + 25, y0 + 38, 12, (60, 70, 85), z0=16)
+        draw_box(surf, cam, x0 + 3, y0 + 14, x0 + 25, y0 + 38, 12, (60, 70, 85), z0=16, top=shade(car["col"], 1.08))
+        if cam.y > y0 + 52:
+            luz = (255, 245, 200) if car["v"] > 0 else (210, 30, 30)
+            for lx in (x0 + 3, x0 + 20):
+                draw_poly(surf, cam, wall_quad(lx, y0 + 52.5, lx + 5, y0 + 52.5, 8, 12), luz)
 
     # ------------------------------------------------------------------
     def text(self, txt, size, color):
@@ -305,7 +342,7 @@ class World:
             draw_box(surf, cam, x0, y0, x1, y1, h, b.color)
             return
         if style == "tribuna":
-            draw_box(surf, cam, x0, y0, x1, y1, h, b.color, top=(130, 130, 140), tex=tex)
+            draw_box(surf, cam, x0, y0, x1, y1, h, b.color, top=(130, 130, 140), tex=tex, tex_top=tex_top)
             return
         if style == "coliseo":
             draw_box(surf, cam, x0, y0, x1, y1, h, (205, 200, 190), tex=tex)
@@ -329,25 +366,69 @@ class World:
                                      (x0 + (i + 1) * w, y1 + 16, h - 18), (x0 + i * w, y1 + 16, h - 18)], col)
                 draw_poly(s, c, wall_quad(x0 + 25, y1 + 0.5, x1 - 25, y1 + 0.5, 0, 22), (70, 50, 40))
                 self._sign(s, c, (x0 + x1) / 2, y1 + 1, h + 10, "DONDE WILLY", (180, 30, 30), (250, 230, 120))
-            draw_box(surf, cam, x0, y0, x1, y1, h, b.color, south_decor=awning)
+            draw_box(surf, cam, x0, y0, x1, y1, h, b.color, south_decor=awning, tex=tex, tex_top=tex_top)
             return
         if style == "copias":
             def deco(s, c):
                 self._sign(s, c, (x0 + x1) / 2, y1 + 1, h + 8, "COPIAS", (250, 250, 245), (30, 60, 140))
                 draw_poly(s, c, wall_quad(x0 + 20, y1 + 0.5, x1 - 20, y1 + 0.5, 0, 22), (40, 40, 50))
-            draw_box(surf, cam, x0, y0, x1, y1, h, b.color, south_decor=deco)
+            draw_box(surf, cam, x0, y0, x1, y1, h, b.color, south_decor=deco, tex=tex, tex_top=tex_top)
             return
         if style == "comedor":
-            draw_box(surf, cam, x0, y0, x1, y1, h, b.color, tex=tex, tex_top=tex_top)
+            draw_box(surf, cam, x0, y0, x1, y1, h, b.color, tex=tex, tex_top=tex_top, side_decor=self._lado(b, 1, 0))
+            self._azotea(surf, cam, b)
             return
         if style == "biblioteca":
             def deco(s, c):
                 for i in range(6):
                     px = x0 + 20 + i * (x1 - x0 - 40) / 5
                     draw_poly(s, c, wall_quad(px - 5, y1 + 6, px + 5, y1 + 6, 0, h), (235, 232, 225))
-            draw_box(surf, cam, x0, y0, x1, y1, h, b.color, south_decor=deco, tex=tex, tex_top=tex_top)
+            draw_box(surf, cam, x0, y0, x1, y1, h, b.color, south_decor=deco, tex=tex, tex_top=tex_top,
+                     side_decor=self._lado(b, 2, 10, (80, 110, 140)))
+            self._azotea(surf, cam, b)
             return
-        draw_box(surf, cam, x0, y0, x1, y1, h, b.color, tex=tex, tex_top=tex_top)
+        draw_box(surf, cam, x0, y0, x1, y1, h, b.color, tex=tex, tex_top=tex_top,
+                 side_decor=self._lado(b, max(2, int(h / 30)), 8, (70, 85, 105) if style == "ladrillo" else (80, 95, 115)))
+        self._azotea(surf, cam, b)
+
+    def _lado(self, b, filas, z0, vidrio=(80, 95, 115)):
+        """Ventanas, zócalo y cornisa en la cara este u oeste (sin textura, con polígonos)."""
+        def deco(s, c, lado):
+            x = b.x0 - 0.6 if lado == "w" else b.x1 + 0.6
+            k, y0, y1, h = LADO[lado], b.y0, b.y1, b.h
+            draw_poly(s, c, wall_quad(x, y1, x, y0, 0, 7), shade(b.color, k * 0.68))
+            if b.style == "rectorado":
+                n, rojo = 9, (171, 36, 36)
+                w = (y1 - y0) / n
+                for i in range(0, n, 2):
+                    draw_poly(s, c, wall_quad(x, y0 + (i + 1) * w, x, y0 + i * w, 6, h - 6), shade(rojo, k))
+                draw_poly(s, c, wall_quad(x, y1, x, y0, h - 6, h), shade(rojo, k))
+                return
+            tramos = max(1, int((y1 - y0) / 75))
+            largo = (y1 - y0 - 12) / tramos
+            col = shade(vidrio, 1.05 if lado == "w" else 0.72)
+            hg = (h - z0) / filas
+            for f in range(filas):
+                za, zb = z0 + f * hg + hg * 0.25, z0 + (f + 1) * hg - hg * 0.18
+                for t in range(tramos):
+                    ya = y0 + 11 + t * largo
+                    draw_poly(s, c, wall_quad(x, ya + largo - 10, x, ya, za, zb), col)
+            draw_poly(s, c, wall_quad(x, y1, x, y0, h - 4, h), shade(b.color, k * 1.14))
+        return deco
+
+    def _azotea(self, surf, cam, b):
+        """Caseta de escalera y tanques negros sobre el techo."""
+        az = b.extra.get("azotea")
+        if not az:
+            return
+        h = b.h
+        for x0, y0, x1, y1, hh in az["casetas"]:
+            m = (x0 + x1) / 2
+            draw_box(surf, cam, x0, y0, x1, y1, hh, shade(b.color, 0.97), z0=h,
+                     south_decor=lambda s, c, m=m, y1=y1: draw_poly(
+                         s, c, wall_quad(m - 5, y1 + 0.4, m + 5, y1 + 0.4, h, h + 14), (70, 62, 58)))
+        for x, y, r, z0, hh in sorted(az["tanques"], key=lambda t: t[3]):
+            draw_tank(surf, cam, x, y, h + z0, r, hh, TANQUE)
 
     def _sign(self, surf, cam, x, y, z, text, bg, fg, scale=1.0):
         """Letrero plano con texto, pegado a una fachada sur."""
@@ -374,7 +455,9 @@ class World:
         def deco(s, c):
             self._sign(s, c, (x0 + x1 - 70) / 2, y1 + 1, 40, "FACULTAD DE CIENCIAS", (196, 196, 190),
                        (150, 50, 50), 0.6)
-        draw_box(surf, cam, x0, y0, x1, y1, h, b.color, south_decor=deco, tex=tex, tex_top=tex_top)
+        draw_box(surf, cam, x0, y0, x1, y1, h, b.color, south_decor=deco, tex=tex, tex_top=tex_top,
+                 side_decor=self._lado(b, 3, 8))
+        self._azotea(surf, cam, b)
         # bloque de ladrillo
         draw_box(surf, cam, x1 - 70, y0 + 20, x1, y1 + 10, h * 0.85, (175, 90, 65),
                  south_decor=lambda s, c: windows_south(s, c, x1 - 70, x1, y1 + 10, 10, h * 0.85, 2, 3,
@@ -407,7 +490,9 @@ class World:
             draw_poly(s, c, wall_quad(a, y + 0.6, bx, y + 0.6, top - 6, top), red)
 
         tex, tex_top = self.tex.get(id(b), (None, None))
-        draw_box(surf, cam, x0, y0, x1, y1, h, cream, top=(225, 215, 195), tex=tex, tex_top=tex_top)
+        draw_box(surf, cam, x0, y0, x1, y1, h, cream, top=(225, 215, 195), tex=tex, tex_top=tex_top,
+                 side_decor=self._lado(b, 1, 0))
+        self._azotea(surf, cam, b)
         # cuerpo central adelantado
         cx0, cx1 = (x0 + x1) / 2 - 80, (x0 + x1) / 2 + 80
         draw_box(surf, cam, cx0, y0 + 20, cx1, y1 + 25, h + 45, red,

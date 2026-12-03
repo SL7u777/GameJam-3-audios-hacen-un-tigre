@@ -40,6 +40,7 @@ class Camera:
         self.uy, self.uz = self.fz, -self.fy
         self.x = self.y = 0.0
         self.z = S.CAM_HEIGHT
+        self.cerca = 1e9
         self.tx = self.ty = 0.0
         self.shake = 0.0
 
@@ -72,7 +73,8 @@ class Camera:
     def poly(self, pts3d):
         """Proyecta un polígono 3D recortándolo contra el plano cercano."""
         cam = [self.to_cam(*p) for p in pts3d]
-        if all(c[2] >= S.CAM_NEAR for c in cam):
+        self.cerca = min(c[2] for c in cam)
+        if self.cerca >= S.CAM_NEAR:
             return [self._screen(*c) for c in cam]
         clipped = []
         n = len(cam)
@@ -107,8 +109,35 @@ class Camera:
 # ----------------------------------------------------------------------------
 # Primitivas de dibujo
 # ----------------------------------------------------------------------------
+def _recorta(pts, w, h, m=60):
+    """Recorta un polígono 2D al rectángulo de pantalla (Sutherland-Hodgman).
+
+    Un polígono que casi toca el plano cercano se proyecta con coordenadas
+    gigantes, y rellenarlo así cuesta milisegundos aunque no se vea.
+    """
+    for eje, lim, menor in ((0, -m, False), (0, w + m, True), (1, -m, False), (1, h + m, True)):
+        fuera = (lambda p: p[eje] > lim) if menor else (lambda p: p[eje] < lim)
+        nuevo = []
+        for i, a in enumerate(pts):
+            b = pts[i - 1]
+            if not fuera(a):
+                if fuera(b):
+                    t = (lim - b[eje]) / (a[eje] - b[eje])
+                    nuevo.append((b[0] + (a[0] - b[0]) * t, b[1] + (a[1] - b[1]) * t))
+                nuevo.append(a)
+            elif not fuera(b):
+                t = (lim - b[eje]) / (a[eje] - b[eje])
+                nuevo.append((b[0] + (a[0] - b[0]) * t, b[1] + (a[1] - b[1]) * t))
+        pts = nuevo
+        if not pts:
+            break
+    return pts
+
+
 def draw_poly(surf, cam, pts3d, color, outline=None):
     pts = cam.poly(pts3d)
+    if cam.cerca < 300 and pts:
+        pts = _recorta(pts, cam.w, cam.h)
     if len(pts) >= 3:
         pygame.draw.polygon(surf, color, pts)
         if outline:
@@ -183,6 +212,26 @@ def tex_plane(surf, cam, tex, a, b, c):
     return True
 
 
+LADO = {"w": 0.86, "e": 0.6}
+
+
+def draw_tank(surf, cam, x, y, z0, r, h, color):
+    """Tanque cilíndrico de azotea (los negros típicos de Lima)."""
+    n = 8
+    frente = [math.pi * i / n for i in range(n + 1)]
+    lado = [(x + r * math.cos(a), y + r * math.sin(a)) for a in frente]
+    draw_poly(surf, cam, [(px, py, z0) for px, py in lado] + [(px, py, z0 + h) for px, py in reversed(lado)],
+              shade(color, 0.85), shade(color, 0.45))
+    a, b = cam.project(x - r * 0.7, y + r * 0.7, z0 + 1), cam.project(x - r * 0.7, y + r * 0.7, z0 + h - 1)
+    if a and b:
+        pygame.draw.line(surf, shade(color, 1.9), a[:2], b[:2])
+    tapa = [(x + r * math.cos(math.tau * i / 12), y + r * math.sin(math.tau * i / 12), z0 + h) for i in range(12)]
+    draw_poly(surf, cam, tapa, shade(color, 1.25))
+    c = cam.project(x, y, z0 + h)
+    if c:
+        pygame.draw.circle(surf, shade(color, 0.7), c[:2], max(1, int(r * 0.4 * c[2])))
+
+
 def draw_box(surf, cam, x0, y0, x1, y1, h, color, top=None, z0=0.0, south_decor=None,
              side_decor=None, outline=True, tex=None, tex_top=None):
     """Caja alineada a los ejes. Dibuja sólo las caras visibles.
@@ -193,13 +242,13 @@ def draw_box(surf, cam, x0, y0, x1, y1, h, color, top=None, z0=0.0, south_decor=
     """
     line = shade(color, 0.55) if outline else None
     z1 = z0 + h
-    # cara oeste / este (según de qué lado está la cámara)
+    # cara oeste (iluminada) / este (en sombra), según de qué lado está la cámara
     if cam.x < x0:
-        draw_poly(surf, cam, wall_quad(x0, y1, x0, y0, z0, z1), shade(color, 0.72), line)
+        draw_poly(surf, cam, wall_quad(x0, y1, x0, y0, z0, z1), shade(color, LADO["w"]), line)
         if side_decor:
             side_decor(surf, cam, "w")
     elif cam.x > x1:
-        draw_poly(surf, cam, wall_quad(x1, y0, x1, y1, z0, z1), shade(color, 0.72), line)
+        draw_poly(surf, cam, wall_quad(x1, y0, x1, y1, z0, z1), shade(color, LADO["e"]), line)
         if side_decor:
             side_decor(surf, cam, "e")
     # cara sur (la que mira a la cámara)
@@ -299,10 +348,20 @@ def blit_billboard(surf, cam, image, x, y, z=0.0, world_h=None, anchor="bottom")
     return rect
 
 
-def draw_shadow(surf, cam, x, y, r):
-    p = cam.project(x, y, 0)
+_SOMBRAS = {}
+
+
+def draw_shadow(surf, cam, x, y, r, ry=None):
+    """Sombra translúcida bajo un personaje u objeto (se corre un poco con la luz)."""
+    p = cam.project(x + r * 0.3, y + r * 0.1, 0)
     if not p:
         return
     sx, sy, k = p
-    w, h = max(2, int(r * 2 * k)), max(1, int(r * 0.9 * k))
-    pygame.draw.ellipse(surf, (150, 140, 118), (sx - w / 2, sy - h / 2, w, h))
+    w, h = max(2, int(r * 2 * k)), max(1, int((ry or r) * 0.9 * k))
+    img = _SOMBRAS.get((w, h))
+    if img is None:
+        img = pygame.Surface((w, h), pygame.SRCALPHA)
+        pygame.draw.ellipse(img, (25, 25, 35, 45), img.get_rect())
+        pygame.draw.ellipse(img, (25, 25, 35, 50), img.get_rect().inflate(-w // 3, -h // 3))
+        _SOMBRAS[(w, h)] = img
+    surf.blit(img, (sx - w / 2, sy - h / 2))
