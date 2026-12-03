@@ -279,7 +279,8 @@ class Plancha(Entity):
         self.y += self.vy * dt
         self.travel += S.PLANCHA_SPEED * dt
         self.spin += dt * 900
-        if self.travel > S.PLANCHA_RANGE or world.blocked(self.x, self.y, 2):
+        choca = getattr(world, "bloquea_plancha", world.blocked)
+        if self.travel > S.PLANCHA_RANGE or choca(self.x, self.y, 2):
             self.alive = False
 
 

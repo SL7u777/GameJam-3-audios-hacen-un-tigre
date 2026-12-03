@@ -164,7 +164,8 @@ AULA_LINEAS = ["¿Y si de verdad cierran la UNI?", "Mi tío dice que es fijo..."
                "Pásame el audio", "Yo ya no estudio nada", "¿Quién mandó ese audio?"]
 AULA_PROFE = ["El examen es a las 3:00 pm en punto.", "Nada de audios: solo fuentes oficiales.",
               "El FEN no toma exámenes. ¡A estudiar!"]
-AULA_INICIO = "Aula R-205: tu compañero puso EL AUDIO. Cúralo con una plancha [ESPACIO] y sal por la puerta."
+AULA_INICIO = ("Aula R-205: un compañero se creyó el audio del rumor y lo está pasando a todos. "
+               "Desmiéntelo con una plancha [ESPACIO] y sal por la puerta.")
 AULA_CURADO = "¡Así se desmiente! Ahora sal del aula y sigue las flechas."
 COMEDOR_LINEAS = ["¿Ya viste la tele?", "Dicen que mañana no hay comedor...", "Este ají de gallina está buenazo",
                   "¿Me pasas la chicha?", "Si cierran la UNI, ¿quién me da almuerzo?"]

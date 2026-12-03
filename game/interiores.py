@@ -156,6 +156,12 @@ class Cuarto:
             return True
         return any(c.x0 - r < x < c.x1 + r and c.y0 - r < y < c.y1 + r for c in self.solidas)
 
+    def bloquea_plancha(self, x, y, r):
+        """La plancha vuela por encima de carpetas y mesas (más bajas que ella)."""
+        if not (self.x0 <= x <= self.x1 and self.y0 <= y <= self.y1 + 40):
+            return True
+        return any(c.z0 + c.h > 26 and c.x0 - r < x < c.x1 + r and c.y0 - r < y < c.y1 + r for c in self.solidas)
+
     def move(self, x, y, dx, dy, r):
         if self.blocked(x, y, r):
             return x + dx, y + dy

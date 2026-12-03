@@ -253,7 +253,12 @@ def test_aula_inicial_es_tutorial():
         play.update(1 / 60)
     assert play.time == 0 and not play.monsters
     play.draw(app().screen)
-    aula.audio.cure()
+    p.x, p.y = aula.audio.x, aula.audio.y + 110          # detrás de una carpeta
+    play.update(1 / 60)
+    play.shoot()
+    for _ in range(30):
+        play.update(1 / 60)
+    assert aula.audio.state != BELIEVER
     play.update(1 / 60)
     assert aula.curado and "Sal" in play.objective()[0]
     p.x, p.y = aula.puerta_x, aula.y1 + 10
