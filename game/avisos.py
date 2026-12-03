@@ -81,7 +81,7 @@ class Avisos:
                     (200, 200, 200), True, "topright")
 
     def _personales(self, surf, cam, player):
-        p = cam.project(player.x, player.y, player.height + 30)
+        p = (cam.w / 2, cam.h * 0.66) if cam.fp else cam.project(player.x, player.y, player.height + 30)
         if not p:
             return
         for i, (texto, t, color, edad) in enumerate(reversed(self.personales)):

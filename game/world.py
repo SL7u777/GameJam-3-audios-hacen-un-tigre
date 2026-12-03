@@ -279,23 +279,24 @@ class World:
         for hill in HILLS:
             x0, y0, x1, y1, h = hill
             if y1 > fy - R - 600 and y0 < fy + R:
-                out.append((y1 - 9000, lambda s, c, hill=hill: draw_hill(s, c, *hill[:4], hill[4], (150, 120, 90))))
+                out.append((None, y1 - 1e6, lambda s, c, hill=hill: draw_hill(s, c, *hill[:4], hill[4], (150, 120, 90))))
         for b in self.buildings:
             if b.x1 < fx - R or b.x0 > fx + R or b.y1 < fy - R or b.y0 > fy + R * 0.8:
                 continue
             if not self._en_pantalla(cam, b):
                 continue
-            out.append((b.y1, lambda s, c, b=b: self.draw_building(s, c, b)))
+            px, py = (min(max(cam.x, b.x0), b.x1), min(max(cam.y, b.y0), b.y1)) if cam.fp else (b.x0, b.y1)
+            out.append((px, py, lambda s, c, b=b: self.draw_building(s, c, b)))
         for (x, y) in TREE_POSITIONS:
             if abs(x - fx) < R and -R < y - fy < R * 0.8:
                 img = sprites.trees[(int(x) // 7) % 2]
-                out.append((y, lambda s, c, x=x, y=y, img=img: self._billboard(s, c, img, x, y, 70)))
+                out.append((x, y, lambda s, c, x=x, y=y, img=img: self._billboard(s, c, img, x, y, 70)))
         for (x, y) in PALM_POSITIONS:
             if abs(x - fx) < R and -R < y - fy < R * 0.8:
-                out.append((y, lambda s, c, x=x, y=y: self._billboard(s, c, sprites.palm, x, y, 85)))
+                out.append((x, y, lambda s, c, x=x, y=y: self._billboard(s, c, sprites.palm, x, y, 85)))
         for car in self.cars:
             if abs(car["y"] - fy) < R:
-                out.append((car["y"] + 20, lambda s, c, car=car: self._draw_car(s, c, car)))
+                out.append((car["x"], car["y"] + 20, lambda s, c, car=car: self._draw_car(s, c, car)))
 
     @staticmethod
     def _en_pantalla(cam, b):
@@ -513,6 +514,8 @@ class World:
             draw_poly(surf, cam, wall_quad(fxp + 2 + i * 12, y1 + 86, fxp + 14 + i * 12, y1 + 86, 118, 148), col)
 
     def draw_zone_labels(self, surf, cam, focus):
+        if cam.fp:
+            return
         fx, fy = focus
         for name, (x, y) in LABEL_ZONES:
             if abs(y - fy) < 700 and abs(x - fx) < 900:
@@ -529,6 +532,8 @@ class World:
                 continue
             bx, by = b.center
             if abs(bx - fx) > 650 or not (-650 < by - fy < 450):
+                continue
+            if cam.fp and math.hypot(min(max(cam.x, b.x0), b.x1) - cam.x, min(max(cam.y, b.y0), b.y1) - cam.y) > 450:
                 continue
             p = cam.project(bx, b.y1, b.h + 55)
             if not p or not cam.on_screen(p[0], p[1], 0):

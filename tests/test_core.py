@@ -38,6 +38,21 @@ def test_camera_roundtrip():
         assert abs(gx - x) < 0.5 and abs(gy - y) < 0.5
 
 
+def test_camera_primera_persona_gira():
+    cam = Camera(S.WIDTH, S.HEIGHT)
+    for yaw in (0.0, 1.0, math.pi, 4.2):
+        cam.primera(800, 1500, yaw)
+        fx, fy = math.sin(yaw), -math.cos(yaw)
+        x, y = 800 + fx * 300 + fy * 40, 1500 + fy * 300 - fx * 40
+        sx, sy, _ = cam.project(x, y, 0)
+        gx, gy = cam.unproject_ground(sx, sy)
+        assert abs(gx - x) < 0.5 and abs(gy - y) < 0.5
+        assert cam.project(800 - fx * 300, 1500 - fy * 300, 0) is None       # lo de atrás no se ve
+        assert cam.orden(800 + fx * 50, 1500 + fy * 50) > cam.orden(800 + fx * 500, 1500 + fy * 500)
+    cam.look_at(800, 1500)
+    assert not cam.fp and cam.zk == 1.0 and cam.orden(0, 7) == 7
+
+
 def test_clip_behind_camera():
     cam = Camera(S.WIDTH, S.HEIGHT)
     cam.look_at(800, 1500)
@@ -293,6 +308,44 @@ def test_dentro_no_hay_monstruos_ni_entrevistas():
         play.update(1 / 60)
     assert p.hp == hp and play.eventos.entrevista is None
     assert play.pos_mapa() == play.afuera
+
+
+def test_primera_persona():
+    play = _empty_play()
+    p = play.player
+    p.x, p.y = 760, 1150
+    play.alternar_fp()
+    assert play.fp
+    play.yaw = 0.0
+    play.move_vector = lambda: (0, -1)
+    y0 = p.y
+    for _ in range(30):
+        play.update(1 / 60)
+    assert p.y < y0 - 40 and play.cam.fp and abs(p.facing[1] + 1) < 1e-6
+    play.move_vector = lambda: (1, 0)
+    for _ in range(30):
+        play.update(1 / 60)
+    assert abs(play.yaw - S.GIRO * 0.5) < 0.05
+    play.draw(app().screen)
+    atras = Student(p.x - p.facing[0] * 120, p.y - p.facing[1] * 120, 0, play.rnd)
+    atras.believe()
+    play.students.append(atras)
+    assert play.objetivo_auto() is None               # sólo apunta a lo que está adelante
+    play.move_vector = lambda: (0, 0)
+    play.shoot()
+    pl = play.planchas[-1]
+    assert (pl.vx * p.facing[0] + pl.vy * p.facing[1]) / S.PLANCHA_SPEED > 0.99
+    play.draw(app().screen)
+    play.entrar("aula")
+    play.update(1 / 60)
+    assert not play.cam.fp
+    play.draw(app().screen)
+    play.salir()
+    play.update(1 / 60)
+    assert play.cam.fp and abs(play.yaw - math.pi) < 1e-6
+    play.alternar_fp()
+    play.update(1 / 60)
+    assert not play.cam.fp
 
 
 def test_lunch_queue_forms_and_slows():

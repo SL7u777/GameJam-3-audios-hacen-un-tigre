@@ -40,6 +40,7 @@ tiene que juntar las tres **fuentes oficiales** (ENFEN, SENAMHI e INDECI) y desm
 | E | Hablar, recoger, subir a la Burrita |
 | Q | Difundir la verdad: onda que desmiente a todos alrededor (1 carga por cada fuente oficial) |
 | M / TAB | Mapa grande 2D |
+| V | Primera / tercera persona. En primera persona W/S caminan, A/D giran y la plancha sale hacia adelante |
 | P / ESC | Pausa (en pausa, M vuelve al menú) |
 | 1 / 2 / 3 | Responder la entrevista de Montoya (también con clic) |
 
@@ -66,6 +67,7 @@ tiene que juntar las tres **fuentes oficiales** (ENFEN, SENAMHI e INDECI) y desm
 - **Texturas procedurales** generadas con numpy: el suelo es una sola textura del campus (pistas, cruces peatonales, pista atlética, adoquín del Rectorado) dibujada en perspectiva fila por fila, como el «modo 7» de las consolas de 16 bits. Las fachadas y los techos llevan su propia textura (ventanas, ladrillo, concreto manchado, tanques de agua) pegada por franjas en perspectiva (`game/textures.py`, `tex_plane` en `engine3d.py`).
 - **Luz y sombras horneadas**: una sola dirección de luz (`LUZ_DX`, `LUZ_DY` en `settings.py`) decide las sombras de edificios, casetas, tanques y árboles, que se dibujan una vez dentro de la textura del suelo y de cada techo (polígono de sombra + desenfoque de caja con numpy), así que no cuestan nada por frame. Las caras laterales se iluminan según esa luz y llevan ventanas, zócalo y cornisa. Las azoteas tienen parapeto, caseta de escalera, tanques negros, aires acondicionados y tragaluces; las pistas tienen huellas de llantas, parches, rajaduras y buzones.
 - **Recorte a pantalla**: los polígonos que casi tocan el plano cercano se recortan al rectángulo de la pantalla (Sutherland-Hodgman) antes de rellenarlos, y los edificios que no caen en pantalla no se dibujan.
+- **Primera persona** (tecla V): la misma cámara gira con Chais a la altura de los ojos. El suelo sigue siendo el «modo 7», ahora girado (cada píxel bajo el horizonte se calcula con numpy a partir de su distancia y su costado), con cielo gris de Lima y bruma en el horizonte. Las fachadas se texturizan por columnas, como en los juegos de rayos de los 90, el algoritmo del pintor ordena por distancia y los edificios se estiran hacia arriba porque la escala del mapa está pensada para la vista de arriba. Adentro de los cuartos se mantiene la cámara fija.
 - **Interiores en corte** (`game/interiores.py`): cada cuarto es un espacio aparte con el mismo motor 3D y cámara fija, la pared sur baja como en una casa de muñecas para ver adentro, piso horneado con baldosas, parquet o alfombra y sombras de los muebles con la misma luz del campus. La entrada y la salida usan un fundido a negro.
 - **Texturas en PNG** (`assets/texturas`): pasto, asfalto, tierra, vereda, adoquín, concreto, ladrillo y techo se cargan con `pygame.image.load` y se repiten en mosaico, igual que la textura `crate.png` de los ejemplos de clase. Las de concreto, ladrillo y techo se usan como mapa de detalle y se tiñen con el color de cada edificio. Se generan con `python tools/generar_texturas.py` (mosaicos sin costura con ruido periódico) y se pueden reemplazar por PNG dibujados a mano; si falta alguna, el juego la genera al iniciar.
 - **Sonidos sintetizados** al cargar el juego, sin archivos de audio.
@@ -124,7 +126,8 @@ python -m pytest -q
 
 Las pruebas cubren la cámara 3D (proyectar y desproyectar), el recorte de polígonos, que los edificios no bloqueen las pistas,
 que **2 creyentes no formen monstruo y 3 sí**, que las planchas desmientan, el medidor del rector, la victoria y la derrota,
-los interiores (aula inicial con el reloj detenido, comedor sólo en el almuerzo, entrega al rector)
+los interiores (aula inicial con el reloj detenido, comedor sólo en el almuerzo, entrega al rector),
+la cámara en primera persona (girar, proyectar y desproyectar, apuntar sólo hacia adelante)
 y partidas completas jugadas por un bot.
 
 ## Capturas
@@ -135,7 +138,7 @@ y partidas completas jugadas por un bot.
 | ![](docs/capturas/06_willy_monstruo.png) | ![](docs/capturas/07_rectorado_tigre.png) |
 | ![](docs/capturas/08_mapa.png) | ![](docs/capturas/09_victoria.png) |
 | ![](docs/capturas/11_aula.png) | ![](docs/capturas/12_comedor.png) |
-| ![](docs/capturas/13_despacho_rector.png) | |
+| ![](docs/capturas/13_despacho_rector.png) | ![](docs/capturas/14_primera_persona.png) |
 
 ## Créditos y referencias
 

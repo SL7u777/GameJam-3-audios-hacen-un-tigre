@@ -21,6 +21,12 @@ CAM_LOOKAHEAD = 110   # cuánto mira la cámara hacia donde camina Chais
 VIEW_RADIUS = 1250    # sólo se dibuja lo que está a esta distancia
 # luz del oeste-noroeste: la sombra se corre (LUZ_DX, LUZ_DY) por unidad de altura
 LUZ_DX, LUZ_DY = 0.45, 0.32
+# primera persona (tecla V)
+OJO = 50              # altura de los ojos de Chais
+HORIZONTE = 0.42      # el horizonte cae a esta fracción del alto de pantalla
+GIRO = 2.6            # radianes por segundo al girar con A / D
+VISTA_FP = 1700       # hasta dónde se ve el suelo en primera persona
+ALTURA_FP = 1.8       # los edificios se ven así de más altos (la escala del mapa es para la vista de arriba)
 
 # --- Tiempo de juego -----------------------------------------------------------
 # 12:00 pm -> 3:00 pm en PLAY_SECONDS segundos reales

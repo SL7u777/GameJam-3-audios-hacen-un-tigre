@@ -2,6 +2,7 @@
 
 Uso:  python tools/screenshots.py  [carpeta_salida]
 """
+import math
 import os
 import sys
 
@@ -96,6 +97,14 @@ def main(out):
         run_frames(app, 40)
         snap(app, nombre, out)
         play.salir()
+
+    play.alternar_fp()
+    p.x, p.y = 760, 1150
+    play.yaw = math.pi * 0.9
+    play.avisos.cola, play.avisos.personales = [], []
+    run_frames(app, 20)
+    snap(app, "14_primera_persona.png", out)
+    play.alternar_fp()
 
     app.change(EndScene(app, True, "rector", play.stats, 175))
     app.scene.t = 2

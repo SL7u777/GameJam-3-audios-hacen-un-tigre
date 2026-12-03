@@ -36,8 +36,8 @@ def draw_backdrop(surf, world, cam, t):
     world.draw_ground(surf, cam, (x, y))
     items = []
     world.collect_drawables(cam, (x, y), world.sprites, items)
-    items.sort(key=lambda it: it[0])
-    for _, fn in items:
+    items.sort(key=lambda it: cam.orden(it[0], it[1]))
+    for *_, fn in items:
         fn(surf, cam)
     world.draw_labels(surf, cam, (x, y))
     veil = pygame.Surface((S.WIDTH, S.HEIGHT), pygame.SRCALPHA)
@@ -288,7 +288,7 @@ class TutorialScene(Scene):
                 surf.blit(esc, esc.get_rect(midbottom=(x, base)))
                 ui.text(surf, f, name, (x, base + 3), 13, (220, 220, 220), False, "midtop")
         ui.panel(surf, (70, 582, 1140, 72), border=S.CHAT)
-        ui.text(surf, f, "GANAS: llegas al Rectorado con ENFEN + SENAMHI + INDECI antes de las 3:00 pm.",
+        ui.text(surf, f, "GANAS: le entregas al rector ENFEN + SENAMHI + INDECI antes de las 3:00 pm.",
                 (95, 590), 19, (150, 255, 180), True)
         ui.text(surf, f, "PIERDES: 3 monstruos llegan al rector, se acaba el tiempo o Chais se queda sin vida.",
                 (95, 620), 19, (255, 160, 160), True)

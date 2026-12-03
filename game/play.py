@@ -69,6 +69,8 @@ class PlayScene:
         self.dentro = None                 # cuarto donde está Chais (None = campus)
         self.afuera = START                # dónde se quedó Chais afuera
         self.fundido = 0.0
+        self.fp = False                    # primera persona (tecla V)
+        self.yaw = 0.0
         self.reloj = not en_aula           # en el aula inicial el día aún no arranca
         if en_aula:
             self.entrar("aula")
@@ -150,10 +152,15 @@ class PlayScene:
                 self.usar_dorado()
             elif ev.key in (pygame.K_m, pygame.K_TAB):
                 self.big_map = not self.big_map
+            elif ev.key == pygame.K_v:
+                self.alternar_fp()
         elif ev.type == pygame.MOUSEBUTTONDOWN and ev.button == 1 and not self.paused:
             g = self.cam.unproject_ground(*ev.pos)
             if g:
                 self.shoot(target=g)
+            elif self.cam.fp:
+                p = self.player
+                self.shoot(target=(p.x + p.facing[0] * 100, p.y + p.facing[1] * 100))
 
     def move_vector(self):
         k = pygame.key.get_pressed()
@@ -192,8 +199,11 @@ class PlayScene:
         p = self.player
         best, best_d = None, S.AUTOAIM_RANGE
         gente = self.dentro.gente if self.dentro else self.students
+        cono = self.fp and not self.dentro
         for e in [s for s in gente if s.state == BELIEVER] + ([] if self.dentro else self.monsters):
             d = math.hypot(e.x - p.x, e.y - p.y)
+            if cono and (e.x - p.x) * p.facing[0] + (e.y - p.y) * p.facing[1] < 0.85 * d:
+                continue                       # en primera persona sólo lo que está adelante
             if d < best_d:
                 best, best_d = e, d
         return best
@@ -376,7 +386,13 @@ class PlayScene:
             self.hint = (self.hint[0], self.hint[1] - dt) if self.hint[1] > dt else None
 
         p = self.player
-        p.update(dt, self.move_vector(), self.zona)
+        mv = self.move_vector()
+        fp = self.fp and not self.dentro
+        if fp:
+            mv = self._mover_fp(dt, mv)
+        p.update(dt, mv, self.zona)
+        if fp:
+            p.facing = (math.sin(self.yaw), -math.cos(self.yaw))
         if self.dentro:
             self.dentro.update(dt)
             if self.dentro.debe_salir():
@@ -403,6 +419,76 @@ class PlayScene:
         if self.ending:
             self.eventos.entrevista = None
         self.update_camera(dt)
+
+    # ------------------------------------------------------------------
+    # Primera persona
+    # ------------------------------------------------------------------
+    def alternar_fp(self):
+        self.fp = not self.fp
+        p = self.player
+        if self.fp:
+            self.yaw = math.atan2(p.facing[0], -p.facing[1])
+            msg = ("Primera persona al salir: adentro la cámara es fija" if self.dentro
+                   else "Primera persona: W/S caminar, A/D girar, V para volver")
+        else:
+            msg = "Tercera persona (V: primera persona)"
+        self.toast(msg, 2.6, nivel="personal")
+
+    def _mover_fp(self, dt, mv):
+        """A/D giran y W/S caminan hacia donde mira Chais."""
+        giro, paso = mv[0], -mv[1]
+        self.yaw = (self.yaw + giro * S.GIRO * dt) % math.tau
+        if not paso:
+            return (0, 0)
+        return (math.sin(self.yaw) * paso, -math.cos(self.yaw) * paso)
+
+    def _relativo(self, x, y):
+        """(costado, adelante) de un punto respecto de hacia dónde mira Chais."""
+        p, s, c = self.player, math.sin(self.yaw), math.cos(self.yaw)
+        dx, dy = x - p.x, y - p.y
+        return dx * c + dy * s, dx * s - dy * c
+
+    def _draw_fp(self, surf):
+        cam, p = self.cam, self.player
+        cx, cy = S.WIDTH // 2, S.HEIGHT - 158
+        # brújula al objetivo (arriba = hacia donde miras)
+        _, (tx, ty) = self.objective()
+        ui.panel(surf, (cx - 34, cy - 34, 68, 68), alpha=150, border=S.AMARILLO, radius=34)
+        lado, frente = self._relativo(p.x, p.y - 1000)
+        n = math.atan2(lado, frente)
+        ui.text(surf, self.fonts, "N", (cx + math.sin(n) * 26, cy - math.cos(n) * 26), 13, (255, 255, 255), True,
+                "center")
+        lado, frente = self._relativo(tx, ty)
+        if math.hypot(lado, frente) > 60:
+            a = math.atan2(lado, frente)
+            pts = [(cx + math.sin(a + da) * r, cy - math.cos(a + da) * r) for da, r in ((0, 22), (2.5, 14), (math.pi, 6),
+                                                                                         (-2.5, 14))]
+            pygame.draw.polygon(surf, S.AMARILLO, pts)
+            pygame.draw.polygon(surf, (60, 30, 20), pts, 2)
+        else:
+            pygame.draw.circle(surf, S.AMARILLO, (cx, cy), 8)
+        # mira fija y la mano con la plancha
+        my = int(cam.cy + 70)
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            pygame.draw.line(surf, (255, 255, 255), (cx + dx * 4, my + dy * 4), (cx + dx * 10, my + dy * 10), 2)
+        if p.speech:
+            ui.bubble(surf, self.fonts, p.speech[0], cx, int(S.HEIGHT * 0.58), p.speech[1])
+        if p.hurt_t > 0:                       # en primera persona no se ve parpadear a Chais
+            if not hasattr(self, "_golpe"):
+                self._golpe = pygame.Surface((S.WIDTH, S.HEIGHT))
+                self._golpe.fill((200, 20, 30))
+            self._golpe.set_alpha(int(110 * p.hurt_t / 0.25))
+            surf.blit(self._golpe, (0, 0))
+        if p.riding or p.ammo <= 0:
+            return
+        bob = math.sin(p.anim_t * 9) * 6 if p.moving else 0
+        tiro = p.shoot_cd / S.SHOOT_COOLDOWN
+        hx, hy = 930 + bob, S.HEIGHT - 70 + abs(bob) - tiro * 60
+        pygame.draw.polygon(surf, S.GUINDA, [(hx - 10, hy + 20), (hx + 34, hy + 18), (hx + 70, S.HEIGHT + 4),
+                                             (hx + 6, S.HEIGHT + 4)])
+        img = pygame.transform.scale(self.sprites.plancha, (78, 62))
+        surf.blit(pygame.transform.rotate(img, 12 - tiro * 25), (hx - 40, hy - 50))
+        pygame.draw.circle(surf, (224, 172, 130), (int(hx + 8), int(hy + 10)), 17)
 
     def _update_tutorial(self, dt):
         """Aula inicial: el reloj y el campus esperan a que Chais salga."""
@@ -444,6 +530,14 @@ class PlayScene:
                 self.shake -= dt
                 sx, sy = self.rnd.uniform(-6, 6), self.rnd.uniform(-6, 6)
             self.cam.look_at(self.dentro.cx + sx, self.dentro.cy + self.dentro.mirar + sy)
+            return
+        if self.fp:
+            sx = sy = 0.0
+            if self.shake > 0:
+                self.shake -= dt
+                sx, sy = self.rnd.uniform(-4, 4), self.rnd.uniform(-4, 4)
+            z = (S.OJO + 22) if p.riding else S.OJO + (math.sin(p.anim_t * 9) * 1.6 if p.moving else 0)
+            self.cam.primera(p.x + sx, p.y + sy, self.yaw, z)
             return
         if p.moving:
             tx, ty = p.facing[0] * S.CAM_LOOKAHEAD, p.facing[1] * S.CAM_LOOKAHEAD
@@ -709,6 +803,7 @@ class PlayScene:
         self.planchas.clear()
         self.fundido = 0.45
         self.look = [0.0, 40.0]
+        self.yaw = math.pi
         self.cd["puerta"] = 1.5
         if not self.reloj:
             self.reloj = True
@@ -792,35 +887,38 @@ class PlayScene:
 
         items = []
         self.world.collect_drawables(cam, focus, sp, items)
-        vis = lambda e: abs(e.x - focus[0]) < 1100 and -800 < e.y - focus[1] < 420
+        if cam.fp:
+            vis = lambda e: abs(e.x - cam.x) + abs(e.y - cam.y) < 1500
+        else:
+            vis = lambda e: abs(e.x - focus[0]) < 1100 and -800 < e.y - focus[1] < 420
         # NPCs fijos
         lx, ly = POI["lapida_vaquita"]
-        items.append((ly, lambda s, c: blit_billboard(s, c, sp.tombstone, lx, ly, 0, 34)))
+        items.append((lx, ly, lambda s, c: blit_billboard(s, c, sp.tombstone, lx, ly, 0, 34)))
         sx_, sy_ = POI["cientifico"]
-        items.append((sy_, lambda s, c: self._draw_npc(s, c, sp.scientist, sx_, sy_)))
+        items.append((sx_, sy_, lambda s, c: self._draw_npc(s, c, sp.scientist, sx_, sy_)))
         wx, wy = POI["willy"]
-        items.append((wy, lambda s, c: self._draw_npc(s, c, sp.willy, wx, wy)))
+        items.append((wx, wy, lambda s, c: self._draw_npc(s, c, sp.willy, wx, wy)))
         for it in self.pickups:
             if it.active and vis(it) and not (it.kind in S.SOURCE_UNLOCK_MIN and not self.unlocked(it.kind)):
-                items.append((it.y, lambda s, c, it=it: self._draw_pickup(s, c, it)))
+                items.append((it.x, it.y, lambda s, c, it=it: self._draw_pickup(s, c, it)))
         for st in self.students:
             if vis(st):
-                items.append((st.y, lambda s, c, st=st: self._draw_student(s, c, st)))
+                items.append((st.x, st.y, lambda s, c, st=st: self._draw_student(s, c, st)))
         for m in self.monsters:
             if vis(m):
-                items.append((m.y, lambda s, c, m=m: self._draw_monster(s, c, m)))
+                items.append((m.x, m.y, lambda s, c, m=m: self._draw_monster(s, c, m)))
         if vis(self.manchas) and not (self.player.riding and self.manchas.following):
-            items.append((self.manchas.y, lambda s, c: self._draw_manchas(s, c)))
-        if vis(self.bus):
-            items.append((self.bus.y + 30, lambda s, c: self._draw_bus(s, c)))
-        if not self.player.riding:
-            items.append((self.player.y, lambda s, c: self._draw_player(s, c)))
+            items.append((self.manchas.x, self.manchas.y, lambda s, c: self._draw_manchas(s, c)))
+        if vis(self.bus) and not (cam.fp and self.player.riding):
+            items.append((self.bus.x, self.bus.y + 30, lambda s, c: self._draw_bus(s, c)))
+        if not self.player.riding and not cam.fp:
+            items.append((self.player.x, self.player.y, lambda s, c: self._draw_player(s, c)))
         for pl in self.planchas:
-            items.append((pl.y, lambda s, c, pl=pl: self._draw_plancha(s, c, pl)))
+            items.append((pl.x, pl.y, lambda s, c, pl=pl: self._draw_plancha(s, c, pl)))
         self.eventos.drawables(items)
         self.secreto.drawables(items, vis)
-        items.sort(key=lambda t: t[0])
-        for _, fn in items:
+        items.sort(key=lambda t: cam.orden(t[0], t[1]))
+        for *_, fn in items:
             fn(surf, cam)
 
         self.world.draw_zone_labels(surf, cam, focus)
@@ -829,7 +927,10 @@ class PlayScene:
         self._draw_bubbles(surf)
         self.secreto.draw_top(surf, cam)
         self._draw_effects_top(surf)
-        draw_objective_arrow(surf, self, cam)
+        if cam.fp:
+            self._draw_fp(surf)
+        else:
+            draw_objective_arrow(surf, self, cam)
         self._draw_mira(surf)
         self._draw_rain(surf)
 
@@ -842,11 +943,11 @@ class PlayScene:
                 self._draw_ring(surf, e)
         items = []
         c.drawables(items, self._draw_persona)
-        items.append((p.y, lambda s, cm: self._draw_player(s, cm)))
+        items.append((p.x, p.y, lambda s, cm: self._draw_player(s, cm)))
         for pl in self.planchas:
-            items.append((pl.y, lambda s, cm, pl=pl: self._draw_plancha(s, cm, pl)))
-        items.sort(key=lambda t: t[0])
-        for _, fn in items:
+            items.append((pl.x, pl.y, lambda s, cm, pl=pl: self._draw_plancha(s, cm, pl)))
+        items.sort(key=lambda t: cam.orden(t[0], t[1]))
+        for *_, fn in items:
             fn(surf, cam)
         c.draw_top(surf, cam)
         self._draw_bubbles(surf)
@@ -997,7 +1098,7 @@ class PlayScene:
         cam = self.cam
         for e in self.effects:
             if e["type"] == "text":
-                p = cam.project(e["x"], e["y"], e["z"] + e["t"] * 50)
+                p = cam.project_sprite(e["x"], e["y"], e["z"] + e["t"] * 50)
                 if p:
                     ui.text(surf, self.fonts, e["text"], (p[0], p[1]), 18, e["color"], True, "center")
             elif e["type"] == "vaquita":
@@ -1015,7 +1116,7 @@ class PlayScene:
         for e in ents:
             if math.hypot(e.x - p.x, e.y - p.y) > 650:
                 continue
-            pr = cam.project(e.x, e.y, getattr(e, "height", 50) + (34 if isinstance(e, Monster) else 6))
+            pr = cam.project_sprite(e.x, e.y, getattr(e, "height", 50) + (34 if isinstance(e, Monster) else 6))
             if pr and cam.on_screen(pr[0], pr[1], 0):
                 ui.bubble(surf, self.fonts, e.speech[0], pr[0], pr[1], e.speech[1])
 
@@ -1049,7 +1150,7 @@ class PlayScene:
         e = self.objetivo_auto()
         if not e:
             return
-        pr = self.cam.project(e.x, e.y, getattr(e, "height", 50) * 0.5)
+        pr = self.cam.project_sprite(e.x, e.y, getattr(e, "height", 50) * 0.5)
         if not pr:
             return
         r = int(max(12, getattr(e, "radius", 10) * pr[2] * 1.3)) + int(math.sin(self.time * 8) * 2)
@@ -1076,17 +1177,21 @@ class PlayScene:
     def _draw_flechas_borde(self, surf):
         """Flechas rojas en el borde para monstruos que no se ven y van al Rectorado."""
         p, cam = self.player, self.cam
-        centro = cam.project(p.x, p.y, 0)
+        centro = (cam.w / 2, cam.h / 2) if cam.fp else cam.project(p.x, p.y, 0)
         if not centro or self.ending or self.dentro:
             return
         x0, y0, x1, y1 = 34, 190, S.WIDTH - 210, S.HEIGHT - 72
         for m in self.monsters:
             if m.guard:
                 continue
-            pr = cam.project(m.x, m.y, m.height * 0.5)
+            pr = cam.project_sprite(m.x, m.y, m.height * 0.5)
             if pr and 0 <= pr[0] <= S.WIDTH and 0 <= pr[1] <= S.HEIGHT:
                 continue
-            dx, dy = m.x - p.x, (m.y - p.y) * 0.8
+            if cam.fp:
+                dx, dy = self._relativo(m.x, m.y)
+                dy = -dy
+            else:
+                dx, dy = m.x - p.x, (m.y - p.y) * 0.8
             if not dx and not dy:
                 continue
             ang = math.atan2(dy, dx)

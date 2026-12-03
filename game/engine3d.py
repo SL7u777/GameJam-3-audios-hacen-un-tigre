@@ -7,8 +7,9 @@ PC que tenga pygame.
 
 Convención de coordenadas del mundo:
     x -> este, y -> sur (como en un mapa en pantalla), z -> arriba.
-La cámara siempre se ubica al sur del objetivo mirando al norte, así el
-norte del mapa queda arriba en la pantalla y coincide con el minimapa 2D.
+En tercera persona la cámara se ubica al sur del objetivo mirando al norte, así
+el norte del mapa queda arriba en la pantalla y coincide con el minimapa 2D. En
+primera persona va a la altura de los ojos y gira con Chais.
 """
 import math
 
@@ -27,36 +28,67 @@ def shade(color, k):
 
 
 class Camera:
-    """Cámara en perspectiva con inclinación fija que sigue a un objetivo."""
+    """Cámara en perspectiva: inclinada mirando al norte (tercera persona) o a la altura
+    de los ojos con giro libre (primera persona)."""
 
     def __init__(self, width, height):
         self.w, self.h = width, height
         self.cx, self.cy = width / 2, height * 0.5
         self.focal = S.CAM_FOCAL
-        length = math.hypot(S.CAM_BACK, S.CAM_HEIGHT)
-        # vector "adelante" (hacia el norte y hacia abajo)
-        self.fy, self.fz = -S.CAM_BACK / length, -S.CAM_HEIGHT / length
-        # vector "arriba" de la cámara = adelante x derecha
-        self.uy, self.uz = self.fz, -self.fy
+        self.pitch_tp = math.atan2(S.CAM_HEIGHT, S.CAM_BACK)
+        self.fp = False
+        self.zk = 1.0                 # en primera persona los edificios se estiran hacia arriba
+        self._orientar(0.0, self.pitch_tp)
         self.x = self.y = 0.0
         self.z = S.CAM_HEIGHT
         self.cerca = 1e9
         self.tx = self.ty = 0.0
         self.shake = 0.0
 
+    def _orientar(self, yaw, pitch):
+        """yaw = 0 mira al norte; pitch = cuánto mira hacia abajo."""
+        self.yaw = yaw
+        s, c = math.sin(yaw), math.cos(yaw)
+        sp, cp = math.sin(pitch), math.cos(pitch)
+        self.rx, self.ry = c, s                                  # derecha
+        self.fx, self.fy, self.fz = s * cp, -c * cp, -sp        # adelante
+        self.ux, self.uy, self.uz = s * sp, -c * sp, cp         # arriba
+
     # ------------------------------------------------------------------
     def look_at(self, tx, ty):
+        if self.fp or self.yaw:
+            self.fp = False
+            self.zk = 1.0
+            self.cy = self.h * 0.5
+            self._orientar(0.0, self.pitch_tp)
         self.tx, self.ty = tx, ty
         self.x = tx
         self.y = ty + S.CAM_BACK
         self.z = S.CAM_HEIGHT
 
+    def primera(self, x, y, yaw, z=S.OJO):
+        """Cámara en los ojos de Chais; el horizonte va algo arriba del centro."""
+        self.fp = True
+        self.zk = S.ALTURA_FP
+        self.cy = self.h * S.HORIZONTE
+        self._orientar(yaw, 0.0)
+        self.x, self.y, self.z = x, y, z
+        self.tx, self.ty = x + self.fx * 400, y + self.fy * 400
+
+    def orden(self, x, y):
+        """Clave del pintor: en tercera persona basta la y; en primera, la distancia."""
+        if x is None or not self.fp:
+            return y
+        return -((x - self.x) ** 2 + (y - self.y) ** 2)
+
     def to_cam(self, x, y, z):
-        dx, dy, dz = x - self.x, y - self.y, z - self.z
-        return (dx, dy * self.uy + dz * self.uz, dy * self.fy + dz * self.fz)
+        dx, dy, dz = x - self.x, y - self.y, z * self.zk - self.z
+        return (dx * self.rx + dy * self.ry,
+                dx * self.ux + dy * self.uy + dz * self.uz,
+                dx * self.fx + dy * self.fy + dz * self.fz)
 
     def depth(self, x, y, z=0.0):
-        return (y - self.y) * self.fy + (z - self.z) * self.fz
+        return (x - self.x) * self.fx + (y - self.y) * self.fy + (z * self.zk - self.z) * self.fz
 
     def _screen(self, xc, yc, zc):
         k = self.focal / zc
@@ -69,6 +101,10 @@ class Camera:
             return None
         k = self.focal / zc
         return (self.cx + xc * k, self.cy - yc * k, k)
+
+    def project_sprite(self, x, y, h):
+        """Punto a la altura h de un sprite (los sprites no se estiran en primera persona)."""
+        return self.project(x, y, h / self.zk)
 
     def poly(self, pts3d):
         """Proyecta un polígono 3D recortándolo contra el plano cercano."""
@@ -94,8 +130,8 @@ class Camera:
         """Punto del suelo (z=0) que se ve en el píxel (sx, sy)."""
         xs = (sx - self.cx) / self.focal
         ys = -(sy - self.cy) / self.focal
-        dx = xs
-        dy = ys * self.uy + self.fy
+        dx = xs * self.rx + ys * self.ux + self.fx
+        dy = xs * self.ry + ys * self.uy + self.fy
         dz = ys * self.uz + self.fz
         if dz >= -1e-6:
             return None
@@ -212,6 +248,59 @@ def tex_plane(surf, cam, tex, a, b, c):
     return True
 
 
+def tex_muro(surf, cam, tex, a, b, z0, z1):
+    """Textura en una pared vertical vista en primera persona.
+
+    Sin inclinación de cámara las verticales se ven verticales, así que la pared
+    se pega por columnas (como en los juegos de rayos de los 90): cada columna
+    es un escalado normal y la perspectiva sale de proyectar sus bordes.
+    """
+    tw, th = tex.get_size()
+    ax, ay, bx, by = a[0], a[1], b[0], b[1]
+    da, db = cam.depth(ax, ay), cam.depth(bx, by)
+    cerca = S.CAM_NEAR * 1.5
+    if da < cerca and db < cerca:
+        return
+    u0, u1 = 0.0, 1.0
+    if da < cerca:
+        u0 = (cerca - da) / (db - da)
+    elif db < cerca:
+        u1 = (cerca - da) / (db - da)
+    col = []
+    pa = cam.project(ax + (bx - ax) * u0, ay + (by - ay) * u0, z0)
+    pb = cam.project(ax + (bx - ax) * u1, ay + (by - ay) * u1, z0)
+    if not pa or not pb:
+        return
+    n = max(1, min(64, int(abs(pb[0] - pa[0]) / 7) + 1))
+    for i in range(n + 1):
+        u = u0 + (u1 - u0) * i / n
+        x, y = ax + (bx - ax) * u, ay + (by - ay) * u
+        lo, hi = cam.project(x, y, z0), cam.project(x, y, z1)
+        if not lo or not hi:
+            return
+        col.append((lo[0], lo[1], hi[1], u))
+    for (xa, boa, toa, ua), (xb, bob, tob, ub) in zip(col, col[1:]):
+        if xb < xa:
+            xa, xb, ua, ub = xb, xa, ub, ua
+        if xb < 0 or xa > cam.w or xb - xa < 0.5:
+            continue
+        top, bot = (toa + tob) / 2, (boa + bob) / 2
+        alto = bot - top
+        if alto < 1 or bot < 0 or top > cam.h:
+            continue
+        v0, v1 = max(0.0, -top / alto), min(1.0, (cam.h - top) / alto)
+        r0 = min(th - 1, int(v0 * th))
+        r1 = max(r0 + 1, min(th, int(math.ceil(v1 * th))))
+        c0 = min(tw - 1, int(ua * tw))
+        c1 = max(c0 + 1, min(tw, int(math.ceil(ub * tw))))
+        y0 = top + r0 / th * alto
+        hh = int(math.ceil((r1 - r0) / th * alto)) + 1
+        if hh > 3 * cam.h:
+            continue
+        tira = pygame.transform.scale(tex.subsurface((c0, r0, c1 - c0, r1 - r0)), (int(xb) - int(xa) + 1, hh))
+        surf.blit(tira, (int(xa), int(y0)))
+
+
 LADO = {"w": 0.86, "e": 0.6}
 
 
@@ -225,6 +314,8 @@ def draw_tank(surf, cam, x, y, z0, r, h, color):
     a, b = cam.project(x - r * 0.7, y + r * 0.7, z0 + 1), cam.project(x - r * 0.7, y + r * 0.7, z0 + h - 1)
     if a and b:
         pygame.draw.line(surf, shade(color, 1.9), a[:2], b[:2])
+    if cam.z <= (z0 + h) * cam.zk:
+        return
     tapa = [(x + r * math.cos(math.tau * i / 12), y + r * math.sin(math.tau * i / 12), z0 + h) for i in range(12)]
     draw_poly(surf, cam, tapa, shade(color, 1.25))
     c = cam.project(x, y, z0 + h)
@@ -254,7 +345,9 @@ def draw_box(surf, cam, x0, y0, x1, y1, h, color, top=None, z0=0.0, south_decor=
     # cara sur (la que mira a la cámara)
     if cam.y > y1:
         pts = draw_poly(surf, cam, wall_quad(x0, y1, x1, y1, z0, z1), shade(color, 0.9))
-        if tex is not None:
+        if tex is not None and cam.fp:
+            tex_muro(surf, cam, tex, (x0, y1), (x1, y1), z0, z1)
+        elif tex is not None:
             tex_plane(surf, cam, tex, (x0, y1, z0), (x1, y1, z0), (x0, y1, z1))
         if line and len(pts) > 2:
             pygame.draw.polygon(surf, line, pts, 1)
@@ -262,7 +355,9 @@ def draw_box(surf, cam, x0, y0, x1, y1, h, color, top=None, z0=0.0, south_decor=
             south_decor(surf, cam)
     elif cam.y < y0:
         draw_poly(surf, cam, wall_quad(x1, y0, x0, y0, z0, z1), shade(color, 0.8), line)
-    # techo
+    # techo (sólo si la cámara está más arriba)
+    if cam.z <= z1 * cam.zk:
+        return
     pts = draw_poly(surf, cam, [(x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)],
                     top or shade(color, 1.12))
     if tex_top is not None:
@@ -307,7 +402,8 @@ def draw_obox(surf, cam, cx, cy, ang, length, width, h, color, bands=(), top=Non
         draw_poly(surf, cam, wall_quad(a[0], a[1], b[0], b[1], 0, h), shade(color, 0.85), line)
         for z0, z1, col in bands:
             draw_poly(surf, cam, wall_quad(a[0], a[1], b[0], b[1], z0, z1), col)
-    draw_poly(surf, cam, [(c[0], c[1], h) for c in corners], top or shade(color, 1.1), line)
+    if cam.z > h * cam.zk:
+        draw_poly(surf, cam, [(c[0], c[1], h) for c in corners], top or shade(color, 1.1), line)
     return corners
 
 

@@ -145,7 +145,7 @@ class Cuarto:
 
     def planta(self, x, y):
         sp = self.play.sprites
-        self.extras.append((y, lambda s, c: blit_billboard(s, c, sp.palm, x, y, 0, 48)))
+        self.extras.append((x, y, lambda s, c: blit_billboard(s, c, sp.palm, x, y, 0, 48)))
         self.cajas.append(Caja(x - 9, y - 9, x + 9, y + 2, 12, (150, 80, 50), top=(70, 50, 35)))
 
     # --- colisiones (misma interfaz que World) --------------------------------
@@ -225,9 +225,9 @@ class Cuarto:
 
     def drawables(self, items, dibujar_persona):
         for c in self.cajas:
-            items.append((c.orden, c.draw))
+            items.append((None, c.orden, c.draw))
         for g in self.gente:
-            items.append((g.y, lambda s, c, g=g: dibujar_persona(s, c, g)))
+            items.append((g.x, g.y, lambda s, c, g=g: dibujar_persona(s, c, g)))
         items.extend(self.extras)
 
     def draw_top(self, surf, cam):
@@ -361,7 +361,7 @@ class Comedor(Cuarto):
         sp, x0, y0 = self.play.sprites, self.x0, self.y0
         self.cajas.append(Caja(x0 + 140, y0 + 48, x0 + 540, y0 + 82, 32, (172, 178, 186), top=(205, 210, 216)))
         for ox in (210, 300, 400):
-            self.extras.append((y0 + 82, lambda s, c, ox=ox: draw_tank(s, c, x0 + ox, y0 + 64, 32, 13, 11,
+            self.extras.append((None, y0 + 82, lambda s, c, ox=ox: draw_tank(s, c, x0 + ox, y0 + 64, 32, 13, 11,
                                                                        (150, 152, 158))))
         self.senora = self.persona(x0 + 340, y0 + 40, img=sp.senora, nombre="Señora del comedor")
         for fila in range(2):

@@ -48,6 +48,7 @@ TUTORIAL = [
     ("E", "Hablar / recoger / subir a la Burrita"),
     ("Q", "Difundir la verdad (onda; 1 carga por fuente oficial)"),
     ("M", "Mapa grande"),
+    ("V", "Primera / tercera persona"),
     ("P / ESC", "Pausa"),
 ]
 

@@ -120,9 +120,12 @@ class Suelo:
     ESC = 0.5
 
     def __init__(self, world, cam):
+        from .engine3d import Camera
+        cam = Camera(cam.w, cam.h)            # la tabla de filas es de la vista en tercera persona
         base = self._hornear(world)
         self.tw, self.th = base.get_size()
         self.plano = pygame.surfarray.array2d(base).ravel()
+        self._fp = None
         w2, h2 = cam.w // 2, cam.h // 2
         self.chica = pygame.Surface((w2, h2), 0, base)
         xs = ((np.arange(w2) * 2 + 1 - cam.cx) / cam.focal).astype(np.float32)
@@ -134,6 +137,9 @@ class Suelo:
         self.off_y = (dy * t * self.ESC).astype(np.float32)
 
     def draw(self, surf, cam):
+        if cam.fp:
+            self._draw_fp(surf, cam)
+            return
         ix = (self.off_x + (cam.x - self.X0) * self.ESC).astype(np.int32)
         np.clip(ix, 0, self.tw - 1, out=ix)
         iy = (self.off_y + (cam.y - self.Y0) * self.ESC).astype(np.int32)
@@ -143,6 +149,42 @@ class Suelo:
             pygame.transform.scale(self.chica, (cam.w, cam.h), surf)
         else:
             surf.blit(pygame.transform.scale(self.chica, (cam.w, cam.h)), (0, 0))
+
+    def _tablas_fp(self, cam):
+        """Primera persona: cada píxel bajo el horizonte cae a (adelante, costado) del suelo."""
+        w2, h2 = self.chica.get_size()
+        sx = np.arange(w2) * 2 + 1 - cam.cx
+        sy = np.arange(h2) * 2 + 1 - cam.cy
+        j0 = int(np.argmax(sy > 2))
+        adelante = (cam.focal / sy[j0:]).astype(np.float32)
+        costado = (sx[:, None] / sy[None, j0:]).astype(np.float32)
+        t = np.clip(np.arange(j0) / max(1, j0 - 1), 0, 1)[:, None]
+        cielo = (1 - t) * np.array((146, 154, 166)) + t * np.array(S.CIELO)
+        cielo = np.array([self.chica.map_rgb(tuple(int(v) for v in c)) for c in cielo], dtype=self.plano.dtype)
+        bruma = self.chica.map_rgb(S.CIELO)
+        franja = pygame.Surface((cam.w, 90), pygame.SRCALPHA)
+        for i in range(90):
+            franja.fill((*S.CIELO, int(200 * (1 - i / 90) ** 1.6)), (0, i, cam.w, 1))
+        self._fp = (cam.cy, j0, adelante, costado, np.broadcast_to(cielo, (w2, j0)), bruma, franja)
+
+    def _draw_fp(self, surf, cam):
+        if self._fp is None or self._fp[0] != cam.cy:
+            self._tablas_fp(cam)
+        _, j0, adelante, costado, cielo, bruma, franja = self._fp
+        d = adelante * cam.z
+        lat = costado * cam.z
+        wx = cam.x + lat * cam.rx + d[None, :] * cam.fx
+        wy = cam.y + lat * cam.ry + d[None, :] * cam.fy
+        ix = ((wx - self.X0) * self.ESC).astype(np.int32)
+        iy = ((wy - self.Y0) * self.ESC).astype(np.int32)
+        fuera = (ix < 0) | (ix >= self.tw) | (iy < 0) | (iy >= self.th) | (d[None, :] > S.VISTA_FP)
+        np.clip(ix, 0, self.tw - 1, out=ix)
+        np.clip(iy, 0, self.th - 1, out=iy)
+        suelo = self.plano[ix * self.th + iy]
+        suelo[fuera] = bruma
+        pygame.surfarray.blit_array(self.chica, np.concatenate([cielo, suelo], axis=1))
+        pygame.transform.scale(self.chica, (cam.w, cam.h), surf)
+        surf.blit(franja, (0, int(cam.cy)))
 
     # ------------------------------------------------------------------
     def _hornear(self, world):

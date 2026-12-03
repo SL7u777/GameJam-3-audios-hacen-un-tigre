@@ -227,10 +227,10 @@ class Eventos:
         if self.entrevista:
             x, y = p.x + 45, p.y + 5
             img = play.app.flip(sp.montoya, True)
-            items.append((y, lambda s, c: self._npc(s, c, img, x, y)))
+            items.append((x, y, lambda s, c: self._npc(s, c, img, x, y)))
         elif self.montoya:
             x, y = self.montoya[0], self.montoya[1]
-            items.append((y, lambda s, c: self._npc(s, c, sp.montoya, x, y)))
+            items.append((x, y, lambda s, c: self._npc(s, c, sp.montoya, x, y)))
 
     @staticmethod
     def _npc(surf, cam, img, x, y):

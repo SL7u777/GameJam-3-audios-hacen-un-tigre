@@ -96,14 +96,14 @@ class Secreto:
     def drawables(self, items, vis):
         for s in self.alumnos:
             if vis(s):
-                items.append((s.y, lambda sf, c, s=s: self.play._draw_student(sf, c, s)))
+                items.append((s.x, s.y, lambda sf, c, s=s: self.play._draw_student(sf, c, s)))
 
     def draw_top(self, surf, cam):
         if not self.cerca(700):
             return
         cerca_nombres = self.cerca(260)
         for s in self.alumnos:
-            pr = cam.project(s.x, s.y, s.height + 6)
+            pr = cam.project_sprite(s.x, s.y, s.height + 6)
             if not pr or not cam.on_screen(pr[0], pr[1], 0):
                 continue
             if s.speech:
