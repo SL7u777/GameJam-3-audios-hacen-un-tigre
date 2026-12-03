@@ -137,10 +137,12 @@ def draw_hud(surf, play, fonts):
     _barra_vida(surf, play, pygame.Rect(70, 60, 230, 18))
     _planchas(surf, p, fonts)
     ui.text(surf, fonts, f"Verdad [Q]: {p.wave_charges}", (165, 88), 17, (150, 200, 255), bold=True)
+    x = 24
     if p.boost_t > 0:
-        ui.text(surf, fonts, "¡Hey Fit! +velocidad", (24, 112), 15, (120, 255, 160))
+        ui.text(surf, fonts, "¡Hey Fit! +velocidad", (x, 112), 15, (120, 255, 160))
+        x += fonts.get(15).size("¡Hey Fit! +velocidad")[0] + 16
     if play.manchas.following:
-        ui.text(surf, fonts, "Manchas te acompaña", (130, 112), 15, (240, 240, 240))
+        ui.text(surf, fonts, "Manchas te acompaña", (x, 112), 15, (240, 240, 240))
     x = 24
     for name in ("ENFEN", "SENAMHI", "INDECI"):
         have = name in p.sources

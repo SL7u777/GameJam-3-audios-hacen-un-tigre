@@ -209,17 +209,17 @@ class IntroScene(Scene):
         for i in range(3):
             if self.t < 0.6 + i * 0.8:
                 break
-            b = pygame.Rect(scr.x + 10 + (i % 2) * 20, scr.y + 52 + i * 72, 165, 54)
+            b = pygame.Rect(scr.x + 10 + (i % 2) * 20, scr.y + 48 + i * 80, 165, 66)
             pygame.draw.rect(surf, (220, 248, 198), b, border_radius=10)
-            pygame.draw.circle(surf, (0, 150, 90), (b.x + 22, b.centery), 13)
-            pygame.draw.polygon(surf, (255, 255, 255), [(b.x + 18, b.centery - 6), (b.x + 18, b.centery + 6),
-                                                         (b.x + 28, b.centery)])
+            ui.text(surf, self.fonts, "Reenviado muchas veces", (b.x + 10, b.y + 6), 11, (110, 110, 110),
+                    shadow=False)
+            cy = b.y + 42
+            pygame.draw.circle(surf, (0, 150, 90), (b.x + 22, cy), 12)
+            pygame.draw.polygon(surf, (255, 255, 255), [(b.x + 18, cy - 6), (b.x + 18, cy + 6), (b.x + 28, cy)])
             for k in range(14):
-                hgt = 4 + abs(math.sin(k * 1.7 + i)) * 16
-                pygame.draw.line(surf, (60, 120, 80), (b.x + 44 + k * 8, b.centery - hgt / 2),
-                                 (b.x + 44 + k * 8, b.centery + hgt / 2), 3)
-            ui.text(surf, self.fonts, "Reenviado muchas veces", (b.x + 8, b.bottom - 2), 11, (90, 90, 90),
-                    anchor="bottomleft", shadow=False)
+                hgt = 4 + abs(math.sin(k * 1.7 + i)) * 14
+                pygame.draw.line(surf, (60, 120, 80), (b.x + 44 + k * 8, cy - hgt / 2),
+                                 (b.x + 44 + k * 8, cy + hgt / 2), 3)
         for side, txt in ((-1, "¡SE DESBORDA EL RÍMAC!"), (1, "¡CIERRAN LA UNI!")):
             if self.t > 2.6:
                 ui.bubble(surf, self.fonts, txt, phone.centerx + side * 290, r.y + 120 + (side > 0) * 90, "monstruo", 16)
