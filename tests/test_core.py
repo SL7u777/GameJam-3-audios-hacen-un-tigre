@@ -637,3 +637,20 @@ def test_volumen_y_pantalla_completa():
     assert a.volumen == 1.0
     assert a.tecla_global(tecla(pygame.K_F11))
     assert not a.tecla_global(tecla(pygame.K_SPACE, " "))
+
+
+def test_sin_planchas_la_flecha_lleva_a_recargar():
+    play = _empty_play()
+    p = play.player
+    paquete = next(k for k in play.pickups if k.kind == "planchas")
+    p.x, p.y = paquete.x + 30, paquete.y
+    p.ammo = 0
+    texto, destino = play.objective()
+    assert texto.startswith("¡Sin planchas!") and destino == (paquete.x, paquete.y)
+    paquete.take()
+    p.x, p.y = POI["copiadora"][0] + 40, POI["copiadora"][1]
+    assert play.objective() == ("¡Sin planchas! Ve a la Fotocopiadora", POI["copiadora"])
+    p.sources = {"ENFEN", "SENAMHI", "INDECI"}
+    assert play.objective()[1] == GOAL               # con las 3 fuentes manda el rectorado
+    p.sources, p.ammo = set(), 5
+    assert not play.objective()[0].startswith("¡Sin planchas!")

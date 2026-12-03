@@ -135,7 +135,7 @@ def draw_hud(surf, play, fonts):
     ui.text(surf, fonts, "Examen: 3:00 pm", (160, 28), 15, (230, 200, 120))
     ui.text(surf, fonts, "Vida", (24, 60), 15)
     _barra_vida(surf, play, pygame.Rect(70, 60, 230, 18))
-    ui.text(surf, fonts, f"Planchas: {p.ammo}", (24, 88), 17, (250, 250, 240), bold=True)
+    _planchas(surf, p, fonts)
     ui.text(surf, fonts, f"Verdad [Q]: {p.wave_charges}", (165, 88), 17, (150, 200, 255), bold=True)
     if p.boost_t > 0:
         ui.text(surf, fonts, "¡Hey Fit! +velocidad", (24, 112), 15, (120, 255, 160))
@@ -181,6 +181,19 @@ def draw_hud(surf, play, fonts):
     # ---- minimapa -----------------------------------------------------------
     play.map_renderer.draw(surf, play, (S.WIDTH - 185, S.HEIGHT - 372, 170, 357))
     ui.text(surf, fonts, "M: mapa grande", (S.WIDTH - 100, S.HEIGHT - 398), 13, (230, 230, 230), anchor="midtop")
+
+
+def _planchas(surf, p, fonts):
+    """Contador de planchas; con pocas palpita en rojo (más rápido en 0)."""
+    if p.ammo > S.POCAS_PLANCHAS:
+        ui.text(surf, fonts, f"Planchas: {p.ammo}", (24, 88), 17, (250, 250, 240), bold=True)
+        return
+    t = pygame.time.get_ticks() / 1000
+    k = 0.5 + 0.5 * math.sin(t * (11 if p.ammo <= 0 else 6))
+    brillo = pygame.Surface((128, 24), pygame.SRCALPHA)
+    pygame.draw.rect(brillo, (230, 40, 40, int(60 + 140 * k)), brillo.get_rect(), border_radius=6)
+    surf.blit(brillo, (18, 85))
+    ui.text(surf, fonts, f"Planchas: {p.ammo}", (24, 88), 17, (255, int(150 + 105 * k), int(150 + 105 * k)), bold=True)
 
 
 def _barra_vida(surf, play, rect):

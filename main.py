@@ -59,13 +59,13 @@ class App:
 
     def _draw_volumen(self, surf, dt):
         self.aviso_vol -= dt
-        caja = pygame.Rect(S.WIDTH // 2 - 130, 14, 260, 40)
-        ui.panel(surf, caja, alpha=250)
+        caja = pygame.Rect(S.WIDTH - 206, 6, 196, 30)
+        ui.panel(surf, caja, alpha=250, radius=8)
         n = int(self.volumen * 10 + 0.5)
-        ui.text(surf, self.fonts, "Volumen", (caja.x + 14, caja.y + 10), 16, (255, 255, 255), True)
+        ui.text(surf, self.fonts, "Volumen", (caja.x + 10, caja.y + 6), 15, (255, 255, 255), True)
         for i in range(10):
             col = S.AMARILLO if i < n else (70, 60, 65)
-            pygame.draw.rect(surf, col, (caja.x + 100 + i * 15, caja.y + 11, 11, 18), border_radius=2)
+            pygame.draw.rect(surf, col, (caja.x + 84 + i * 10, caja.y + 8, 8, 14), border_radius=2)
 
     # --- cambio de escenas -------------------------------------------------
     def change(self, scene):

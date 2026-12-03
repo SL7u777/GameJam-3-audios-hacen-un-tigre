@@ -113,6 +113,8 @@ class PlayScene:
         missing = [n for n in ("ENFEN", "SENAMHI", "INDECI") if n not in p.sources]
         if not missing:
             return "¡Lleva las 3 fuentes al RECTORADO!", GOAL
+        if p.ammo <= 0:
+            return self.recarga()
         where = {"ENFEN": "profe del sombrero (Biblioteca)", "SENAMHI": "Estadio UNI",
                  "INDECI": "Coliseo"}
         pos = self.source_positions()
@@ -125,6 +127,14 @@ class PlayScene:
             m = min(self.monsters, key=lambda m: math.hypot(m.x - p.x, m.y - p.y))
             return f"¡Detén a los monstruos! {n} publica a la {self.unlock_clock(n)}", (m.x, m.y)
         return f"Desmiente el rumor. {n} publica a la {self.unlock_clock(n)} ({where[n]})", pos[n]
+
+    def recarga(self):
+        """Lo más cercano para recargar: la fotocopiadora o un paquete de planchas en el suelo."""
+        p = self.player
+        lugares = [("¡Sin planchas! Ve a la Fotocopiadora", POI["copiadora"])]
+        lugares += [("¡Sin planchas! Recoge el paquete de planchas", (k.x, k.y)) for k in self.pickups
+                    if k.kind == "planchas" and k.active]
+        return min(lugares, key=lambda l: math.dist(l[1], (p.x, p.y)))
 
     # ------------------------------------------------------------------
     # Entrada
@@ -181,7 +191,8 @@ class PlayScene:
             return
         if p.ammo <= 0:
             if self.cd["ammo_msg"] <= 0:
-                self.toast("¡Sin planchas! Ve a la fotocopiadora", 2.5, (255, 160, 160), nivel="personal")
+                aviso = "¡Sin planchas! Ve a la fotocopiadora" if self.dentro else self.recarga()[0]
+                self.toast(aviso, 2.5, (255, 160, 160), nivel="personal")
                 self.cd["ammo_msg"] = 2.5
             return
         if target is None:
