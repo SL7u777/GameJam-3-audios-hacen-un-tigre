@@ -159,7 +159,7 @@ def draw_hud(surf, play, fonts):
     # ---- medidor del rector (arriba al centro) ---------------------------
     cx = S.WIDTH // 2
     ui.panel(surf, (cx - 170, 12, 340, 58))
-    ui.text(surf, fonts, "Rumor en el Rectorado", (cx, 16), 15, (255, 230, 200), True, "midtop")
+    ui.text(surf, fonts, "Monstruos que llegaron al rector", (cx, 16), 15, (255, 230, 200), True, "midtop")
     for i in range(S.RECTOR_METER_MAX):
         r = pygame.Rect(cx - 150 + i * 102, 38, 96, 24)
         filled = i < play.meter

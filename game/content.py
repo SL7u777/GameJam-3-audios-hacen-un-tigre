@@ -167,7 +167,7 @@ AULA_PROFE = ["El examen es a las 3:00 pm en punto.", "Nada de audios: solo fuen
 AULA_INICIO = ("Aula R-205: un compañero se creyó el audio del rumor y lo está pasando a todos. "
                "Desmiéntelo con una plancha [ESPACIO] y sal por la puerta.")
 AULA_CURADO = "¡Así se desmiente! Ahora sal del aula y sigue las flechas."
-COMEDOR_LINEAS = ["¿Ya viste la tele?", "Dicen que mañana no hay comedor...", "Este ají de gallina está buenazo",
+COMEDOR_LINEAS = ["¿Ya viste la tele?", "Dicen que mañana no hay comedor...", "Este arroz con pollo está buenazo",
                   "¿Me pasas la chicha?", "Si cierran la UNI, ¿quién me da almuerzo?"]
 COMEDOR_SENORA = ["¡Provecho, joven!", "¡Siguiente!", "Hoy hay arroz con pollo"]
 COMEDOR_COLADO = ["¡Oe, no te cueles!", "¡A la cola, causa!", "¡Habla, colado!"]

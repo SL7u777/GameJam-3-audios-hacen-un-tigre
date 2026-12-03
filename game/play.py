@@ -79,7 +79,7 @@ class PlayScene:
             self._avisos_inicio()
 
     def _avisos_inicio(self):
-        self.toast("Son las 12:00 pm. Examen a las 3:00 pm. ¡Sigue las flechas al Rectorado!", 5)
+        self.toast("Son las 12:00 pm. Examen a las 3:00 pm. ¡Sigue la flecha amarilla a tu objetivo!", 5)
         self.toast("SENAMHI ya publicó (Estadio). ENFEN sale a la 1:00 pm e INDECI a la 1:40 pm.", 6)
 
     # ------------------------------------------------------------------
@@ -229,6 +229,9 @@ class PlayScene:
     def usar_dorado(self):
         p = self.player
         if p.dorados <= 0 or p.dorado > 0 or p.riding:
+            return
+        if self.dentro:
+            self.toast("Guárdalo para afuera: aquí no hay monstruos", 2.2, (255, 220, 90), nivel="personal")
             return
         p.dorados -= 1
         p.dorado = S.DORADO_TIEMPO
