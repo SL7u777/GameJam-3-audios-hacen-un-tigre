@@ -540,6 +540,29 @@ def test_music_priority_and_hurry_up():
     assert play._musica[0] == "apuro2"           # en el apuro ya no cambia
 
 
+def test_music_rooms():
+    from game.play import APURO
+    play = _empty_play()
+    play.update(1 / 60)
+    play.entrar("rectorado")
+    play.player.dorado = 2.0
+    play.update(1 / 60)
+    assert play._musica[0] == "rectorado"        # el despacho manda siempre
+    play.player.dorado = 0.0
+    play.salir()
+    play.entrar("comedor")
+    play.update(1 / 60)
+    assert play._musica[0] == "fase1"            # el comedor sigue con la música de la fase
+    play.salir()
+    play.entrar("aula")
+    play.update(1 / 60)
+    assert play._musica[0] == "aula"
+    play.eventos.pendientes.clear()
+    play.time = APURO * S.PLAY_SECONDS
+    play.update(1 / 60)
+    assert play._musica[0] == "apuro"            # a las 2:30 pm el apuro gana incluso en el aula
+
+
 def test_retro_songs_have_full_bars():
     from game import chip
     from game.canciones import CANCIONES, ELEGIDAS

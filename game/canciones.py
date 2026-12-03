@@ -168,4 +168,5 @@ MOMENTOS = {
 }
 
 # canción que usa el juego en cada momento (se cambia cuando el equipo escoja)
-ELEGIDAS = {"fase1": "1b", "fase2": "2b", "tigre": "4a", "dorado": "5a", "apuro": "4a"}
+ELEGIDAS = {"fase1": "1b", "fase2": "2b", "tigre": "4a", "dorado": "5a", "apuro": "4a",
+            "aula": "6a", "rectorado": "8b"}
