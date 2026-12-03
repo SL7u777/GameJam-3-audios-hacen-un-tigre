@@ -86,6 +86,10 @@ class Audio:
                 self.ok = False
                 return
 
+    def set_master(self, m):
+        for s in self.sounds.values():
+            s.set_volume(m)
+
     def play(self, name):
         if self.ok and name in self.sounds:
             try:

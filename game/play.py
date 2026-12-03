@@ -329,6 +329,9 @@ class PlayScene:
             p.boost_t = S.HEYFIT_BOOST_TIME
             self.audio.play("pickup")
         elif kind == "copier":
+            if p.ammo >= S.PLAYER_MAX_AMMO:
+                self.toast(f"Ya tienes las planchas al máximo ({S.PLAYER_MAX_AMMO})", 2.0, nivel="personal")
+                return
             if self.cd["copier"] > 0:
                 self.toast(f"Fotocopiadora calentando... {int(self.cd['copier']) + 1} s", 2.0, nivel="personal")
                 return

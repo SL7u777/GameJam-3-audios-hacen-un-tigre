@@ -50,6 +50,7 @@ TUTORIAL = [
     ("M", "Mapa grande"),
     ("V", "Primera / tercera persona (mouse para mirar)"),
     ("P / ESC", "Pausa"),
+    ("F11  ·  − / +", "Pantalla completa  ·  volumen"),
 ]
 
 TUTORIAL_TIPS = [

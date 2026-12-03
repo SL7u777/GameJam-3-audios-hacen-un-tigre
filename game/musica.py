@@ -35,6 +35,7 @@ class Musica:
         self.ok = pygame.mixer.get_init() is not None
         self.actual = None
         self.estilo = 0
+        self.master, self.vol = 1.0, 0.55
         self.archivos, self.loops = {}, {}
         if not self.ok:
             return
@@ -80,7 +81,8 @@ class Musica:
     def poner(self, nombre, volumen=0.55, forzar=False):
         if not self.ok or (nombre == self.actual and not forzar):
             return
-        self.actual = nombre
+        self.actual, self.vol = nombre, volumen
+        volumen *= self.master
         try:
             if nombre in self.archivos:
                 self.canal.fadeout(600)
@@ -100,6 +102,12 @@ class Musica:
                 self.canal.play(sonido, loops=-1, fade_ms=300)
         except Exception:
             self.ok = False
+
+    def set_master(self, m):
+        self.master = m
+        if self.ok:
+            pygame.mixer.music.set_volume(self.vol * m)
+            self.canal.set_volume(self.vol * m)
 
     def parar(self, ms=1200):
         if not self.ok:

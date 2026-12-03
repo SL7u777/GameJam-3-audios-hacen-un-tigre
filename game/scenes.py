@@ -79,7 +79,7 @@ class TitleScene(Scene):
                 (S.WIDTH // 2, 480), 22, (230, 220, 200), False, "center")
         if int(self.t * 2) % 2 == 0:
             ui.text(surf, f, "ENTER para jugar", (S.WIDTH // 2, 560), 30, S.AMARILLO, True, "center")
-        ui.text(surf, f, "T: controles     ESC: salir", (S.WIDTH // 2, 605), 18, (220, 220, 220), False, "center")
+        ui.text(surf, f, "T: controles     F11: pantalla completa     − / +: volumen     ESC: salir", (S.WIDTH // 2, 605), 18, (220, 220, 220), False, "center")
         if self.cjk:
             img = self.cjk.render("三人成虎", True, (255, 230, 200))
             surf.blit(img, img.get_rect(bottomright=(S.WIDTH - 24, S.HEIGHT - 40)))
@@ -258,7 +258,7 @@ class TutorialScene(Scene):
         ui.panel(surf, (70, 96, 560, 474))
         ui.text(surf, f, "Controles", (95, 110), 26, (255, 255, 255), True)
         for i, (k, d) in enumerate(C.TUTORIAL):
-            y = 160 + i * 50
+            y = 156 + i * 45
             kr = pygame.Rect(95, y, 170, 36)
             pygame.draw.rect(surf, (235, 225, 205), kr, border_radius=6)
             pygame.draw.rect(surf, S.GUINDA, kr, 2, border_radius=6)

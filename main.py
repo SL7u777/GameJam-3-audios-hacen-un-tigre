@@ -7,6 +7,7 @@ import sys
 import pygame
 
 from game import settings as S
+from game import ui
 from game.audio import Audio
 from game.musica import Musica
 from game.play import PlayScene
@@ -31,8 +32,40 @@ class App:
         self.audio = Audio()
         self.musica = Musica()
         self._flip_cache = {}
+        self.volumen, self.aviso_vol = 1.0, 0.0
         self.running = True
         self.scene = TitleScene(self)
+
+    # --- teclas que sirven en cualquier pantalla -----------------------------
+    def tecla_global(self, ev):
+        if ev.type != pygame.KEYDOWN:
+            return False
+        if ev.key == pygame.K_F11:
+            if not self.headless:
+                pygame.display.toggle_fullscreen()
+            return True
+        paso = 0
+        if ev.key in (pygame.K_MINUS, pygame.K_KP_MINUS) or ev.unicode == "-":
+            paso = -1
+        elif ev.key in (pygame.K_PLUS, pygame.K_KP_PLUS, pygame.K_EQUALS) or ev.unicode == "+":
+            paso = 1
+        if not paso:
+            return False
+        self.volumen = round(min(1.0, max(0.0, self.volumen + 0.1 * paso)), 1)
+        self.musica.set_master(self.volumen)
+        self.audio.set_master(self.volumen)
+        self.aviso_vol = 1.5
+        return True
+
+    def _draw_volumen(self, surf, dt):
+        self.aviso_vol -= dt
+        caja = pygame.Rect(S.WIDTH // 2 - 130, 14, 260, 40)
+        ui.panel(surf, caja, alpha=250)
+        n = int(self.volumen * 10 + 0.5)
+        ui.text(surf, self.fonts, "Volumen", (caja.x + 14, caja.y + 10), 16, (255, 255, 255), True)
+        for i in range(10):
+            col = S.AMARILLO if i < n else (70, 60, 65)
+            pygame.draw.rect(surf, col, (caja.x + 100 + i * 15, caja.y + 11, 11, 18), border_radius=2)
 
     # --- cambio de escenas -------------------------------------------------
     def change(self, scene):
@@ -68,10 +101,12 @@ class App:
             for ev in pygame.event.get():
                 if ev.type == pygame.QUIT:
                     self.running = False
-                else:
+                elif not self.tecla_global(ev):
                     self.scene.handle_event(ev)
             self.scene.update(dt)
             self.scene.draw(self.screen)
+            if self.aviso_vol > 0:
+                self._draw_volumen(self.screen, dt)
             pygame.display.flip()
         pygame.quit()
 

@@ -42,6 +42,8 @@ tiene que juntar las tres **fuentes oficiales** (ENFEN, SENAMHI e INDECI) y desm
 | M / TAB | Mapa grande 2D |
 | V | Primera / tercera persona. En primera persona el mouse mira, W/S avanzan, A/D van de costado, las flechas también giran y la plancha sale hacia la mira |
 | P / ESC | Pausa (en pausa, M vuelve al menú) |
+| F11 | Pantalla completa |
+| − / + | Bajar / subir volumen (en cualquier pantalla) |
 | 1 / 2 / 3 | Responder la entrevista de Montoya (también con clic) |
 
 ## Elementos de la UNI

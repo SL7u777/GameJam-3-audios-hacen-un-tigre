@@ -611,3 +611,29 @@ if __name__ == "__main__":
             fn()
             print("OK ", name)
     pygame.quit()
+
+
+def test_copiadora_no_gasta_espera_si_estas_lleno():
+    play = _empty_play()
+    p = play.player
+    p.x, p.y = POI["copiadora"]
+    p.ammo = S.PLAYER_MAX_AMMO
+    play.do_interact()
+    assert play.cd["copier"] == 0 and p.ammo == S.PLAYER_MAX_AMMO
+    p.ammo = 3
+    play.do_interact()
+    assert p.ammo == 15 and play.cd["copier"] > 0
+
+
+def test_volumen_y_pantalla_completa():
+    a = app()
+    tecla = lambda k, u="": pygame.event.Event(pygame.KEYDOWN, key=k, unicode=u, mod=0)
+    a.volumen = 1.0
+    assert a.tecla_global(tecla(pygame.K_MINUS, "-"))
+    assert a.tecla_global(tecla(pygame.K_KP_MINUS))
+    assert a.volumen == 0.8 and a.musica.master == 0.8
+    for _ in range(12):
+        a.tecla_global(tecla(pygame.K_PLUS, "+"))
+    assert a.volumen == 1.0
+    assert a.tecla_global(tecla(pygame.K_F11))
+    assert not a.tecla_global(tecla(pygame.K_SPACE, " "))
