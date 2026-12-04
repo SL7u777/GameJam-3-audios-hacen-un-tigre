@@ -310,7 +310,7 @@ def test_comedor_solo_en_almuerzo_y_cura():
     com = play.dentro
     assert com and com.nombre == "comedor"
     p.hp = 30
-    p.x, p.y = com.senora().x, com.y0 + 110
+    p.x, p.y = com.quien_atiende().x, com.y0 + 110
     play.update(1 / 60)
     assert play.interact[1] == "almorzar"
     play.do_interact()
@@ -651,7 +651,7 @@ def test_sin_planchas_la_flecha_lleva_a_recargar():
 
 def test_personajes_cuatro_vistas_y_pasos():
     sp = app().sprites
-    todos = [sp.chais, sp.scientist, sp.willy, sp.rector, sp.profe, sp.secretaria, sp.montoya] + sp.students + sp.senoras
+    todos = [sp.chais, sp.scientist, sp.willy, sp.rector, sp.profe, sp.secretaria, sp.montoya] + sp.students + sp.comedor
     tam = sp.chais["frente"][0].get_size()
     for pj in todos:
         assert list(pj) == ["frente", "izquierda", "espalda", "derecha"]

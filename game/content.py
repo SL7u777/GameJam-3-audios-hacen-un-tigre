@@ -173,7 +173,7 @@ AULA_JUNTOS = "¡Se juntaron! Así nace un monstruo del rumor. Acércate y usa l
 AULA_CURADO = "¡Así se desmiente! Ahora sal del aula y sigue la flecha amarilla."
 COMEDOR_LINEAS = ["¿Ya viste la tele?", "Dicen que mañana no hay comedor...", "Este arroz con pollo está buenazo",
                   "¿Me pasas la chicha?", "Si cierran la UNI, ¿quién me da almuerzo?"]
-COMEDOR_SENORA = ["¡Provecho, joven!", "¡Siguiente!", "Hoy hay arroz con pollo"]
+COMEDOR_ATIENDE = ["¡Provecho, joven!", "¡Siguiente!", "Hoy hay arroz con pollo"]
 COMEDOR_COLADO = ["¡Oe, no te cueles!", "¡A la cola, causa!", "¡Habla, colado!"]
 COMEDOR_ALMUERZO = "¡Arroz con pollo y chicha morada! Vida al máximo"
 RECTOR_SECRETARIA = "El rector lo espera, joven. ¿Trae las fuentes?"

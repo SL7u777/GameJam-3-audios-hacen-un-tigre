@@ -342,7 +342,7 @@ class SpriteBank:
         self.willy = personaje("willy")
         self.rector = personaje("rector")
         self.profe = personaje("profe")
-        self.senoras = [personaje(f"senora_{i}") for i in range(3)]
+        self.comedor = [personaje(n) for n in ("comedor_senor_0", "comedor_senora", "comedor_senor_1")]
         self.secretaria = personaje("secretaria")
         self.montoya = personaje("montoya")
         self.manchas = [manchas(0), manchas(1)]

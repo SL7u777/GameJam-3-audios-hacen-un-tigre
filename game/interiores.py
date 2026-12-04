@@ -240,9 +240,10 @@ class Cuarto:
         for g in self.gente:
             if not g.nombre or g.speech:
                 continue
-            pr = cam.project(g.x, g.y, g.height + 8)
+            pr = cam.project(g.x, g.y, 0)
             if pr:
-                ui.text(surf, self.play.fonts, g.nombre, (pr[0], pr[1]), 13, (255, 255, 255), True, "midbottom")
+                ui.text(surf, self.play.fonts, g.nombre, (pr[0], pr[1] - 56 * pr[2] - 2), 13, (255, 255, 255), True,
+                        "midbottom")
 
 
 # ----------------------------------------------------------------------------
@@ -419,9 +420,9 @@ class Comedor(Cuarto):
         for ox in (210, 300, 400):
             self.extras.append((None, y0 + 82, lambda s, c, ox=ox: draw_tank(s, c, x0 + ox, y0 + 64, 32, 13, 11,
                                                                        (150, 152, 158))))
-        self.senoras = [self.persona(x0 + ox, y0 + 40, img=img, nombre=nombre)
-                        for ox, img, nombre in ((230, sp.senoras[1], None), (340, sp.senoras[0], "Señoras del comedor"),
-                                                (450, sp.senoras[2], None))]
+        self.personal = [self.persona(x0 + ox, y0 + 40, img=img, nombre=nombre)
+                         for ox, img, nombre in ((230, sp.comedor[0], None), (340, sp.comedor[1], None),
+                                                 (450, sp.comedor[2], "Señores del comedor"))]
         for fila in range(2):
             for col in range(3):
                 x, y = x0 + 140 + col * 250, y0 + 190 + fila * 120
@@ -453,13 +454,13 @@ class Comedor(Cuarto):
                        4, (180, 255, 190), nivel="ambiente")
         return len(creyentes)
 
-    def senora(self):
-        """La señora del mostrador más cercana a Chais."""
+    def quien_atiende(self):
+        """Quien atiende en el mostrador más cerca de Chais."""
         p = self.play.player
-        return min(self.senoras, key=lambda s: abs(s.x - p.x))
+        return min(self.personal, key=lambda s: abs(s.x - p.x))
 
     def propia(self):
-        if self.cerca((self.senora().x, self.y0 + 110), 90):
+        if self.cerca((self.quien_atiende().x, self.y0 + 110), 90):
             return ("Ya almorzaste" if self.comido else "Almorzar (vida al máximo)", "almorzar")
         return None
 
@@ -468,19 +469,19 @@ class Comedor(Cuarto):
         if kind != "almorzar":
             return
         if self.comido:
-            self.senora().say("¡Ya comiste, joven! Deja para los demás.", "normal", 2.4)
+            self.quien_atiende().say("¡Ya comiste, joven! Deja para los demás.", "normal", 2.4)
             return
         self.comido = True
         cura = int(p.max_hp - p.hp)
         p.hp = p.max_hp
-        self.senora().say(play.rnd.choice(C.COMEDOR_SENORA), "curado", 2.4)
+        self.quien_atiende().say(play.rnd.choice(C.COMEDOR_ATIENDE), "curado", 2.4)
         play.toast(C.COMEDOR_ALMUERZO, 3, (150, 255, 180), nivel="personal")
         play.float_text(p.x, p.y, 70, f"+{cura}", (120, 255, 150))
         play.audio.play("pickup")
 
     def objetivo(self):
         if not self.comido:
-            return ("Almuerza en el mostrador [E]", (self.senora().x, self.y0 + 110))
+            return ("Almuerza en el mostrador [E]", (self.quien_atiende().x, self.y0 + 110))
         return super().objetivo()
 
     def pintar_piso(self, s, rect, P):

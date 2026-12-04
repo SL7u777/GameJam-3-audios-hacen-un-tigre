@@ -326,6 +326,11 @@ def pelo_completo(lz, p, d):
         ahoge(lz, c, d)
     if p.get("malla"):
         malla(lz, d)
+    if p.get("sombrero"):
+        arriba = lz.pelo & (YY < 5)
+        lz.a &= ~arriba
+        lz.pelo &= ~arriba
+        sombrero(lz, d, p.get("pluma"))
 
 
 # ---------------------------------------------------------------- cara
@@ -346,6 +351,14 @@ def cara(lz, p, d):
     else:
         lz.pintar(elipse(3.6, 17.5, 1.3, 1.8), piel, capa="piel")
         lz.pintar(elipse(sim(3.6), 17.5, 1.3, 1.8), piel, capa="piel")
+
+
+def bigote(lz, p, d):
+    c = tonos(p["pelo"])[1]
+    pts = {"frente": ((10, 21), (11, 21), (12, 21), (13, 21), (14, 21), (15, 21), (10, 22), (15, 22)),
+           "lado": ((5, 21), (6, 21), (7, 21), (5, 22))}[d]
+    for x, y in pts:
+        lz.px(x, y, c)
 
 
 def ojos(lz, p, d):
@@ -546,6 +559,8 @@ def sprite(p, d, f=0):
     pelo_completo(lz, p, vista)
     if vista != "espalda":
         ojos(lz, p, vista)
+        if p.get("bigote"):
+            bigote(lz, p, vista)
     s = lz.superficie()
     return pygame.transform.flip(s, True, False) if d == "derecha" else s
 
@@ -564,8 +579,9 @@ def estudiante(v):
                 mochila=(64, 64, 76) if v % 2 else None, capucha=v % 4 == 0, lentes=v % 5 == 3)
 
 
-def senora(blusa, pelo, piel):
-    return dict(piel=piel, pelo=pelo, peinado="largo", malla=True, ropa=blusa, pantalon=(70, 60, 70), mandil=True)
+def comedor(ropa, pelo, piel, peinado, bigote=False):
+    return dict(piel=piel, pelo=pelo, peinado=peinado, malla=True, ropa=ropa, pantalon=(66, 60, 70), mandil=True,
+                bigote=bigote)
 
 
 REPARTO = {
@@ -580,13 +596,14 @@ REPARTO = {
                    ropa=(44, 46, 60), pantalon=(38, 40, 52), terno=True, zapato=(44, 32, 30)),
     "profe": dict(piel=(222, 172, 134), pelo=(70, 60, 50), peinado="peinado", ropa=(120, 92, 64),
                   pantalon=(60, 55, 50), botones=True, libro=True, zapato=(52, 38, 30)),
-    "montoya": dict(piel=(232, 186, 150), pelo=(186, 186, 194), peinado="corto", lentes=True, ropa=(92, 98, 120),
+    "montoya": dict(piel=(232, 186, 150), pelo=(186, 186, 194), peinado="corto", sombrero=True, lentes=True,
+                    ropa=(92, 98, 120),
                     pantalon=(45, 45, 55), terno=True, corbata=(150, 30, 40), micro=True),
     "secretaria": dict(piel=(236, 190, 156), pelo=(45, 30, 25), peinado="largo", ropa=(170, 60, 80),
                        pantalon=(50, 45, 60)),
-    "senora_0": senora((210, 120, 135), (30, 24, 20), (214, 160, 120)),
-    "senora_1": senora((90, 140, 175), (70, 50, 38), (198, 142, 106)),
-    "senora_2": senora((140, 165, 105), (95, 92, 96), (228, 180, 142)),
+    "comedor_senor_0": comedor((90, 140, 175), (36, 28, 24), (198, 142, 106), "corto", bigote=True),
+    "comedor_senora": comedor((210, 120, 135), (30, 24, 20), (214, 160, 120), "largo"),
+    "comedor_senor_1": comedor((140, 165, 105), (110, 108, 114), (228, 180, 142), "corto"),
 }
 REPARTO.update({f"estudiante_{v:02d}": estudiante(v) for v in range(12)})
 
