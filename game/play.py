@@ -408,7 +408,8 @@ class PlayScene:
             self._update_tutorial(dt)
             return
         before = self.time
-        self.time += dt
+        if not self.reunido:            # con el rector atendiéndote, el reloj ya no corre
+            self.time += dt
         frac = self.time / S.PLAY_SECONDS
         if before < APURO * S.PLAY_SECONDS <= self.time:
             self.toast("2:30 pm — ¡Media hora para el examen! ¡Apúrate!", 4, (255, 150, 120))
@@ -687,7 +688,14 @@ class PlayScene:
             if not m.warned and not m.guard and math.hypot(m.x - GOAL[0], m.y - GOAL[1]) < 700:
                 m.warned = True
                 self.toast("¡Un monstruo del rumor se acerca al Rectorado! ¡Detenlo!", 3.5, (255, 140, 120))
-            if m.reached:
+            if m.reached and self.reunido:
+                m.reached = False                    # se queda en la puerta: el rector está reunido
+                if not m.toco:
+                    m.toco = True
+                    self.audio.play("toc")
+                    self.toast("¡Toc, toc! Un monstruo golpea la puerta, pero el rector está reunido con Chais.", 3.5,
+                               (255, 200, 150))
+            elif m.reached:
                 m.alive = False
                 self.meter += 2 if m.tiger else 1
                 self.shake = 0.6
@@ -827,7 +835,8 @@ class PlayScene:
         if len(p.sources) == 3:
             if self.cd["puerta"] <= 0:
                 self.entrar("rectorado")
-                self.toast("Entraste al Rectorado: entrégale las 3 fuentes al rector.", 4, (255, 240, 150))
+                self.toast("El rector te atiende: entrégale las 3 fuentes. El reloj se detuvo.", 4,
+                           (255, 240, 150))
         elif self.cd["rector"] <= 0:
             self.cd["rector"] = 4.0
             faltan = ", ".join(n for n in ("ENFEN", "SENAMHI", "INDECI") if n not in p.sources)
@@ -848,6 +857,11 @@ class PlayScene:
     def zona(self):
         """Lo que choca con Chais: el campus o el cuarto donde está."""
         return self.dentro or self.world
+
+    @property
+    def reunido(self):
+        """Chais está en el despacho con las 3 fuentes: el rector lo atiende y no recibe a nadie más."""
+        return self.dentro is self.cuartos["rectorado"] and len(self.player.sources) == 3
 
     def pos_mapa(self):
         return self.afuera if self.dentro else (self.player.x, self.player.y)

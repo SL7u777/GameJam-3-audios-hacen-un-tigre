@@ -875,6 +875,28 @@ def test_kiosko_de_copias_con_fotocopiadora_y_quien_atiende():
     assert a.sprites.copias["frente"] and len(a.sprites.celular) == 2
 
 
+def test_con_el_rector_reunido_no_cuentan_monstruos_ni_corre_el_reloj():
+    from game.world import ROUTE
+    a = app()
+    play = PlayScene(a, seed=4)
+    a.change(play)
+    play.move_vector = lambda: (0, 0)
+    play.player.sources = {"ENFEN", "SENAMHI", "INDECI"}
+    play.entrar("rectorado")
+    m = Monster(*ROUTE[-1], 3)
+    m.route_i = len(ROUTE) - 1
+    play.monsters = [m]
+    t0 = play.time
+    for _ in range(30):
+        play.update(1 / 30)
+    assert play.meter == 0 and m.alive and m.toco and play.time == t0
+    play.salir()
+    play.player.x, play.player.y = START          # lejos, para que el monstruo no lo persiga
+    for _ in range(5):
+        play.update(1 / 30)
+    assert play.meter == 1 and play.time > t0     # si sale sin entregar, todo vuelve a correr
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

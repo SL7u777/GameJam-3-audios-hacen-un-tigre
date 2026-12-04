@@ -71,6 +71,8 @@ class Audio:
             "blip": _tone([1200], 0.03, 0.15, "square", 30),
             "rebobinar": _tone([320, 480], 1.3, 0.22, "tri", 0.9, noise=0.3, slide=1100),
             "iris": _tone([660], 0.5, 0.25, "sine", 3, slide=-700),
+            "toc": _concat(_tone([150], 0.06, 0.55, "square", 40, noise=0.6), _tone([1], 0.08, 0.0),
+                           _tone([150], 0.06, 0.55, "square", 40, noise=0.6)),
         }
         freq, _size, channels = pygame.mixer.get_init()
         for k, buf in defs.items():

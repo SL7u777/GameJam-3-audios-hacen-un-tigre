@@ -226,6 +226,7 @@ class Monster(Entity):
         self.flash = 0.0
         self.taunt_t = random.uniform(0.5, 2.0)
         self.reached = False
+        self.toco = False        # ya golpeó la puerta del rector mientras atendía a Chais
         self.chasing = False
         self.warned = False
         self.ignore_t = 0.0      # tiempo sin perseguir (si se atascó en una pared)
