@@ -596,7 +596,7 @@ REPARTO = {
                    ropa=(44, 46, 60), pantalon=(38, 40, 52), terno=True, zapato=(44, 32, 30)),
     "profe": dict(piel=(222, 172, 134), pelo=(70, 60, 50), peinado="peinado", ropa=(120, 92, 64),
                   pantalon=(60, 55, 50), botones=True, libro=True, zapato=(52, 38, 30)),
-    "montoya": dict(piel=(232, 186, 150), pelo=(186, 186, 194), peinado="corto", sombrero=True, lentes=True,
+    "montoya": dict(piel=(232, 186, 150), pelo=(186, 186, 194), peinado="peinado", sombrero=True, lentes=True,
                     ropa=(92, 98, 120),
                     pantalon=(45, 45, 55), terno=True, corbata=(150, 30, 40), micro=True),
     "secretaria": dict(piel=(236, 190, 156), pelo=(45, 30, 25), peinado="largo", ropa=(170, 60, 80),
