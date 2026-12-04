@@ -13,6 +13,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import pygame  # noqa: E402
 
 from main import App  # noqa: E402
+from game import settings as S  # noqa: E402
 from game.entities import Monster  # noqa: E402
 from game.play import PlayScene  # noqa: E402
 from game.scenes import EndScene, IntroScene, TutorialScene  # noqa: E402
@@ -104,6 +105,10 @@ def main(out):
     play.avisos.cola, play.avisos.personales = [], []
     run_frames(app, 20)
     snap(app, "14_primera_persona.png", out)
+    for nombre, mirar in (("15_mirar_arriba.png", S.MIRAR_ARRIBA), ("16_mirar_abajo.png", -S.MIRAR_ABAJO)):
+        play.mirar = mirar
+        run_frames(app, 2)
+        snap(app, nombre, out)
     play.alternar_fp()
 
     app.change(EndScene(app, True, "rector", play.stats, 175))

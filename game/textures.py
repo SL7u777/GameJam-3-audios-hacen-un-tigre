@@ -57,11 +57,11 @@ def _ruido(w, h, rng, tamanos=(1, 2, 4)):
     for t in tamanos:
         cw, ch = -(-w // t), -(-h // t)
         n += np.kron(rng.random((cw, ch), np.float32), np.ones((t, t), np.float32))[:w, :h]
-    return n / len(tamanos) - 0.5
+    return (n / len(tamanos) - 0.5) * S.GRANO
 
 
 def _ruido_suave(w, h, celda, rng):
-    """Ruido de valor interpolado: manchas grandes y suaves (rango ±0.5)."""
+    """Ruido de valor interpolado: manchas grandes y suaves (rango ±0.5 por S.GRANO)."""
     g = rng.random((w // celda + 2, h // celda + 2), np.float32)
     x, y = np.arange(w, dtype=np.float32) / celda, np.arange(h, dtype=np.float32) / celda
     xi, yi = x.astype(int), y.astype(int)
@@ -70,7 +70,7 @@ def _ruido_suave(w, h, celda, rng):
     a, b = g[xi][:, yi], g[xi + 1][:, yi]
     c, d = g[xi][:, yi + 1], g[xi + 1][:, yi + 1]
     arriba = a + (b - a) * tx
-    return arriba + (c + (d - c) * tx - arriba) * ty - 0.5
+    return (arriba + (c + (d - c) * tx - arriba) * ty - 0.5) * S.GRANO
 
 
 def _suave(m, r, pasadas=2):
@@ -102,6 +102,30 @@ def _granular(surf, rng, amp, tamanos=(1, 2, 4)):
 
 def _oscuro(c, k):
     return tuple(max(0, min(255, int(v * k))) for v in c)
+
+
+def _nubes(img, rng):
+    """Nubes de algodón en el panorama (columnas = rumbo, filas = cielo, la última es el horizonte).
+    Cada nube se calcula sólo en su recuadro."""
+    ancho, filas = img.shape[0], img.shape[1]
+    for _ in range(44):
+        cx, cy = rng.uniform(0, ancho), filas - 1 - rng.uniform(50, min(filas - 20, 330))
+        w = rng.uniform(40, 110)
+        cols = np.arange(int(cx - w), int(cx + w) + 1)
+        y0, y1 = max(0, int(cy - w * 0.45)), min(filas, int(cy + w * 0.1) + 1)
+        X = cols.astype(np.float32)[:, None]
+        Y = np.arange(y0, y1, dtype=np.float32)[None, :]
+        m = np.zeros((len(cols), y1 - y0), bool)
+        for k in range(5):
+            bx = cx + (k - 2) * w * 0.22 + rng.uniform(-6, 6)
+            by = cy + rng.uniform(-3, 2) - (2 - abs(k - 2)) * 4
+            r = w * rng.uniform(0.16, 0.24)
+            m |= ((X - bx) / r) ** 2 + ((Y - by) / (r * 0.62)) ** 2 <= 1
+        m &= Y < cy + w * 0.08
+        trozo = img[cols % ancho, y0:y1]
+        trozo[m] = (250, 252, 255)
+        trozo[m & (Y > cy - w * 0.02)] = (214, 224, 240)
+        img[cols % ancho, y0:y1] = trozo
 
 
 # ----------------------------------------------------------------------------
@@ -151,22 +175,27 @@ class Suelo:
             surf.blit(pygame.transform.scale(self.chica, (cam.w, cam.h)), (0, 0))
 
     def _tablas_fp(self, cam):
-        """Primera persona: cada píxel bajo el horizonte cae a (adelante, costado) del suelo."""
+        """Primera persona: cada píxel bajo el horizonte cae a (adelante, costado) del suelo.
+
+        Se calcula una sola vez para todo el rango de mirar arriba/abajo: con el horizonte
+        en la fila c, la fila j del suelo usa la entrada j - c - 1 y el cielo las últimas c + 1.
+        """
         w2, h2 = self.chica.get_size()
         sx = np.arange(w2) * 2 + 1 - cam.cx
-        sy = np.arange(h2) * 2 + 1 - cam.cy
-        j0 = int(np.argmax(sy > 2))
-        adelante = (cam.focal / sy[j0:]).astype(np.float32)
-        costado = (sx[:, None] / sy[None, j0:]).astype(np.float32)
-        t = np.clip(np.arange(j0) / max(1, j0 - 1), 0, 1)[:, None]
-        cielo = (1 - t) * np.array((146, 154, 166)) + t * np.array(S.CIELO)
+        sy = np.arange(h2 + 1) * 2 + 3
+        adelante = (cam.focal / sy).astype(np.float32)
+        costado = (sx[:, None] / sy[None, :]).astype(np.float32)
+        base = int(cam.h * S.HORIZONTE / 2)
+        u = np.arange(h2 + 1)[::-1]
+        t = np.clip(1 - u / max(1, base), 0, 1)[:, None]
+        cielo = (1 - t) * np.array(S.CIELO_ALTO) + t * np.array(S.CIELO)
         self._ang = np.arctan(sx / cam.focal)
         self._pano = self._panorama(cielo)
         bruma = self.chica.map_rgb(S.CIELO)
         franja = pygame.Surface((cam.w, 90), pygame.SRCALPHA)
         for i in range(90):
             franja.fill((*S.CIELO, int(200 * (1 - i / 90) ** 1.6)), (0, i, cam.w, 1))
-        self._fp = (cam.cy, j0, adelante, costado, None, bruma, franja)
+        self._fp = (cam.focal, adelante, costado, bruma, franja)
 
     def _panorama(self, cielo, ancho=4096):
         """Horizonte lejano en 360°: cerros al norte y al sur, ciudad hacia el mar (oeste).
@@ -198,9 +227,10 @@ class Suelo:
         img = np.repeat(cielo[None].astype(np.float32), ancho, axis=0)
         alto = filas - 1 - np.arange(filas)
         pie = np.clip((alto + 1) / 9, 0, 1)[None, :, None]
-        for capa, color, k in ((lejos, (132, 142, 160), 0.38), (medio, (138, 138, 144), 0.5), (ciudad, (140, 144, 154), 0.42)):
+        for capa, color, k in ((lejos, (128, 150, 204), 0.7), (medio, (156, 142, 150), 0.8), (ciudad, (152, 166, 196), 0.75)):
             m = (alto[None, :] < capa[:, None])[..., None] * pie * k
             img = img * (1 - m) + np.array(color, np.float32) * m
+        _nubes(img, rng)
         return self._mapear(np.clip(img, 0, 255))
 
     def _mapear(self, img):
@@ -210,12 +240,15 @@ class Suelo:
         return pygame.surfarray.array2d(sup).astype(self.plano.dtype)
 
     def _draw_fp(self, surf, cam):
-        if self._fp is None or self._fp[0] != cam.cy:
+        if self._fp is None or self._fp[0] != cam.focal:
             self._tablas_fp(cam)
-        _, j0, adelante, costado, _, bruma, franja = self._fp
+        _, adelante, costado, bruma, franja = self._fp
+        h2 = self.chica.get_height()
+        j0 = min(max(int(cam.cy) // 2 + 1, 1), h2 - 1)
+        adelante, costado = adelante[:h2 - j0], costado[:, :h2 - j0]
         rumbo = math.atan2(cam.ry, cam.rx)
-        cols = ((rumbo + self._ang) * (len(self._pano) / math.tau)).astype(np.int32) % len(self._pano)
-        cielo = self._pano[cols]
+        cols = ((rumbo + self._ang) * (self._pano.shape[0] / math.tau)).astype(np.int32) % self._pano.shape[0]
+        cielo = self._pano[cols, -j0:]
         d = adelante * cam.z
         lat = costado * cam.z
         wx = cam.x + lat * cam.rx + d[None, :] * cam.fx
@@ -351,18 +384,12 @@ class Suelo:
             pygame.draw.polygon(s, (235, 230, 200), [P(*p) for p in pts])
 
         arr = _granular(s, rng, 0.03 if any(t is not None for t in tex.values()) else 0.07)
-        verde = (arr[..., 1] > arr[..., 0] + 15)
-        hojas = rng.random(verde.shape) < 0.18
-        arr[verde & hojas] *= 0.82
-        arr[verde & (rng.random(verde.shape) < 0.05)] *= 1.18
-        piedras = (~verde) & (rng.random(verde.shape) < 0.015)
-        arr[piedras] *= 0.85
         arr *= (1 + 0.13 * _ruido_suave(W, H, 70, rng) + 0.06 * _ruido_suave(W, H, 16, rng))[..., None]
-        arr *= (1 - self._sombras(world, W, H, P, k))[..., None]
+        arr *= 1 - self._sombras(world, W, H, P, k)[..., None] * np.array(S.SOMBRA_TINTE, np.float32)
         return _a_superficie(arr).convert() if pygame.display.get_surface() else _a_superficie(arr)
 
     def _sombras(self, world, W, H, P, k):
-        """Sombras de edificios y árboles + oscurecido al pie de las paredes."""
+        """Sombras de borde nítido (estilo cel) de edificios y árboles + oscurecido al pie de las paredes."""
         sol, pie = pygame.Surface((W, H)), pygame.Surface((W, H))
         cajas, copas = world.sombras()
         for x0, y0, x1, y1, z0, z1 in cajas:
@@ -374,9 +401,9 @@ class Suelo:
             pygame.draw.line(sol, (255, 0, 0), P(x, y), P(x + z * 0.6 * S.LUZ_DX, y + z * 0.6 * S.LUZ_DY), 2)
             pygame.draw.circle(sol, (255, 0, 0), P(x + z * S.LUZ_DX, y + z * S.LUZ_DY), int(r * k))
             pygame.draw.circle(pie, (255, 0, 0), P(x, y), int(r * 0.6 * k))
-        sol = _suave(pygame.surfarray.array_red(sol).astype(np.float32) / 255, 1, 1)
-        pie = _suave(pygame.surfarray.array_red(pie).astype(np.float32) / 255, 3)
-        return np.maximum(0.36 * sol, 0.2 * pie)
+        sol = (pygame.surfarray.array_red(sol) > 127).astype(np.float32)
+        pie = (pygame.surfarray.array_red(pie) > 127).astype(np.float32)
+        return np.maximum(0.38 * sol, 0.14 * pie)
 
     def _sendas(self, s, world, R, pinta):
         """Caminos de concreto desde la puerta de cada edificio hasta la pista más cercana."""
@@ -438,8 +465,11 @@ class Suelo:
 # Fachadas y techos
 # ----------------------------------------------------------------------------
 def _ventanas(s, x0, x1, z0, z1, alto, cols, filas, vidrio, marco, pad=0.18, rng=None):
+    """Ventanas estilo anime: mitad de arriba refleja el cielo, abajo oscura, brillos diagonales y parteluz."""
     w = (x1 - x0) / cols
     hg = (z1 - z0) / filas
+    claro = tuple(int(v * 0.4 + c * 0.6) for v, c in zip(vidrio, (176, 214, 242)))
+    oscuro = _oscuro(vidrio, 0.85)
     for c in range(cols):
         for f in range(filas):
             a = int(x0 + c * w + w * pad)
@@ -449,19 +479,18 @@ def _ventanas(s, x0, x1, z0, z1, alto, cols, filas, vidrio, marco, pad=0.18, rng
             top, bot = int(alto - hi), int(alto - lo)
             if b - a < 2 or bot - top < 2:
                 continue
-            tinte = rng.uniform(0.85, 1.12) if rng is not None else 1.0
-            pygame.draw.rect(s, marco, (a - 1, top - 1, b - a + 2, bot - top + 2))
+            h = bot - top
+            pygame.draw.rect(s, marco, (a - 1, top - 1, b - a + 2, h + 2))
+            s.fill(claro, (a, top, b - a, max(1, int(h * 0.45))))
+            s.fill(oscuro, (a, top + int(h * 0.45), b - a, h - int(h * 0.45)))
             for yy in range(top, bot):
-                g = 1.25 - 0.45 * (yy - top) / max(1, bot - top)
-                pygame.draw.line(s, _oscuro(vidrio, g * tinte), (a, yy), (b - 1, yy))
-            for d in range(0, (b - a) // 2, 1):
-                xx = a + d + (b - a) // 4
-                yy = top + 1 + d
-                if xx < b and yy < bot:
-                    s.set_at((xx, yy), _oscuro(vidrio, 1.7))
-            if rng is not None and rng.random() < 0.25:
-                pygame.draw.rect(s, _oscuro((215, 205, 180), tinte), (a, top, b - a, max(1, (bot - top) // 3)))
-            pygame.draw.line(s, _oscuro(marco, 0.6), (a - 1, bot + 1), (b, bot + 1))
+                for off in (1, 4):
+                    xx = a + off + int((bot - yy) * 0.8)
+                    if a <= xx < b:
+                        s.set_at((xx, yy), (240, 248, 255))
+            if b - a > 12:
+                pygame.draw.line(s, marco, ((a + b) // 2, top), ((a + b) // 2, bot - 1))
+            pygame.draw.line(s, _oscuro(marco, 0.5), (a - 1, bot + 1), (b, bot + 1))
 
 
 def _pared(w, h, color, rng, ladrillo=False, losas=30):

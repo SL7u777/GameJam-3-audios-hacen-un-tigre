@@ -439,6 +439,13 @@ def en_mano(lz, p, hx, hy):
         lz.px(hx - 1, hy - 6, (250, 240, 240))
         lz.pintar(elipse(hx, hy - 8.6, 2.1, 1.9), (176, 176, 184), borde=False)
         lz.px(hx - 1, hy - 9.5, (240, 240, 246))
+    if p.get("planchas"):
+        lz.pintar(caja(hx - 3.6, hy - 6.2, hx + 2.8, hy + 1.8, 0.4), (250, 250, 246))
+        for y in (hy - 4, hy - 2, hy):
+            for x in range(int(hx - 2), int(hx + 2)):
+                lz.px(x, y, (150, 150, 166))
+        lz.px(hx - 2, hy - 5, GUINDA)
+        lz.px(hx - 1, hy - 5, GUINDA)
     lz.pintar(elipse(hx, hy, 1.7, 1.4), p["piel"])
 
 
@@ -474,7 +481,7 @@ def torso(lz, p, f, d):
         lz.pintar(poligono([(hx - nx, hy - ny), (hx + nx, hy + ny), (ex + nx, ey + ny), (ex - nx, ey - ny)]),
                   ropa, ("cil", 12, 3))
         lz.pintar(elipse(ex, ey + 1, 1.7, 1.6), p["piel"])
-        if p.get("libro") or p.get("micro"):
+        if p.get("libro") or p.get("micro") or p.get("planchas"):
             en_mano(lz, p, ex, ey + 1)
         lz.pintar(caja(10.5, 21.5, 15, 24), tonos(p["piel"])[1], borde=False)
         return
@@ -505,7 +512,7 @@ def torso(lz, p, f, d):
         if p.get("mandil"):
             for x in range(8, 18):
                 lz.px(x, 31, BLANCO_ROPA)
-        if p.get("libro"):
+        if p.get("libro") or p.get("planchas"):
             en_mano(lz, p, 5.1, 37.6 + sw[0])
         return
     if p.get("abierta"):
@@ -545,7 +552,7 @@ def torso(lz, p, f, d):
         for x in (7, 18):
             for y in range(24, 31):
                 lz.px(x, y, tonos(p["mochila"])[1])
-    if p.get("libro") or p.get("micro"):
+    if p.get("libro") or p.get("micro") or p.get("planchas"):
         en_mano(lz, p, 20.9, 37.6 + sw[1])
     lz.pintar(caja(10.5, 21, 15.5, 23.6), tonos(p["piel"])[1], borde=False)
 
@@ -605,6 +612,7 @@ REPARTO = {
     "comedor_senora": comedor((210, 120, 135), (30, 24, 20), (214, 160, 120), "largo"),
     "comedor_senor_1": comedor((140, 165, 105), (110, 108, 114), (228, 180, 142), "corto"),
 }
+REPARTO["chais_planchas"] = dict(REPARTO["chais"], planchas=True)
 REPARTO.update({f"estudiante_{v:02d}": estudiante(v) for v in range(12)})
 
 

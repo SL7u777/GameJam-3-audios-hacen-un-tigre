@@ -72,7 +72,7 @@ class TitleScene(Scene):
     def draw(self, surf):
         draw_backdrop(surf, self.world, self.cam, self.t)
         f = self.fonts
-        tiger = pygame.transform.scale(self.app.sprites.tiger[int(self.t * 3) % 2], (360, 240))
+        tiger = a_alto(self.app.sprites.tiger["derecha"][int(self.t * 3) % 2], 240)
         surf.blit(tiger, tiger.get_rect(center=(S.WIDTH // 2, 210 + math.sin(self.t * 2) * 6)))
         ui.text(surf, f, "TRES AUDIOS", (S.WIDTH // 2, 360), 64, (255, 255, 255), True, "center")
         ui.text(surf, f, "HACEN UN TIGRE", (S.WIDTH // 2, 425), 64, (240, 140, 40), True, "center")
@@ -161,7 +161,7 @@ class IntroScene(Scene):
                 ui.bubble(surf, self.fonts, ["¡Hay un tigre!", "¡Sí, un tigre!", "¡TIGRE!"][i],
                           r.x + 76 + i * 130, r.bottom - 150 - i * 18, "rumor", 14)
         if self.t > 3.6:
-            tg = pygame.transform.scale(sp.tiger[int(self.t * 3) % 2], (300, 200))
+            tg = a_alto(sp.tiger["derecha"][int(self.t * 3) % 2], 200)
             surf.blit(tg, (r.x + 470, r.y + 130))
 
     def _art_uni(self, surf, r):
@@ -238,7 +238,7 @@ class IntroScene(Scene):
         ui.text(surf, self.fonts, "planchas", (r.x + 618, r.y + 210), 20, (40, 40, 60), True, "center", shadow=False)
         ui.text(surf, self.fonts, "→  RECTORADO", (r.x + 835, r.y + 140), 34, (190, 40, 40), True, "center",
                 shadow=False)
-        mo = pygame.transform.scale(sp.monster[int(self.t * 3) % 2], (110, 100))
+        mo = a_alto(sp.monster["frente"][int(self.t * 3) % 2], 100)
         surf.blit(mo, (r.x + 140, r.bottom - 120))
         ui.text(surf, self.fonts, "3 creyentes juntos = MONSTRUO", (r.x + 270, r.bottom - 70), 24,
                 (20, 110, 50), True, shadow=False)
@@ -276,10 +276,10 @@ class TutorialScene(Scene):
             y += 6
         sp = self.app.sprites
         filas = [
-            [(sp.heyfit, "Hey Fit"), (sp.plancha_pack, "Planchas"), (sp.manchas[0], "Manchas"),
+            [(sp.heyfit, "Hey Fit"), (sp.plancha_pack, "Planchas"), (sp.manchas["derecha"][0], "Manchas"),
              (sp.sources["ENFEN"], "Fuente")],
-            [(sp.monster[0], "Audio"), (sp.captura[0], "Captura"), (sp.nota_voz[0], "Nota de voz"),
-             (sp.tiger[0], "EL TIGRE")],
+            [(sp.monster["frente"][0], "Audio"), (sp.captura["frente"][0], "Captura"),
+             (sp.nota_voz["frente"][0], "Nota de voz"), (sp.tiger["derecha"][0], "EL TIGRE")],
         ]
         ui.text(surf, f, "Monstruos del rumor:", (675, y + 78), 15, S.CHAT, True)
         for fila, (img_h, base) in zip(filas, ((36, y + 46), (46, y + 150))):
@@ -393,12 +393,12 @@ class EndScene(Scene):
                 self._clase(surf, f, sp)
             img = a_alto(caminando(sp.chais["frente"], self.t), 155)
             surf.blit(img, (S.WIDTH // 2 + 120, 150))
-            dog = pygame.transform.scale(sp.manchas[int(self.t * 4) % 2], (70, 50))
+            dog = a_alto(caminando(sp.manchas["izquierda"], self.t), 44)
             surf.blit(dog, (S.WIDTH // 2 + 220, 255))
             self._burra(surf, f)
         else:
             surf.fill((40, 12, 18))
-            tg = pygame.transform.scale(sp.tiger[int(self.t * 2) % 2], (480, 320))
+            tg = a_alto(sp.tiger["frente"][int(self.t * 2) % 2], 320)
             surf.blit(tg, tg.get_rect(center=(S.WIDTH // 2 - 190, 290)))
             rnd = random.Random(3)
             for i in range(10):

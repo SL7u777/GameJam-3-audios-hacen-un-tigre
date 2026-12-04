@@ -120,6 +120,29 @@ class Student(Entity):
         self.seek = None
         self.speed = S.STUDENT_SPEED * rnd.uniform(0.8, 1.2)
         self.chat_t = rnd.uniform(2, 6)
+        self.atasco = 0.0
+        self.sin_buscar = 0.0
+
+    def _nuevo_destino(self, world):
+        """Destino al azar que no quede dentro de un edificio ni detrás de una pared."""
+        for _ in range(8):
+            ang = self.rnd.uniform(0, math.tau)
+            r = self.rnd.uniform(60, 260)
+            tx, ty = self.x + math.cos(ang) * r, self.y + math.sin(ang) * r
+            if not any(world.blocked(self.x + (tx - self.x) * k / 4, self.y + (ty - self.y) * k / 4, self.radius)
+                       for k in range(1, 5)):
+                self.target = (tx, ty)
+                return
+        self.target = (self.x, self.y)
+
+    def _choco(self, world):
+        """Se dio contra una pared: se da la vuelta, espera un rato y busca otro camino."""
+        self.mira = (-self.mira[0], -self.mira[1])
+        self.atasco = 0.0
+        self.wait = self.rnd.uniform(0.4, 1.4)
+        self._nuevo_destino(world)
+        if self.state == BELIEVER:
+            self.sin_buscar = 3.0
 
     def believe(self):
         if self.state == BELIEVER or self.immune > 0:
@@ -147,8 +170,9 @@ class Student(Entity):
             if self.chat_t <= 0:
                 self.chat_t = self.rnd.uniform(3, 7)
                 self.say(self.rnd.choice(C.RUMOR_LINES), "rumor", 1.8)
+        self.sin_buscar = max(0.0, self.sin_buscar - dt)
         # creyentes buscan a otros creyentes para contarse el chisme
-        if self.state == BELIEVER and self.seek is not None:
+        if self.state == BELIEVER and self.seek is not None and self.sin_buscar <= 0:
             tx, ty = self.seek.x, self.seek.y
             speed = self.speed * 1.35
             if math.hypot(tx - self.x, ty - self.y) < 22:
@@ -161,17 +185,21 @@ class Student(Entity):
             speed = self.speed
             if math.hypot(tx - self.x, ty - self.y) < 8:
                 self.wait = self.rnd.uniform(0.5, 3.0)
-                ang = self.rnd.uniform(0, math.tau)
-                r = self.rnd.uniform(60, 260)
-                self.target = (self.x + math.cos(ang) * r, self.y + math.sin(ang) * r)
+                self._nuevo_destino(world)
                 return
         dx, dy = tx - self.x, ty - self.y
         d = math.hypot(dx, dy) or 1
-        nx, ny = world.move(self.x, self.y, dx / d * speed * dt, dy / d * speed * dt, self.radius)
-        if (nx, ny) == (self.x, self.y) and self.state != BELIEVER:
-            self.target = (self.x, self.y)          # chocó: elegir otro destino
+        paso = speed * dt
+        nx, ny = world.move(self.x, self.y, dx / d * paso, dy / d * paso, self.radius)
         self.mira = (dx / d, dy / d)
-        self.andando = (nx, ny) != (self.x, self.y)
+        if math.hypot(nx - self.x, ny - self.y) < paso * 0.35:
+            self.atasco += dt
+            if (nx, ny) == (self.x, self.y) or self.atasco > 0.6:
+                self._choco(world)
+                return
+        else:
+            self.atasco = 0.0
+        self.andando = True
         self.x, self.y = nx, ny
         self.anim_t += dt
 
@@ -211,6 +239,21 @@ class Monster(Entity):
     @property
     def speed(self):
         return S.TIGER_SPEED if self.tiger else S.MONSTER_SPEED * (1.0 + 0.04 * (6 - min(6, self.members)))
+
+    CUERPO_TIGRE = (36, 38)        # medio largo del lomo y grosor: el cuerpo es una cápsula, no un círculo
+
+    def contacto(self, x, y):
+        """(distancia al cuerpo, punto más cercano del eje). El Tigre es alargado en la dirección en que camina."""
+        if not self.tiger:
+            return math.hypot(x - self.x, y - self.y), (self.x, self.y)
+        L = self.CUERPO_TIGRE[0]
+        ax, ay = self.mira
+        t = max(-L, min(L, (x - self.x) * ax + (y - self.y) * ay))
+        cx, cy = self.x + ax * t, self.y + ay * t
+        return math.hypot(x - cx, y - cy), (cx, cy)
+
+    def alcance(self, r):
+        return (self.CUERPO_TIGRE[1] if self.tiger else self.radius) + r
 
     def grow(self):
         if not self.tiger and self.members < S.MONSTER_MAX_MEMBERS:
@@ -262,6 +305,12 @@ class Monster(Entity):
         ox, oy = self.x, self.y
         self.x, self.y = world.move(self.x, self.y, dx / d * step, dy / d * step, 10)
         self.flip = dx < 0
+        if d > 4:                                  # gira de a pocos para que no tiemble
+            k = min(1.0, dt * 6)
+            mx, my = self.mira[0] + (dx / d - self.mira[0]) * k, self.mira[1] + (dy / d - self.mira[1]) * k
+            n = math.hypot(mx, my) or 1
+            self.mira = (mx / n, my / n)
+        self.andando = True
         if self.chasing and math.hypot(self.x - ox, self.y - oy) < step * 0.3:
             self.stuck_t += dt
             if self.stuck_t > 1.2:
@@ -326,6 +375,7 @@ class Manchas(Entity):
     def update(self, dt, world, player):
         self.tick_speech(dt)
         self.bark_cd = max(0.0, self.bark_cd - dt)
+        self.andando = False
         if not self.following:
             self.woof_t -= dt
             self.anim_t += dt * 0.5
@@ -340,10 +390,13 @@ class Manchas(Entity):
             self.x, self.y = tx, ty   # se teletransporta si se quedó muy atrás
         elif d > 12:
             sp = min(320, d * 4)
-            self.x += (tx - self.x) / d * sp * dt
-            self.y += (ty - self.y) / d * sp * dt
-            self.flip = tx < self.x
-            self.anim_t += dt * 1.5
+            self.mira = ((tx - self.x) / d, (ty - self.y) / d)
+            self.x += self.mira[0] * sp * dt
+            self.y += self.mira[1] * sp * dt
+            self.andando = True
+            self.anim_t += dt * min(2.0, sp / 120)
+        else:
+            self.mira = player.facing
 
 
 # ----------------------------------------------------------------------------

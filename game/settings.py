@@ -26,6 +26,9 @@ OJO = 50              # altura de los ojos de Chais
 HORIZONTE = 0.42      # el horizonte cae a esta fracción del alto de pantalla
 GIRO = 2.6            # radianes por segundo al girar con las flechas
 MOUSE_SENS = 0.0035   # radianes por píxel de mouse
+MIRAR_SENS = 0.9      # píxeles que sube o baja el horizonte por píxel de mouse
+MIRAR_ARRIBA = 250    # cuánto puede bajar el horizonte (mirar arriba)
+MIRAR_ABAJO = 210     # cuánto puede subir (mirar abajo)
 VISTA_FP = 1700       # hasta dónde se ve el suelo en primera persona
 ALTURA_FP = 1.8       # los edificios se ven así de más altos (la escala del mapa es para la vista de arriba)
 
@@ -127,4 +130,7 @@ BLANCO = (250, 250, 245)
 NEGRO = (20, 20, 24)
 ROJO = (220, 50, 50)
 NARANJA = (240, 140, 40)
-CIELO = (178, 186, 196)
+CIELO = (200, 224, 242)        # celeste del horizonte (y de la bruma lejana)
+CIELO_ALTO = (78, 140, 222)    # azul del cielo arriba en primera persona
+GRANO = 0.0                    # grano de las texturas: 0 = colores planos (estilo anime), 1 = con ruido
+SOMBRA_TINTE = (1.2, 1.05, 0.5)  # las sombras oscurecen menos el azul: sombras azuladas como en el anime

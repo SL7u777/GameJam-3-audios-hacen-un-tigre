@@ -73,6 +73,7 @@ class PlayScene:
         self.fundido = 0.0
         self.fp = False                    # primera persona (tecla V)
         self.yaw = 0.0
+        self.mirar = 0.0
         self.reloj = not en_aula           # en el aula inicial el día aún no arranca
         if en_aula:
             self.entrar("aula")
@@ -168,6 +169,7 @@ class PlayScene:
                 self.alternar_fp()
         elif ev.type == pygame.MOUSEMOTION and self._raton:
             self.yaw = (self.yaw + ev.rel[0] * S.MOUSE_SENS) % math.tau
+            self.mirar = min(S.MIRAR_ARRIBA, max(-S.MIRAR_ABAJO, self.mirar - ev.rel[1] * S.MIRAR_SENS))
         elif ev.type == pygame.MOUSEBUTTONDOWN and ev.button == 1 and not self.paused:
             if self.cam.fp:                          # en primera persona sale hacia la mira
                 p = self.player
@@ -454,8 +456,9 @@ class PlayScene:
         p = self.player
         if self.fp:
             self.yaw = math.atan2(p.facing[0], -p.facing[1])
+            self.mirar = 0.0
             msg = ("Primera persona al salir: adentro la cámara es fija" if self.dentro
-                   else "Primera persona: mouse para mirar, WASD para moverte, V para volver")
+                   else "Primera persona: mouse para mirar (también arriba y abajo), WASD para moverte, V para volver")
         else:
             msg = "Tercera persona (V: primera persona)"
         self.toast(msg, 2.6, nivel="personal")
@@ -526,12 +529,11 @@ class PlayScene:
             return
         bob = math.sin(p.anim_t * 9) * 6 if p.moving else 0
         tiro = p.shoot_cd / S.SHOOT_COOLDOWN
-        hx, hy = 930 + bob, S.HEIGHT - 70 + abs(bob) - tiro * 60
-        pygame.draw.polygon(surf, S.GUINDA, [(hx - 10, hy + 20), (hx + 34, hy + 18), (hx + 70, S.HEIGHT + 4),
-                                             (hx + 6, S.HEIGHT + 4)])
-        img = pygame.transform.scale(self.sprites.plancha, (78, 62))
-        surf.blit(pygame.transform.rotate(img, 12 - tiro * 25), (hx - 40, hy - 50))
-        pygame.draw.circle(surf, (224, 172, 130), (int(hx + 8), int(hy + 10)), 17)
+        if not hasattr(self, "_mano"):
+            m = self.sprites.mano_fp
+            self._mano = pygame.transform.scale(m, (m.get_width() * 5, m.get_height() * 5))
+        img = pygame.transform.rotate(self._mano, -tiro * 18) if tiro > 0 else self._mano
+        surf.blit(img, img.get_rect(bottomright=(S.WIDTH - 250 + bob, S.HEIGHT + 22 + abs(bob) - tiro * 50)))
 
     def _update_tutorial(self, dt):
         """Aula inicial: el reloj y el campus esperan a que Chais salga."""
@@ -585,7 +587,7 @@ class PlayScene:
                 self.shake -= dt
                 sx, sy = self.rnd.uniform(-4, 4), self.rnd.uniform(-4, 4)
             z = (S.OJO + 22) if p.riding else S.OJO + (math.sin(p.anim_t * 9) * 1.6 if p.moving else 0)
-            self.cam.primera(p.x + sx, p.y + sy, self.yaw, z)
+            self.cam.primera(p.x + sx, p.y + sy, self.yaw, z, self.mirar)
             return
         if p.moving:
             tx, ty = p.facing[0] * S.CAM_LOOKAHEAD, p.facing[1] * S.CAM_LOOKAHEAD
@@ -653,12 +655,13 @@ class PlayScene:
                 self._monster_defeated(m)
                 continue
             m.update(dt, self.world, obj)
-            d = 1e9 if self.dentro else math.hypot(m.x - p.x, m.y - p.y)
-            if d < m.radius + p.radius and p.dorado > 0 and not p.riding:
+            d, eje = (1e9, None) if self.dentro else m.contacto(p.x, p.y)
+            toca = d < m.alcance(p.radius)
+            if toca and p.dorado > 0 and not p.riding:
                 m.hit(S.DORADO_DANO_TIGRE * dt if m.tiger else m.hp + 1)
-            elif m.tiger and d < m.radius + p.radius and not p.riding:
-                self._empujon_tigre(m, d)
-            elif d < m.radius + p.radius and m.stun <= 0:
+            elif m.tiger and toca and not p.riding:
+                self._empujon_tigre(m, d, eje)
+            elif toca and m.stun <= 0:
                 p.damage(S.MONSTER_DAMAGE_PER_SEC * (1.6 if m.tiger else 1.0) * dt)
                 if self.cd["hurt_snd"] <= 0:
                     self.audio.play("hurt")
@@ -675,18 +678,24 @@ class PlayScene:
                 self.toast(f"{who} le contó el rumor al rector! ({min(self.meter, 3)}/3)", 4, (255, 120, 120))
         self.monsters = [m for m in self.monsters if m.alive]
 
-    def _empujon_tigre(self, m, d):
-        """El Tigre es sólido: saca a Chais de encima y, si no está aturdido, le pega."""
+    def _empujon_tigre(self, m, d, eje):
+        """El Tigre es sólido: saca a Chais de encima y, si no está aturdido, le pega.
+        Si una pared no deja empujarlo hacia afuera, lo saca por el costado."""
         p = self.player
         if d > 1e-6:
-            ux, uy = (p.x - m.x) / d, (p.y - m.y) / d
+            ux, uy = (p.x - eje[0]) / d, (p.y - eje[1]) / d
         else:
             ux, uy = -p.facing[0], -p.facing[1]
         golpe = m.stun <= 0 and self.cd["tigre"] <= 0
-        falta = m.radius + p.radius - d + (S.TIGRE_EMPUJE if golpe else 1)
-        pasos = max(1, int(falta // 8) + 1)
-        for _ in range(pasos):
-            p.x, p.y = self.world.move(p.x, p.y, ux * falta / pasos, uy * falta / pasos, p.radius)
+        falta = m.alcance(p.radius) - d + (S.TIGRE_EMPUJE if golpe else 1)
+        for vx, vy in ((ux, uy), (-uy, ux), (uy, -ux), (m.mira[0], m.mira[1]), (-m.mira[0], -m.mira[1])):
+            pasos = max(1, int(falta // 8) + 1)
+            for _ in range(pasos):
+                p.x, p.y = self.world.move(p.x, p.y, vx * falta / pasos, vy * falta / pasos, p.radius)
+            d, _ = m.contacto(p.x, p.y)
+            falta = m.alcance(p.radius) - d + 1
+            if falta <= 1:
+                break
         if golpe:
             self.cd["tigre"] = S.TIGRE_GOLPE_CD
             p.damage(S.TIGRE_GOLPE)
@@ -726,7 +735,7 @@ class PlayScene:
             if not pl.alive:
                 continue
             for m in [] if self.dentro else self.monsters:
-                if math.hypot(m.x - pl.x, m.y - pl.y) < m.radius + 6:
+                if m.contacto(pl.x, pl.y)[0] < m.alcance(14 if m.tiger else 6):
                     m.hit(S.PLANCHA_DAMAGE)
                     self.float_text(m.x, m.y, m.height, f"-{S.PLANCHA_DAMAGE}", (255, 255, 255))
                     self.audio.play("hit")
@@ -1037,9 +1046,9 @@ class PlayScene:
 
     def _draw_monster(self, surf, cam, m):
         draw_shadow(surf, cam, m.x, m.y, m.radius)
-        frames = {"tigre": self.sprites.tiger, "captura": self.sprites.captura,
-                  "voz": self.sprites.nota_voz}.get(m.tipo, self.sprites.monster)
-        img = self.app.flip(frames[m.frame], m.flip if not m.tiger else not m.flip)
+        hoja = {"tigre": self.sprites.tiger, "captura": self.sprites.captura,
+                "voz": self.sprites.nota_voz}.get(m.tipo, self.sprites.monster)
+        img = hoja[vista(cam, m.x, m.y, m.mira)][m.frame]
         r = blit_billboard(surf, cam, img, m.x, m.y, 0, m.height)
         if not r:
             return
@@ -1061,7 +1070,8 @@ class PlayScene:
         draw_shadow(surf, cam, p.x, p.y, 12)
         if p.hurt_t > 0 and int(p.hurt_t * 30) % 2:
             return
-        img = self.sprites.chais[vista(cam, p.x, p.y, p.mira)][p.paso]
+        hoja = self.sprites.chais_planchas if p.ammo > 0 and not p.riding else self.sprites.chais
+        img = hoja[vista(cam, p.x, p.y, p.mira)][p.paso]
         if p.dorado > 0 and (p.dorado > 2 or int(p.dorado * 8) % 2):
             img = self._dorada(img)
         r = blit_billboard(surf, cam, img, p.x, p.y, 0, p.height)
@@ -1087,8 +1097,8 @@ class PlayScene:
     def _draw_manchas(self, surf, cam):
         m = self.manchas
         draw_shadow(surf, cam, m.x, m.y, 9)
-        img = self.sprites.manchas[m.frame]
-        r = blit_billboard(surf, cam, self.app.flip(img, m.flip), m.x, m.y, 0, 22)
+        img = self.sprites.manchas[vista(cam, m.x, m.y, m.mira)][m.paso]
+        r = blit_billboard(surf, cam, img, m.x, m.y, 0, m.height)
         if r and not m.following:
             t = self.fonts.get(13, True).render("Manchas", True, (30, 30, 30))
             surf.blit(t, t.get_rect(midbottom=(r.centerx, r.top - 2)))

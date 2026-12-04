@@ -681,6 +681,71 @@ def test_vista_segun_camara():
     assert vista(cam, 100, 0, (-1, 0)) == "frente"
 
 
+def test_estudiante_que_choca_se_voltea_y_busca_otro_camino():
+    w = World(app().fonts)
+    b = next(b for b in w.solids if b.x1 - b.x0 > 120)
+    cx = (b.x0 + b.x1) / 2
+    st = Student(cx, b.y1 + 11, 0, random.Random(3))
+    st.wait = 0
+    st.target = (cx, (b.y0 + b.y1) / 2)              # destino dentro del edificio
+    for _ in range(3):
+        st.update(1 / 60, w)
+    assert st.mira[1] > 0                            # ya no mira a la pared
+    assert not w.blocked(*st.target, st.radius)
+    movio = 0.0
+    for _ in range(600):
+        x, y = st.x, st.y
+        st.update(1 / 60, w)
+        movio += math.hypot(st.x - x, st.y - y)
+    assert movio > 150
+
+
+def test_grupo_secreto_son_todos_hombres():
+    from game.secreto import VARIANTES
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools"))
+    from generar_personajes import estudiante
+    assert all(estudiante(v)["peinado"] != "largo" for v in VARIANTES)
+
+
+def test_tigre_es_solido_por_todo_el_cuerpo():
+    tg = Monster(800, 1500, 6, tiger=True)
+    tg.mira = (1.0, 0.0)
+    d, _ = tg.contacto(800 + 64, 1500)               # junto a la cola: antes se atravesaba
+    assert d < tg.alcance(S.PLAYER_RADIUS)
+    d, _ = tg.contacto(800, 1500 + 64)               # de costado el lomo es más delgado
+    assert d > tg.alcance(S.PLAYER_RADIUS)
+    play = PlayScene(app(), seed=3)
+    p = play.player
+    p.x, p.y = 800 + 50, 1500
+    tg.x, tg.y = 800, 1500
+    play._empujon_tigre(tg, *tg.contacto(p.x, p.y))
+    assert tg.contacto(p.x, p.y)[0] >= tg.alcance(p.radius) - 0.5
+
+
+def test_mirar_arriba_y_abajo_en_primera_persona():
+    from game.textures import Suelo
+    cam = Camera(S.WIDTH, S.HEIGHT)
+    cam.primera(800, 1500, 0.0)
+    base = cam.cy
+    cam.primera(800, 1500, 0.0, mirar=S.MIRAR_ARRIBA)
+    assert cam.cy > base and cam.cy % 2 == 0
+    suelo = Suelo(World(app().fonts), cam)
+    surf = pygame.Surface((S.WIDTH, S.HEIGHT))
+    for mirar in (S.MIRAR_ARRIBA, 0, -S.MIRAR_ABAJO):
+        cam.primera(800, 1500, 0.0, mirar=mirar)
+        suelo.draw(surf, cam)
+        cielo, piso = surf.get_at((S.WIDTH // 2, int(cam.cy) - 30)), surf.get_at((S.WIDTH // 2, int(cam.cy) + 120))
+        assert cielo.b > cielo.r and cielo != piso    # arriba del horizonte hay cielo azul
+
+
+def test_criaturas_en_cuatro_vistas():
+    sp = app().sprites
+    for hoja, n in ((sp.monster, 2), (sp.captura, 2), (sp.nota_voz, 2), (sp.tiger, 2), (sp.manchas, 3)):
+        assert set(hoja) == {"frente", "izquierda", "espalda", "derecha"}
+        assert all(len(c) == n for c in hoja.values())
+    assert sp.chais_planchas["frente"][0].get_size() == sp.chais["frente"][0].get_size()
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

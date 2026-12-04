@@ -3,7 +3,6 @@
 Cada sprite está a baja resolución y se escala sin suavizado,
 lo que da el look pixel-art que contrasta con los edificios 3D.
 """
-import math
 import os
 
 import pygame
@@ -36,18 +35,28 @@ def _canvas(w, h):
 # ----------------------------------------------------------------------------
 # Personas: hojas de assets/personajes (las genera tools/generar_personajes.py)
 # ----------------------------------------------------------------------------
-CARPETA_PJ = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets", "personajes")
+ASSETS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets")
+CARPETA_PJ = os.path.join(ASSETS, "personajes")
 VISTAS = ("frente", "izquierda", "espalda", "derecha")
 PASOS = (1, 0, 2, 0)
 
 
-def personaje(nombre):
-    """{vista: [quieto, paso 1, paso 2]} recortado de la hoja del personaje."""
-    hoja = pygame.image.load(os.path.join(CARPETA_PJ, nombre + ".png"))
+def _hoja(ruta, n):
+    hoja = pygame.image.load(ruta)
     if pygame.display.get_surface():
         hoja = hoja.convert_alpha()
-    w, h = hoja.get_width() // 3, hoja.get_height() // 4
-    return {v: [hoja.subsurface((f * w, i * h, w, h)) for f in range(3)] for i, v in enumerate(VISTAS)}
+    w, h = hoja.get_width() // n, hoja.get_height() // 4
+    return {v: [hoja.subsurface((f * w, i * h, w, h)) for f in range(n)] for i, v in enumerate(VISTAS)}
+
+
+def personaje(nombre):
+    """{vista: [quieto, paso 1, paso 2]} recortado de la hoja del personaje."""
+    return _hoja(os.path.join(CARPETA_PJ, nombre + ".png"), 3)
+
+
+def criatura(nombre, n=2):
+    """Monstruos (2 cuadros) y Manchas (3) de assets/criaturas (los genera tools/generar_criaturas.py)."""
+    return _hoja(os.path.join(ASSETS, "criaturas", nombre + ".png"), n)
 
 
 def vista(cam, x, y, mira):
@@ -69,27 +78,8 @@ def a_alto(img, h):
 
 
 # ----------------------------------------------------------------------------
-# Perritos
+# Vaquita
 # ----------------------------------------------------------------------------
-def manchas(frame=0):
-    """Manchas: perrito chiquito blanco con manchas negras."""
-    s = _canvas(18, 13)
-    white, black = (245, 245, 240), (25, 25, 28)
-    leg_off = (0, 1) if frame else (1, 0)
-    for lx, off in ((4, leg_off[0]), (7, leg_off[1]), (11, leg_off[0]), (14, leg_off[1])):
-        pygame.draw.rect(s, white, (lx - 1, 9 - off, 2, 3 + off))
-    pygame.draw.rect(s, white, (3, 5, 12, 5))           # cuerpo
-    pygame.draw.rect(s, black, (6, 5, 3, 3))             # manchas
-    pygame.draw.rect(s, black, (11, 7, 2, 2))
-    pygame.draw.rect(s, white, (13, 1, 5, 5))            # cabeza
-    pygame.draw.rect(s, black, (16, 0, 2, 3))            # oreja negra
-    pygame.draw.rect(s, black, (13, 2, 1, 2))
-    s.set_at((15, 3), OUTLINE)                            # ojo
-    s.set_at((17, 4), OUTLINE)                            # nariz
-    pygame.draw.line(s, white, (2, 5), (0, 2 + frame))   # colita
-    return _outline(s)
-
-
 def vaquita_ghost():
     """Vaquita, con su chompita roja, como recuerdo luminoso."""
     s = _canvas(21, 15)
@@ -132,84 +122,6 @@ def tombstone():
     return _outline(s)
 
 
-# ----------------------------------------------------------------------------
-# Monstruos del rumor
-# ----------------------------------------------------------------------------
-def _chat_bubble(s, cx, cy, r, color):
-    pygame.draw.circle(s, color, (cx, cy), r)
-    pygame.draw.polygon(s, color, [(cx - r + 2, cy + r - 3), (cx - r - 2, cy + r + 3), (cx - r + 6, cy + r - 1)])
-
-
-def monster(frame=0):
-    """Monstruo hecho de globos de chat con rayas de tigre."""
-    s = _canvas(44, 40)
-    bob = 1 if frame else 0
-    for cx, cy, r in ((12, 22, 10), (31, 22, 10), (22, 14 + bob, 12), (22, 27, 11)):
-        _chat_bubble(s, cx, cy, r, S.CHAT)
-    # rayas
-    for x0 in (10, 18, 26, 33):
-        pygame.draw.line(s, (15, 60, 30), (x0, 25), (x0 + 3, 34), 2)
-    # ojos enojados
-    for ex in (16, 27):
-        pygame.draw.circle(s, (255, 255, 255), (ex, 15 + bob), 4)
-        pygame.draw.circle(s, OUTLINE, (ex + 1, 16 + bob), 2)
-    pygame.draw.line(s, OUTLINE, (12, 9 + bob), (19, 12 + bob), 2)
-    pygame.draw.line(s, OUTLINE, (31, 9 + bob), (24, 12 + bob), 2)
-    # boca con dientes
-    pygame.draw.rect(s, (90, 10, 20), (15, 22, 14, 5))
-    for tx in range(16, 29, 3):
-        pygame.draw.polygon(s, (255, 255, 255), [(tx, 22), (tx + 2, 22), (tx + 1, 24)])
-    # patitas
-    pygame.draw.rect(s, S.CHAT_DARK, (13, 36 - bob, 5, 4))
-    pygame.draw.rect(s, S.CHAT_DARK, (26, 36 - (1 - bob), 5, 4))
-    return _outline(s)
-
-
-def _ojos_enojados(s, xs, y):
-    for ex in xs:
-        pygame.draw.circle(s, (255, 255, 255), (ex, y), 4)
-        pygame.draw.circle(s, OUTLINE, (ex + 1, y + 1), 2)
-    pygame.draw.line(s, OUTLINE, (xs[0] - 4, y - 6), (xs[0] + 3, y - 3), 2)
-    pygame.draw.line(s, OUTLINE, (xs[1] + 4, y - 6), (xs[1] - 3, y - 3), 2)
-
-
-def captura(frame=0):
-    """Monstruo captura de pantalla: un celular con el chat del rumor."""
-    s = _canvas(34, 46)
-    bob = 1 if frame else 0
-    gris = (40, 44, 52)
-    pygame.draw.rect(s, gris, (3, 2 + bob, 28, 38), border_radius=5)
-    pygame.draw.rect(s, (225, 245, 225), (6, 7 + bob, 22, 28))
-    pygame.draw.rect(s, S.CHAT, (6, 7 + bob, 22, 5))
-    for i, (x, w) in enumerate(((8, 13), (13, 13))):
-        pygame.draw.rect(s, (190, 240, 170) if i % 2 else (255, 255, 255), (x, 13 + i * 4 + bob, w, 3))
-        pygame.draw.rect(s, (130, 160, 130), (x, 13 + i * 4 + bob, w, 3), 1)
-    pygame.draw.rect(s, (230, 60, 60), (4, bob, 26, 1))
-    _ojos_enojados(s, (12, 22), 26 + bob)
-    pygame.draw.rect(s, (90, 10, 20), (12, 32 + bob, 10, 2))
-    pygame.draw.rect(s, gris, (9, 42 - bob, 5, 4))
-    pygame.draw.rect(s, gris, (20, 42 - (1 - bob), 5, 4))
-    return _outline(s)
-
-
-def nota_voz(frame=0):
-    """Monstruo nota de voz: el audio que todos escuchan en altavoz."""
-    s = _canvas(48, 40)
-    bob = 1 if frame else 0
-    pygame.draw.rect(s, S.CHAT, (2, 6 + bob, 44, 24), border_radius=12)
-    pygame.draw.polygon(s, S.CHAT, [(8, 28 + bob), (3, 35 + bob), (14, 29 + bob)])
-    pygame.draw.circle(s, (255, 255, 255), (12, 18 + bob), 6)
-    pygame.draw.polygon(s, S.CHAT_DARK, [(10, 15 + bob), (10, 21 + bob), (15, 18 + bob)])
-    alturas = (3, 6, 9, 5, 10, 7, 4, 8, 5, 3) if frame else (5, 9, 4, 8, 6, 10, 5, 3, 7, 4)
-    for i, h in enumerate(alturas):
-        x = 21 + i * 2
-        pygame.draw.line(s, (15, 70, 35), (x, 18 + bob - h // 2), (x, 18 + bob + h // 2))
-    _ojos_enojados(s, (20, 36), 3)
-    pygame.draw.rect(s, S.CHAT_DARK, (14, 36 - bob, 5, 4))
-    pygame.draw.rect(s, S.CHAT_DARK, (30, 36 - (1 - bob), 5, 4))
-    return _outline(s)
-
-
 def capibara(frame=0):
     """Final: el capibara que se quedó sin burrita."""
     s = _canvas(30, 19)
@@ -227,37 +139,6 @@ def capibara(frame=0):
     s.set_at((23, 6), OUTLINE)
     s.set_at((28, 7), OUTLINE)
     pygame.draw.line(s, (60, 40, 25), (26, 10), (29, 10))
-    return _outline(s)
-
-
-def tiger(frame=0):
-    """El Tigre: el rumor completamente formado."""
-    s = _canvas(72, 48)
-    body, stripe = (240, 140, 40), (25, 20, 20)
-    leg = 2 if frame else 0
-    for lx, off in ((14, leg), (24, 2 - leg), (44, leg), (54, 2 - leg)):
-        pygame.draw.rect(s, body, (lx, 34 + off, 6, 12 - off))
-    pygame.draw.ellipse(s, body, (8, 18, 52, 22))
-    # cola
-    pygame.draw.line(s, body, (10, 26), (2, 12 + leg), 4)
-    # cabeza
-    pygame.draw.circle(s, body, (58, 18), 13)
-    pygame.draw.polygon(s, body, [(48, 9), (50, 0), (56, 6)])
-    pygame.draw.polygon(s, body, [(62, 6), (68, 0), (69, 10)])
-    pygame.draw.ellipse(s, (250, 240, 220), (52, 20, 16, 9))
-    for ex in (54, 63):
-        pygame.draw.circle(s, S.CHAT, (ex, 15), 3)
-        pygame.draw.circle(s, OUTLINE, (ex, 15), 1)
-    pygame.draw.polygon(s, (255, 255, 255), [(55, 26), (57, 31), (59, 26)])
-    pygame.draw.polygon(s, (255, 255, 255), [(61, 26), (63, 31), (65, 26)])
-    # rayas
-    for x0 in range(16, 56, 7):
-        pygame.draw.line(s, stripe, (x0, 18), (x0 + 4, 30), 3)
-    # globos de chat que lo forman
-    for cx, cy in ((22, 30), (36, 31), (48, 29)):
-        _chat_bubble(s, cx, cy, 5, S.CHAT)
-        for wx in range(-2, 3, 2):
-            pygame.draw.line(s, (255, 255, 255), (cx + wx, cy - 2), (cx + wx, cy + 1))
     return _outline(s)
 
 
@@ -309,27 +190,9 @@ def source_doc(name):
     return _outline(s)
 
 
-def tree(variant=0):
-    s = _canvas(26, 34)
-    pygame.draw.rect(s, (110, 80, 50), (11, 20, 4, 14))
-    greens = [(60, 110, 60), (75, 130, 65), (95, 150, 75)]
-    if variant % 2:
-        pygame.draw.polygon(s, greens[0], [(13, 0), (25, 24), (1, 24)])
-        pygame.draw.polygon(s, greens[1], [(13, 4), (22, 22), (4, 22)])
-    else:
-        pygame.draw.circle(s, greens[0], (13, 13), 12)
-        pygame.draw.circle(s, greens[1], (10, 10), 7)
-        pygame.draw.circle(s, greens[2], (16, 9), 5)
-    return _outline(s)
-
-
-def palm():
-    s = _canvas(26, 40)
-    pygame.draw.rect(s, (130, 100, 65), (12, 10, 3, 30))
-    for ang in range(0, 360, 60):
-        a = math.radians(ang)
-        pygame.draw.line(s, (70, 130, 60), (13, 10), (13 + 12 * math.cos(a), 10 + 7 * math.sin(a)), 3)
-    return _outline(s)
+def decoracion(nombre):
+    img = pygame.image.load(os.path.join(ASSETS, "decoracion", nombre + ".png"))
+    return img.convert_alpha() if pygame.display.get_surface() else img
 
 
 class SpriteBank:
@@ -337,6 +200,8 @@ class SpriteBank:
 
     def __init__(self):
         self.chais = personaje("chais")
+        self.chais_planchas = personaje("chais_planchas")
+        self.mano_fp = pygame.image.load(os.path.join(ASSETS, "criaturas", "mano_fp.png"))
         self.students = [personaje(f"estudiante_{v:02d}") for v in range(12)]
         self.scientist = personaje("cientifico")
         self.willy = personaje("willy")
@@ -345,20 +210,20 @@ class SpriteBank:
         self.comedor = [personaje(n) for n in ("comedor_senor_0", "comedor_senora", "comedor_senor_1")]
         self.secretaria = personaje("secretaria")
         self.montoya = personaje("montoya")
-        self.manchas = [manchas(0), manchas(1)]
+        self.manchas = criatura("manchas", 3)
         self.vaquita = vaquita_ghost()
         self.tombstone = tombstone()
-        self.monster = [monster(0), monster(1)]
-        self.captura = [captura(0), captura(1)]
-        self.nota_voz = [nota_voz(0), nota_voz(1)]
+        self.monster = criatura("audio")
+        self.captura = criatura("captura")
+        self.nota_voz = criatura("voz")
         self.capibara = [capibara(0), capibara(1)]
-        self.tiger = [tiger(0), tiger(1)]
+        self.tiger = criatura("tigre")
         self.heyfit = heyfit()
         self.plancha_pack = plancha_pack()
         self.plancha = plancha_projectile()
         self.sources = {k: source_doc(k) for k in SOURCE_COLORS}
-        self.trees = [tree(0), tree(1)]
-        self.palm = palm()
+        self.trees = [decoracion("arbol_0"), decoracion("arbol_1")]
+        self.palm = decoracion("palmera")
 
     @staticmethod
     def flipped(img, flip):

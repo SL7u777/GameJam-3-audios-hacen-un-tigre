@@ -66,11 +66,13 @@ class Camera:
         self.y = ty + S.CAM_BACK
         self.z = S.CAM_HEIGHT
 
-    def primera(self, x, y, yaw, z=S.OJO):
-        """Cámara en los ojos de Chais; el horizonte va algo arriba del centro."""
+    def primera(self, x, y, yaw, z=S.OJO, mirar=0.0):
+        """Cámara en los ojos de Chais; el horizonte va algo arriba del centro.
+        Mirar arriba/abajo corre el horizonte (cizalla vertical, como los FPS clásicos):
+        así el suelo y las paredes siguen derechos."""
         self.fp = True
         self.zk = S.ALTURA_FP
-        self.cy = self.h * S.HORIZONTE
+        self.cy = 2 * round((self.h * S.HORIZONTE + mirar) / 2)
         self._orientar(yaw, 0.0)
         self.x, self.y, self.z = x, y, z
         self.tx, self.ty = x + self.fx * 400, y + self.fy * 400
@@ -221,7 +223,7 @@ def draw_poly(surf, cam, pts3d, color, outline=None):
     if len(pts) >= 3:
         pygame.draw.polygon(surf, color, pts)
         if outline:
-            pygame.draw.polygon(surf, outline, pts, 1)
+            pygame.draw.polygon(surf, outline, pts, 2)
     return pts
 
 
@@ -372,7 +374,7 @@ def _cara_tex(surf, cam, quad, color, line, tex, a, b, z0, z1):
     pts = draw_poly(surf, cam, quad, color)
     tex_muro(surf, cam, tex, a, b, z0, z1)
     if line and len(pts) > 2:
-        pygame.draw.polygon(surf, line, pts, 1)
+        pygame.draw.polygon(surf, line, pts, 2)
 
 
 def draw_box(surf, cam, x0, y0, x1, y1, h, color, top=None, z0=0.0, south_decor=None,
@@ -384,7 +386,7 @@ def draw_box(surf, cam, x0, y0, x1, y1, h, color, top=None, z0=0.0, south_decor=
     opcionales para la cara sur y el techo; lados = (norte, oeste, este)
     reemplaza a side_decor en primera persona.
     """
-    line = shade(color, 0.55) if outline else None
+    line = shade(color, 0.3) if outline else None
     z1 = z0 + h
     lados = lados if cam.fp else None
     # cara oeste (iluminada) / este (en sombra), según de qué lado está la cámara
@@ -412,7 +414,7 @@ def draw_box(surf, cam, x0, y0, x1, y1, h, color, top=None, z0=0.0, south_decor=
         elif tex is not None:
             tex_plane(surf, cam, tex, (x0, y1, z0), (x1, y1, z0), (x0, y1, z1))
         if line and len(pts) > 2:
-            pygame.draw.polygon(surf, line, pts, 1)
+            pygame.draw.polygon(surf, line, pts, 2)
         if south_decor:
             south_decor(surf, cam)
     elif cam.y < y0:
@@ -429,7 +431,7 @@ def draw_box(surf, cam, x0, y0, x1, y1, h, color, top=None, z0=0.0, south_decor=
     if tex_top is not None:
         tex_plane(surf, cam, tex_top, (x0, y1, z1), (x1, y1, z1), (x0, y0, z1))
     if line and len(pts) > 2:
-        pygame.draw.polygon(surf, line, pts, 1)
+        pygame.draw.polygon(surf, line, pts, 2)
 
 
 def windows_south(surf, cam, x0, x1, y, z0, z1, cols, rows, color, pad=0.18):

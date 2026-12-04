@@ -12,6 +12,7 @@ from .entities import Student
 
 CENTRO = (910, 1700)          # jardín detrás de la Biblioteca
 RADIO_HABLA = 450
+VARIANTES = (2, 3, 5, 9, 11)  # todos hombres: estudiantes de pelo corto
 
 
 class Secreto:
@@ -20,8 +21,8 @@ class Secreto:
         self.estado = "nervioso"         # nervioso -> ayudados -> regalo
         self.alumnos = []
         puestos = [(0, -28), (-72, -24), (72, -24), (-36, 16), (36, 16)]
-        for i, (nombre, (dx, dy)) in enumerate(zip(C.CLASE, puestos)):
-            s = Student(CENTRO[0] + dx, CENTRO[1] + dy, (i * 5 + 2) % 12, play.rnd)
+        for nombre, (dx, dy), v in zip(C.CLASE, puestos, VARIANTES):
+            s = Student(CENTRO[0] + dx, CENTRO[1] + dy, v, play.rnd)
             s.nombre = nombre
             s.mira = (-dx, -dy)
             self.alumnos.append(s)

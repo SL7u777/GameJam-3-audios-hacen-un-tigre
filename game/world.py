@@ -7,6 +7,7 @@ Coliseo, y termina en el Rectorado frente a la puerta principal.
 
 Las medidas no son exactas: es un mapa de videojuego, no un plano.
 """
+import colorsys
 import math
 import random
 from dataclasses import dataclass, field
@@ -67,6 +68,12 @@ class Building:
     @property
     def center(self):
         return ((self.x0 + self.x1) / 2, (self.y0 + self.y1) / 2)
+
+
+def _vivo(c, sat=1.35, luz=1.05):
+    """Colores de edificio más saturados y claros (paleta anime)."""
+    h, s, v = colorsys.rgb_to_hsv(*(x / 255 for x in c))
+    return tuple(int(x * 255) for x in colorsys.hsv_to_rgb(h, min(1, s * sat), min(1, v * luz)))
 
 
 def _buildings():
@@ -172,6 +179,8 @@ class World:
 
     def __init__(self, fonts):
         self.buildings = _buildings()
+        for b in self.buildings:
+            b.color = _vivo(b.color)
         self.solids = [b for b in self.buildings if b.solid]
         self.fonts = fonts
         self._text_cache = {}

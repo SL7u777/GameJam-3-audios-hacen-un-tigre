@@ -40,7 +40,7 @@ tiene que juntar las tres **fuentes oficiales** (ENFEN, SENAMHI e INDECI) y desm
 | E | Hablar, recoger, subir a la Burrita |
 | Q | Difundir la verdad: onda que desmiente a todos alrededor (1 carga por cada fuente oficial) |
 | M / TAB | Mapa grande 2D |
-| V | Primera / tercera persona. En primera persona el mouse mira, W/S avanzan, A/D van de costado, las flechas también giran y la plancha sale hacia la mira |
+| V | Primera / tercera persona. En primera persona el mouse mira (a los lados y también arriba y abajo), W/S avanzan, A/D van de costado, las flechas también giran y la plancha sale hacia la mira |
 | P / ESC | Pausa (en pausa, M vuelve al menú) |
 | F11 | Pantalla completa |
 | − / + | Bajar / subir volumen (en cualquier pantalla) |
@@ -63,15 +63,16 @@ tiene que juntar las tres **fuentes oficiales** (ENFEN, SENAMHI e INDECI) y desm
 
 - **3D en perspectiva** hecho con un **motor 3D por software** propio (`game/engine3d.py`): proyección con cámara inclinada, recorte contra el plano cercano y algoritmo del pintor. No necesita OpenGL.
 - **Minimapa 2D** del campus siguiendo la ruta real (Ciencias → Estadio → FIEECS → Biblioteca → Coliseo → Rectorado).
-- **Personajes pixel-art estilo anime** en 4 vistas (frente, espalda, izquierda, derecha) con 3 cuadros de caminata, como sprites tipo *billboard* dentro del mundo 3D. La vista se elige según hacia dónde camina cada uno respecto a la cámara (también en primera persona). Las hojas de `assets/personajes` se generan con `python tools/generar_personajes.py` (sombreado por tonos con normales de esfera y cilindro, contorno de 1 px).
+- **Personajes pixel-art estilo anime** en 4 vistas (frente, espalda, izquierda, derecha) con 3 cuadros de caminata, como sprites tipo *billboard* dentro del mundo 3D. La vista se elige según hacia dónde camina cada uno respecto a la cámara (también en primera persona). Las hojas de `assets/personajes` se generan con `python tools/generar_personajes.py` (sombreado por tonos con normales de esfera y cilindro, contorno de 1 px). Cuando Chais tiene planchas se le ven en la mano. Los monstruos (también en 4 vistas), Manchas (4 vistas y caminata), la mano de primera persona y los árboles salen de `python tools/generar_criaturas.py`.
 - **Paleta**: guinda UNI, gris de Lima y **verde chat** para todo lo que es rumor (globos, monstruos, el Tigre). La lluvia en pantalla aumenta con la cantidad de creyentes: es una lluvia de pánico, no la del clima real.
 - Fachadas reconocibles: el **Pabellón R** con su letrero, el **Rectorado** con sus franjas rojas y crema, el Coliseo, la Burrita blanca, roja y amarilla, y los cerros detrás del campus.
+- **Mundo estilo anime**: colores planos sin grano, contornos de 2 px, sombras de borde nítido teñidas de azul, ventanas que reflejan el cielo con brillos diagonales, edificios con colores más vivos y cielo celeste con nubes. El grano se puede volver a activar con `GRANO` en `settings.py`.
 - **Texturas procedurales** generadas con numpy: el suelo es una sola textura del campus (pistas, cruces peatonales, pista atlética, adoquín del Rectorado) dibujada en perspectiva fila por fila, como el «modo 7» de las consolas de 16 bits. Las fachadas y los techos llevan su propia textura (ventanas, ladrillo, concreto manchado, tanques de agua) pegada por franjas en perspectiva (`game/textures.py`, `tex_plane` en `engine3d.py`).
 - **Luz y sombras horneadas**: una sola dirección de luz (`LUZ_DX`, `LUZ_DY` en `settings.py`) decide las sombras de edificios, casetas, tanques y árboles, que se dibujan una vez dentro de la textura del suelo y de cada techo (polígono de sombra + desenfoque de caja con numpy), así que no cuestan nada por frame. Las caras laterales se iluminan según esa luz y llevan ventanas, zócalo y cornisa. Las azoteas tienen parapeto, caseta de escalera, tanques negros, aires acondicionados y tragaluces; las pistas tienen huellas de llantas, parches, rajaduras y buzones.
 - **Recorte a pantalla**: los polígonos que casi tocan el plano cercano se recortan al rectángulo de la pantalla (Sutherland-Hodgman) antes de rellenarlos, y los edificios que no caen en pantalla no se dibujan.
-- **Primera persona** (tecla V): la misma cámara gira con Chais a la altura de los ojos. El suelo sigue siendo el «modo 7», ahora girado (cada píxel bajo el horizonte se calcula con numpy a partir de su distancia y su costado), con cielo gris de Lima y bruma en el horizonte. Las fachadas se texturizan por columnas, como en los juegos de rayos de los 90, el algoritmo del pintor ordena por distancia y los edificios se estiran hacia arriba porque la escala del mapa está pensada para la vista de arriba. Adentro de los cuartos se mantiene la cámara fija.
+- **Primera persona** (tecla V): la misma cámara gira con Chais a la altura de los ojos. El suelo sigue siendo el «modo 7», ahora girado (cada píxel bajo el horizonte se calcula con numpy a partir de su distancia y su costado), con cielo celeste con nubes y bruma en el horizonte. Para mirar arriba y abajo se corre el horizonte (cizalla vertical, como los FPS clásicos): el cielo y el suelo se precalculan una vez para todo el rango y en cada cuadro sólo se recorta la parte visible. Las fachadas se texturizan por columnas, como en los juegos de rayos de los 90, el algoritmo del pintor ordena por distancia y los edificios se estiran hacia arriba porque la escala del mapa está pensada para la vista de arriba. Adentro de los cuartos se mantiene la cámara fija.
 - **Interiores en corte** (`game/interiores.py`): cada cuarto es un espacio aparte con el mismo motor 3D y cámara fija, la pared sur baja como en una casa de muñecas para ver adentro, piso horneado con baldosas, parquet o alfombra y sombras de los muebles con la misma luz del campus. La entrada y la salida usan un fundido a negro.
-- **Texturas en PNG** (`assets/texturas`): pasto, asfalto, tierra, vereda, adoquín, concreto, ladrillo y techo se cargan con `pygame.image.load` y se repiten en mosaico, igual que la textura `crate.png` de los ejemplos de clase. Las de concreto, ladrillo y techo se usan como mapa de detalle y se tiñen con el color de cada edificio. Se generan con `python tools/generar_texturas.py` (mosaicos sin costura con ruido periódico) y se pueden reemplazar por PNG dibujados a mano; si falta alguna, el juego la genera al iniciar.
+- **Texturas en PNG** (`assets/texturas`): pasto, asfalto, tierra, vereda, adoquín, concreto, ladrillo y techo se cargan con `pygame.image.load` y se repiten en mosaico, igual que la textura `crate.png` de los ejemplos de clase. Las de concreto, ladrillo y techo se usan como mapa de detalle y se tiñen con el color de cada edificio. Se generan con `python tools/generar_texturas.py` (mosaicos planos estilo cel, sin costura) y se pueden reemplazar por PNG dibujados a mano; si falta alguna, el juego la genera al iniciar.
 - **Sonidos sintetizados** al cargar el juego, sin archivos de audio.
 - **Música por fases** (`game/musica.py`): si hay archivos en `assets/musica` (`titulo`, `fase1`, `fase2`, `fase3`) se usan esos; si no, se sintetiza un loop chiptune que se acelera a la 1:00 y a las 2:00 pm.
 - **Música retro con melodías propias** (`game/chip.py`, `game/canciones.py`): un sintetizador de 4 canales como las consolas de 8 bits (dos pulsos, triángulo escalonado y ruido LFSR). Las canciones son datos (acordes + melodía en semicorcheas). Suena un tema cuando el Tigre está cerca, otro con el Hey Fit dorado, y a las 2:30 pm un aviso y la versión rápida («¡apúrate!»). `python tools/generar_canciones.py` exporta las candidatas a WAV.
@@ -95,7 +96,7 @@ game/
   settings.py        Constantes y balance (velocidades, tiempos, colores)
   engine3d.py        Mini motor 3D: cámara, proyección, recorte, cajas, billboards
   world.py           Mapa del campus: edificios, pistas, ruta, colisiones, fachadas
-  sprites.py         Hojas de personajes y vista según la cámara; Manchas, monstruos y Tigre por código
+  sprites.py         Hojas de personajes, monstruos y Manchas, y vista según la cámara
   entities.py        Player, Student, Monster, Plancha, Pickup, Manchas, Burrita
   rumor.py           Sistema del rumor: contagio, audios reenviados, fusión en monstruos
   eventos.py         Cola del comedor, llegada de la burra y entrevista de Montoya
@@ -115,6 +116,7 @@ tests/test_core.py   Pruebas automáticas (incluye un bot que juega partidas com
 tools/screenshots.py Genera capturas de todas las escenas sin abrir ventana
 tools/generar_texturas.py   Genera las texturas PNG sin costura
 tools/generar_personajes.py Genera las hojas de personajes (4 vistas x 3 cuadros)
+tools/generar_criaturas.py  Genera monstruos, Manchas, la mano de primera persona y los árboles
 tools/generar_canciones.py  Exporta las canciones candidatas a WAV
 ```
 

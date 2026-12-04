@@ -1,4 +1,4 @@
-"""Genera las texturas PNG de assets/texturas (mosaicos que se repiten sin costura).
+"""Genera las texturas PNG de assets/texturas: mosaicos planos estilo cel que se repiten sin costura.
 
 Uso:  python tools/generar_texturas.py
 Se pueden reemplazar por PNG dibujados a mano con el mismo nombre.
@@ -11,128 +11,86 @@ import pygame
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SALIDA = os.path.join(RAIZ, "assets", "texturas")
-rng = np.random.default_rng(2026)
+rng = np.random.default_rng(7)
 
 
-def ruido(n, celdas, octavas=3):
-    """Ruido de valor periódico: el borde derecho empalma con el izquierdo."""
-    total = np.zeros((n, n), np.float32)
-    amp, suma = 1.0, 0.0
-    for _ in range(octavas):
-        g = rng.random((celdas, celdas)).astype(np.float32)
-        x = np.arange(n) * celdas / n
-        i0 = x.astype(int) % celdas
-        i1 = (i0 + 1) % celdas
-        t = x - np.floor(x)
-        t = t * t * (3 - 2 * t)
-        fila0 = g[i0][:, i0] * (1 - t)[None, :] + g[i0][:, i1] * t[None, :]
-        fila1 = g[i1][:, i0] * (1 - t)[None, :] + g[i1][:, i1] * t[None, :]
-        total += amp * (fila0 * (1 - t)[:, None] + fila1 * t[:, None])
-        suma += amp
-        amp *= 0.5
-        celdas *= 2
-    return total / suma - 0.5
+def lienzo(n, color):
+    a = np.empty((n, n, 3), np.float32)
+    a[:] = color
+    return a
 
 
-def color(base, n, var=0.15, celdas=4):
-    arr = np.empty((n, n, 3), np.float32)
-    arr[:] = base
-    arr *= (1 + var * 2 * ruido(n, celdas))[..., None]
-    return arr
-
-
-def guardar(nombre, arr):
-    surf = pygame.surfarray.make_surface(np.clip(arr, 0, 255).astype(np.uint8))
-    pygame.image.save(surf, os.path.join(SALIDA, nombre + ".png"))
+def guardar(nombre, a):
+    pygame.image.save(pygame.surfarray.make_surface(np.clip(a, 0, 255).astype(np.uint8)),
+                      os.path.join(SALIDA, nombre + ".png"))
     print("ok", nombre)
 
 
-def pasto(n=64):
-    a = color((104, 146, 76), n, 0.18, 4)
-    for _ in range(420):
-        x, y = rng.integers(0, n, 2)
-        largo = int(rng.integers(2, 5))
-        k = rng.choice([0.72, 0.82, 1.18, 1.3])
-        for j in range(largo):
-            a[x % n, (y - j) % n] *= k
+def motitas(a, colores, cuantas, forma):
+    """Pinceladas de pocos píxeles (matas de pasto, piedritas) que dan detalle sin ensuciar el color."""
+    n = a.shape[0]
+    for _ in range(cuantas):
+        x, y = int(rng.integers(n)), int(rng.integers(n))
+        c = colores[int(rng.integers(len(colores)))]
+        for dx, dy in forma:
+            a[(x + dx) % n, (y + dy) % n] = c
+
+
+def pasto():
+    a = lienzo(64, (112, 176, 84))
+    motitas(a, [(88, 150, 66)], 70, ((0, 0), (1, -1), (2, 0)))
+    motitas(a, [(138, 198, 100)], 45, ((0, 0), (1, -1)))
+    motitas(a, [(250, 240, 170), (250, 250, 250)], 3, ((0, 0),))
     return a
 
 
-def asfalto(n=64):
-    a = color((92, 92, 96), n, 0.10, 4)
-    piedra = rng.random((n, n))
-    a[piedra < 0.05] *= 1.2
-    a[piedra > 0.96] *= 0.82
+def asfalto():
+    a = lienzo(64, (96, 100, 112))
+    motitas(a, [(110, 114, 128)], 40, ((0, 0),))
+    motitas(a, [(84, 88, 98)], 30, ((0, 0), (1, 0)))
     return a
 
 
-def tierra(n=64):
-    a = color((201, 189, 162), n, 0.10, 3)
-    for _ in range(70):
-        x, y = rng.integers(0, n, 2)
-        k = rng.choice([0.78, 0.86, 1.12])
-        for dx, dy in ((0, 0), (1, 0), (0, 1)):
-            a[(x + dx) % n, (y + dy) % n] *= k
+def tierra():
+    a = lienzo(64, (214, 194, 152))
+    motitas(a, [(190, 168, 128)], 30, ((0, 0), (1, 0), (0, 1)))
+    motitas(a, [(230, 214, 178)], 25, ((0, 0),))
     return a
 
 
-def vereda(n=64):
-    a = color((212, 206, 194), n, 0.06, 4)
-    for lx in range(0, n, 32):
-        for ly in range(0, n, 32):
-            a[lx:lx + 32, ly:ly + 32] *= rng.uniform(0.94, 1.05)
-    a[::32, :] *= 0.78
-    a[:, ::32] *= 0.78
+def baldosas(n, lado, base, junta, luz):
+    a = lienzo(n, base)
+    for x in range(n):
+        for y in range(n):
+            if x % lado == lado - 1 or y % lado == lado - 1:
+                a[x, y] = junta
+            elif x % lado == 0 or y % lado == 0:
+                a[x, y] = luz
     return a
 
 
-def adoquin(n=64):
-    a = np.empty((n, n, 3), np.float32)
-    a[:] = (140, 50, 46)
-    for fila in range(0, n, 8):
-        off = 0 if (fila // 8) % 2 == 0 else 8
-        for col in range(-16, n, 16):
-            x0 = col + off
-            tono = np.array((172, 64, 56)) * rng.uniform(0.88, 1.1)
-            for x in range(x0 + 1, x0 + 15):
-                a[x % n, fila + 1:fila + 7] = tono
-    a *= (1 + 0.1 * ruido(n, 8))[..., None]
-    return a
-
-
-def concreto(n=64):
-    a = color((200, 198, 192), n, 0.06, 4)
-    a *= (1 + 0.08 * ruido(n, 16, 2))[..., None]
-    for x in rng.integers(0, n, 5):
-        largo = int(rng.integers(10, 40))
-        a[x, :largo] *= np.linspace(0.86, 1.0, largo)[:, None]
-    a[:, 31] *= 0.93
-    return a
-
-
-def ladrillo(n=48):
-    a = np.empty((n, n, 3), np.float32)
-    a[:] = (205, 196, 182)
-    for fila in range(0, n, 6):
-        off = 0 if (fila // 6) % 2 == 0 else 6
-        for col in range(-12, n, 12):
-            tono = np.array((168, 92, 68)) * rng.uniform(0.85, 1.12)
-            for x in range(col + off + 1, col + off + 12):
-                a[x % n, fila + 1:fila + 6] = tono
-    a *= (1 + 0.08 * ruido(n, 6))[..., None]
-    return a
-
-
-def techo(n=64):
-    a = color((190, 188, 184), n, 0.06, 4)
-    grava = rng.random((n, n))
-    a[grava < 0.12] *= 0.85
-    a[grava > 0.9] *= 1.1
+def ladrillos(n, w, h, base, junta, luz):
+    a = lienzo(n, base)
+    for y in range(n):
+        fila = y // h
+        for x in range(n):
+            xx = (x + (w // 2 if fila % 2 else 0)) % n
+            if y % h == h - 1 or xx % w == w - 1:
+                a[x, y] = junta
+            elif y % h == 0:
+                a[x, y] = luz
     return a
 
 
 if __name__ == "__main__":
+    pygame.init()
     os.makedirs(SALIDA, exist_ok=True)
-    for f in (pasto, asfalto, tierra, vereda, adoquin, concreto, ladrillo, techo):
-        guardar(f.__name__, f())
+    guardar("pasto", pasto())
+    guardar("asfalto", asfalto())
+    guardar("tierra", tierra())
+    guardar("vereda", baldosas(64, 16, (224, 218, 206), (190, 184, 172), (236, 232, 222)))
+    guardar("adoquin", ladrillos(64, 16, 8, (190, 82, 66), (150, 60, 50), (212, 106, 88)))
+    guardar("concreto", lienzo(64, (200, 200, 200)))
+    guardar("techo", lienzo(64, (200, 200, 200)))
+    guardar("ladrillo", ladrillos(48, 12, 6, (196, 196, 196), (236, 236, 236), (214, 214, 214)))
     sys.exit(0)
