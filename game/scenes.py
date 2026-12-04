@@ -8,6 +8,7 @@ from . import content as C
 from . import settings as S
 from . import ui
 from .engine3d import Camera, ordenar_pintor
+from .secreto import VARIANTES
 from .sprites import a_alto, caminando
 from .world import World, point_on_route, route_length
 
@@ -326,7 +327,7 @@ class EndScene(Scene):
         puestos = [(-62, 140), (88, 126), (178, 140), (268, 128), (358, 142)]
         for i, (nombre, (dx, y)) in enumerate(zip(C.CLASE, puestos)):
             salto = abs(math.sin(self.t * 5 + i * 1.3)) * 10
-            img = a_alto(caminando(sp.students[(i * 5 + 2) % 12]["frente"], self.t + i / 4), 110)
+            img = a_alto(caminando(sp.students[VARIANTES[i]]["frente"], self.t + i / 4), 110)
             x = S.WIDTH // 2 + 120 + dx
             surf.blit(img, (x, y - salto))
             ui.text(surf, f, nombre, (x + 32, y - salto - 2), 13, (220, 255, 220), True, "midbottom")
