@@ -177,8 +177,11 @@ def draw_hud(surf, play, fonts):
 
     # ---- objetivo ---------------------------------------------------------
     obj, _ = play.objective()
-    ui.panel(surf, (12, S.HEIGHT - 52, 560, 40))
-    ui.text(surf, fonts, "Objetivo: " + obj, (24, S.HEIGHT - 44), 17, (255, 240, 200), True)
+    txt, tope = "Objetivo: " + obj, S.WIDTH - 185 - 36          # el panel crece con el texto sin tocar el minimapa
+    size = next((t for t in (17, 15, 13) if fonts.get(t, True).size(txt)[0] + 24 <= tope), 13)
+    ancho = min(tope, max(560, fonts.get(size, True).size(txt)[0] + 24))
+    ui.panel(surf, (12, S.HEIGHT - 52, ancho, 40))
+    ui.text(surf, fonts, txt, (24, S.HEIGHT - 32), size, (255, 240, 200), True, "midleft")
 
     # ---- minimapa -----------------------------------------------------------
     play.map_renderer.draw(surf, play, (S.WIDTH - 185, S.HEIGHT - 372, 170, 357))

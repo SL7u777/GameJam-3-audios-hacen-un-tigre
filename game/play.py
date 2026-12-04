@@ -120,7 +120,7 @@ class PlayScene:
             return "¡Lleva las 3 fuentes al RECTORADO!", GOAL
         if p.ammo <= 0:
             return self.recarga()
-        where = {"ENFEN": "profe del sombrero (Biblioteca)", "SENAMHI": "Estadio UNI",
+        where = {"ENFEN": "Biblioteca", "SENAMHI": "Estadio UNI",
                  "INDECI": "Coliseo"}
         pos = self.source_positions()
         ready = [n for n in missing if self.unlocked(n)]
@@ -415,8 +415,8 @@ class PlayScene:
         self._elegir_musica(frac)
         for name in ("ENFEN", "INDECI"):
             if before < self.unlock_time(name) <= self.time:
-                place = "el profe del sombrero (Biblioteca)" if name == "ENFEN" else "el Coliseo"
-                self.toast(f"{self.unlock_clock(name)} — ¡{name} publicó su comunicado oficial! Búscalo en {place}.",
+                place = "frente a la Biblioteca" if name == "ENFEN" else "en el Coliseo"
+                self.toast(f"{self.unlock_clock(name)} — ¡{name} publicó su comunicado oficial! Búscalo {place}.",
                            5, (200, 230, 255))
                 self.audio.play("source")
                 self.hint = (name, 8.0)
