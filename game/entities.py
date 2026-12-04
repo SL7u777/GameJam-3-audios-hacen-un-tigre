@@ -24,6 +24,8 @@ class Entity:
         self.speech_t = 0.0
         self.anim_t = random.random()
         self.flip = False
+        self.mira = (0.0, 1.0)       # hacia dónde mira (elige la vista del sprite)
+        self.andando = False
 
     def say(self, text, kind="normal", dur=2.2):
         self.speech = (text, kind)
@@ -38,6 +40,10 @@ class Entity:
     @property
     def frame(self):
         return int(self.anim_t * 6) % 2
+
+    @property
+    def paso(self):
+        return (1, 0, 2, 0)[int(self.anim_t * 8) % 4] if self.andando else 0
 
 
 # ----------------------------------------------------------------------------
@@ -74,16 +80,14 @@ class Player(Entity):
         self.sacrificio_t = max(0.0, self.sacrificio_t - dt)
         if self.riding:
             self.x, self.y = self.riding.x, self.riding.y
-            self.moving = False
+            self.moving = self.andando = False
             return
         mx, my = move
-        self.moving = bool(mx or my)
+        self.moving = self.andando = bool(mx or my)
         if self.moving:
             n = math.hypot(mx, my)
             mx, my = mx / n, my / n
-            self.facing = (mx, my)
-            if mx:
-                self.flip = mx < 0
+            self.facing = self.mira = (mx, my)
             mult = S.DORADO_VEL if self.dorado > 0 else (S.HEYFIT_BOOST_MULT if self.boost_t > 0 else 1.0)
             speed = S.PLAYER_SPEED * mult * self.lento
             self.x, self.y = world.move(self.x, self.y, mx * speed * dt, my * speed * dt, self.radius)
@@ -133,6 +137,7 @@ class Student(Entity):
 
     def update(self, dt, world):
         self.tick_speech(dt)
+        self.andando = False
         if self.immune > 0:
             self.immune -= dt
             if self.immune <= 0 and self.state == CURED:
@@ -165,7 +170,8 @@ class Student(Entity):
         nx, ny = world.move(self.x, self.y, dx / d * speed * dt, dy / d * speed * dt, self.radius)
         if (nx, ny) == (self.x, self.y) and self.state != BELIEVER:
             self.target = (self.x, self.y)          # chocó: elegir otro destino
-        self.flip = dx < 0
+        self.mira = (dx / d, dy / d)
+        self.andando = (nx, ny) != (self.x, self.y)
         self.x, self.y = nx, ny
         self.anim_t += dt
 

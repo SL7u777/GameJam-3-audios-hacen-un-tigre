@@ -4,6 +4,7 @@
 """
 import math
 import os
+import random
 import sys
 
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
@@ -605,14 +606,6 @@ def test_bot_full_game_runs_to_an_end():
     play.draw(app().screen)
 
 
-if __name__ == "__main__":
-    for name, fn in list(globals().items()):
-        if name.startswith("test_"):
-            fn()
-            print("OK ", name)
-    pygame.quit()
-
-
 def test_copiadora_no_gasta_espera_si_estas_lleno():
     play = _empty_play()
     p = play.player
@@ -654,3 +647,43 @@ def test_sin_planchas_la_flecha_lleva_a_recargar():
     assert play.objective()[1] == GOAL               # con las 3 fuentes manda el rectorado
     p.sources, p.ammo = set(), 5
     assert not play.objective()[0].startswith("¡Sin planchas!")
+
+
+def test_personajes_cuatro_vistas_y_pasos():
+    sp = app().sprites
+    todos = [sp.chais, sp.scientist, sp.willy, sp.rector, sp.profe, sp.secretaria, sp.montoya] + sp.students + sp.senoras
+    tam = sp.chais["frente"][0].get_size()
+    for pj in todos:
+        assert list(pj) == ["frente", "izquierda", "espalda", "derecha"]
+        assert all(len(c) == 3 and all(f.get_size() == tam for f in c) for c in pj.values())
+    st = Student(0, 0, 3, random.Random(1))
+    assert st.paso == 0
+    st.andando = True
+    pasos = set()
+    for k in range(4):
+        st.anim_t = k / 8 + 0.01
+        pasos.add(st.paso)
+    assert pasos == {0, 1, 2}
+
+
+def test_vista_segun_camara():
+    from game.sprites import vista
+    cam = Camera(S.WIDTH, S.HEIGHT)
+    cam.look_at(800, 1500)
+    for mira, esperada in (((0, 1), "frente"), ((0, -1), "espalda"), ((1, 0), "derecha"), ((-1, 0), "izquierda")):
+        assert vista(cam, 900, 1400, mira) == esperada
+    cam.primera(0, 0, 0.0)                     # mirando al norte; el personaje está adelante
+    assert vista(cam, 0, -100, (0, 1)) == "frente"
+    assert vista(cam, 0, -100, (0, -1)) == "espalda"
+    assert vista(cam, 0, -100, (1, 0)) == "derecha"
+    cam.primera(0, 0, math.pi / 2)             # mirando al este: si camina al norte va hacia la izquierda
+    assert vista(cam, 100, 0, (0, -1)) == "izquierda"
+    assert vista(cam, 100, 0, (-1, 0)) == "frente"
+
+
+if __name__ == "__main__":
+    for name, fn in list(globals().items()):
+        if name.startswith("test_"):
+            fn()
+            print("OK ", name)
+    pygame.quit()

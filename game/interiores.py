@@ -137,9 +137,9 @@ class Cuarto:
     def pintar_piso(self, s, rect, P):
         _baldosas(s, rect, 40, (196, 192, 184), (190, 186, 178), P, (176, 172, 165))
 
-    def persona(self, x, y, variante=None, img=None, nombre=None, flip=False):
+    def persona(self, x, y, variante=None, img=None, nombre=None, mira=(0.0, 1.0)):
         g = Student(x, y, int(self.rng.integers(12)) if variante is None else variante, self.play.rnd)
-        g.img, g.nombre, g.flip = img, nombre, flip
+        g.img, g.nombre, g.mira = img, nombre, mira
         self.gente.append(g)
         return g
 
@@ -298,7 +298,7 @@ class Aula(Cuarto):
                 sitios.append((x, y - 3))
         ocupados = [0, 2, 3, 6, 7, 8, 10, 11, 13]
         for i in ocupados:
-            self.persona(*sitios[i], flip=bool(i % 2))
+            self.persona(*sitios[i], mira=(0.0, -1.0))
         self.audio = self.gente[1 + ocupados.index(7)]
         self.tres = [self.gente[1 + ocupados.index(i)] for i in (3, 6, 13)]
         # al creerse el rumor caminan por el pasillo hasta juntarse frente a la pizarra
@@ -330,7 +330,7 @@ class Aula(Cuarto):
             creen = [g for g in self.tres if g.state == BELIEVER]
             for g in creen:
                 ruta = self.rutas[id(g)]
-                g.moving = bool(ruta)
+                g.andando = bool(ruta)
                 if not ruta:
                     continue
                 tx, ty = ruta[0]
@@ -342,7 +342,7 @@ class Aula(Cuarto):
                     ruta.pop(0)
                 else:
                     g.x, g.y = g.x + dx / d * paso, g.y + dy / d * paso
-                    g.flip = dx < 0
+                    g.mira = (dx, dy)
                 g.anim_t += dt * 0.9
             if len(creen) == 3 and not self.juntos and not any(self.rutas[id(g)] for g in creen):
                 self.juntos = True
@@ -351,7 +351,7 @@ class Aula(Cuarto):
                 play.toast(C.AULA_JUNTOS, 6, (255, 200, 150))
             if not creen:
                 for g in self.tres:
-                    g.moving = False
+                    g.andando = False
                 self.fase = 2
                 self.curado = True
                 play.toast(C.AULA_CURADO, 3.5, (200, 255, 200))
@@ -419,7 +419,7 @@ class Comedor(Cuarto):
         for ox in (210, 300, 400):
             self.extras.append((None, y0 + 82, lambda s, c, ox=ox: draw_tank(s, c, x0 + ox, y0 + 64, 32, 13, 11,
                                                                        (150, 152, 158))))
-        self.senoras = [self.persona(x0 + ox, y0 + 40, img=img, nombre=nombre, flip=ox > 340)
+        self.senoras = [self.persona(x0 + ox, y0 + 40, img=img, nombre=nombre)
                         for ox, img, nombre in ((230, sp.senoras[1], None), (340, sp.senoras[0], "Señoras del comedor"),
                                                 (450, sp.senoras[2], None))]
         for fila in range(2):
@@ -428,7 +428,7 @@ class Comedor(Cuarto):
                 self.cajas.append(Caja(x - 92, y, x + 92, y + 34, 24, (214, 214, 208), top=(234, 234, 228)))
                 for k in range(3):
                     if self.rng.random() < 0.8:
-                        self.persona(x - 60 + k * 60, y - 3, flip=bool(k % 2))
+                        self.persona(x - 60 + k * 60, y - 3)
         for g in self.gente[-3:-1]:
             g.state = BELIEVER
         self.planta(x0 + 40, y0 + 30)

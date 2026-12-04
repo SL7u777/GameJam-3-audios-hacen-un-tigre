@@ -8,6 +8,7 @@ from . import content as C
 from . import settings as S
 from . import ui
 from .engine3d import Camera, ordenar_pintor
+from .sprites import a_alto, caminando
 from .world import World, point_on_route, route_length
 
 
@@ -151,7 +152,7 @@ class IntroScene(Scene):
             surf.blit(img, img.get_rect(topright=(r.right - 30, r.y + 14)))
         for i in range(3):
             show = self.t > 0.8 + i * 0.9
-            img = pygame.transform.scale(sp.students[i * 3][0], (72, 124))
+            img = a_alto(sp.students[i * 3]["frente"][0], 124)
             if not show:
                 img = img.copy()
                 img.fill((0, 0, 0, 60), special_flags=pygame.BLEND_RGBA_MULT)
@@ -183,7 +184,7 @@ class IntroScene(Scene):
         ui.text(surf, self.fonts, "ALERTA: El Niño costero", (r.x + 34, r.y + 30), 22, (255, 255, 255), True)
 
     def _art_chais(self, surf, r):
-        img = pygame.transform.scale(self.app.sprites.chais[int(self.t * 3) % 2], (130, 224))
+        img = a_alto(caminando(self.app.sprites.chais["frente"], self.t, 6), 224)
         surf.blit(img, (r.x + 120, r.bottom - 240))
         paper = pygame.Rect(r.x + 420, r.y + 40, 300, 280)
         pygame.draw.rect(surf, (255, 255, 250), paper)
@@ -325,7 +326,7 @@ class EndScene(Scene):
         puestos = [(-62, 140), (88, 126), (178, 140), (268, 128), (358, 142)]
         for i, (nombre, (dx, y)) in enumerate(zip(C.CLASE, puestos)):
             salto = abs(math.sin(self.t * 5 + i * 1.3)) * 10
-            img = pygame.transform.scale(sp.students[(i * 5 + 2) % 12][int(self.t * 4 + i) % 2], (64, 110))
+            img = a_alto(caminando(sp.students[(i * 5 + 2) % 12]["frente"], self.t + i / 4), 110)
             x = S.WIDTH // 2 + 120 + dx
             surf.blit(img, (x, y - salto))
             ui.text(surf, f, nombre, (x + 32, y - salto - 2), 13, (220, 255, 220), True, "midbottom")
@@ -390,7 +391,7 @@ class EndScene(Scene):
             if self.stats.get("clase"):
                 title = "¡CHAIS Y SU CLASE APROBARON!"
                 self._clase(surf, f, sp)
-            img = pygame.transform.scale(sp.chais[int(self.t * 4) % 2], (90, 155))
+            img = a_alto(caminando(sp.chais["frente"], self.t), 155)
             surf.blit(img, (S.WIDTH // 2 + 120, 150))
             dog = pygame.transform.scale(sp.manchas[int(self.t * 4) % 2], (70, 50))
             surf.blit(dog, (S.WIDTH // 2 + 220, 255))

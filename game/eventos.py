@@ -10,6 +10,7 @@ from . import ui
 from .engine3d import blit_billboard, draw_shadow
 from .entities import BELIEVER, Monster, Student
 from .rumor import RumorSystem
+from .sprites import a_alto
 
 ALMUERZO = (30 / 180, 90 / 180)          # 12:30 pm a 1:30 pm
 COLA = pygame.Rect(430, 2405, 260, 60)
@@ -226,11 +227,11 @@ class Eventos:
         sp = play.sprites
         if self.entrevista:
             x, y = p.x + 45, p.y + 5
-            img = play.app.flip(sp.montoya, True)
+            img = sp.montoya["izquierda"][0]
             items.append((x, y, lambda s, c: self._npc(s, c, img, x, y)))
         elif self.montoya:
             x, y = self.montoya[0], self.montoya[1]
-            items.append((x, y, lambda s, c: self._npc(s, c, sp.montoya, x, y)))
+            items.append((x, y, lambda s, c: self._npc(s, c, sp.montoya["frente"][0], x, y)))
 
     @staticmethod
     def _npc(surf, cam, img, x, y):
@@ -259,8 +260,8 @@ class Eventos:
         caja = pygame.Rect(0, 0, 900, 400)
         caja.center = (S.WIDTH // 2, S.HEIGHT // 2 + 10)
         ui.panel(surf, caja, alpha=235, border=S.AMARILLO)
-        retrato = pygame.transform.scale(self.play.sprites.montoya, (114, 196))
-        surf.blit(retrato, (caja.x + 40, caja.y + 120))
+        retrato = a_alto(self.play.sprites.montoya["frente"][0], 196)
+        surf.blit(retrato, (caja.x + 97 - retrato.get_width() // 2, caja.y + 120))
         if int(e["t"] * 2) % 2 == 0:
             pygame.draw.circle(surf, (230, 40, 40), (caja.x + 40, caja.y + 34), 9)
         ui.text(surf, f, "REC  ·  ENTREVISTA EN LA UNI", (caja.x + 58, caja.y + 22), 20, (255, 255, 255), True)

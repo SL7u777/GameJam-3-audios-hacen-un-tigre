@@ -1,16 +1,16 @@
-"""Sprites pixel-art generados por código (no se necesitan imágenes externas).
+"""Sprites pixel-art: las personas salen de las hojas de assets/personajes y el resto se dibuja por código.
 
-Cada sprite se dibuja a baja resolución y luego se escala sin suavizado,
+Cada sprite está a baja resolución y se escala sin suavizado,
 lo que da el look pixel-art que contrasta con los edificios 3D.
 """
 import math
+import os
 
 import pygame
 
 from . import settings as S
 
 OUTLINE = (28, 22, 30)
-SKIN = (205, 150, 110)
 
 
 def _outline(surf, color=OUTLINE):
@@ -33,130 +33,39 @@ def _canvas(w, h):
     return pygame.Surface((w, h), pygame.SRCALPHA)
 
 
-def _dark(c, k=0.75):
-    return tuple(int(v * k) for v in c[:3])
-
-
 # ----------------------------------------------------------------------------
-# Personas
+# Personas: hojas de assets/personajes (las genera tools/generar_personajes.py)
 # ----------------------------------------------------------------------------
-def person(shirt, pants=(50, 70, 120), hair=(40, 28, 24), skin=SKIN, frame=0,
-           hat=None, apron=False, backpack=None, book=False, long_hair=False):
-    s = _canvas(18, 31)
-    # piernas (2 cuadros de animación)
-    if frame == 0:
-        pygame.draw.rect(s, pants, (5, 23, 3, 6))
-        pygame.draw.rect(s, pants, (10, 23, 3, 6))
-        pygame.draw.rect(s, (35, 35, 40), (4, 29, 4, 2))
-        pygame.draw.rect(s, (35, 35, 40), (10, 29, 4, 2))
-    else:
-        pygame.draw.rect(s, pants, (4, 23, 3, 5))
-        pygame.draw.rect(s, pants, (11, 23, 3, 6))
-        pygame.draw.rect(s, (35, 35, 40), (3, 28, 4, 2))
-        pygame.draw.rect(s, (35, 35, 40), (11, 29, 4, 2))
-    if backpack:
-        pygame.draw.rect(s, backpack, (13, 14, 4, 8))
-    # cuerpo y brazos
-    pygame.draw.rect(s, shirt, (4, 13, 10, 11))
-    pygame.draw.rect(s, _dark(shirt), (2, 14, 2, 7))
-    pygame.draw.rect(s, _dark(shirt), (14, 14, 2, 7))
-    pygame.draw.rect(s, skin, (2, 21, 2, 2))
-    pygame.draw.rect(s, skin, (14, 21, 2, 2))
-    if apron:
-        pygame.draw.rect(s, (240, 240, 235), (5, 15, 8, 9))
-        pygame.draw.line(s, (240, 240, 235), (6, 13), (6, 15))
-        pygame.draw.line(s, (240, 240, 235), (11, 13), (11, 15))
-    if book:
-        pygame.draw.rect(s, (150, 40, 40), (12, 17, 5, 5))
-        pygame.draw.rect(s, (240, 230, 210), (12, 17, 1, 5))
-    # cabeza
-    pygame.draw.rect(s, skin, (5, 5, 8, 8))
-    pygame.draw.rect(s, hair, (5, 4, 8, 3))
-    pygame.draw.rect(s, hair, (5, 6, 1, 3))
-    pygame.draw.rect(s, hair, (12, 6, 1, 2))
-    if long_hair:
-        pygame.draw.rect(s, hair, (4, 6, 2, 8))
-        pygame.draw.rect(s, hair, (12, 6, 2, 8))
-    s.set_at((7, 9), OUTLINE)
-    s.set_at((10, 9), OUTLINE)
-    if hat == "fedora":
-        pygame.draw.rect(s, (55, 55, 60), (2, 4, 14, 2))
-        pygame.draw.rect(s, (65, 65, 72), (5, 0, 8, 5))
-        pygame.draw.rect(s, (35, 35, 40), (5, 3, 8, 1))
-        s.set_at((12, 1), (60, 120, 200))   # plumita
-        s.set_at((13, 1), (200, 60, 120))
-    elif hat == "cap":
-        pygame.draw.rect(s, S.GUINDA, (5, 3, 8, 3))
-        pygame.draw.rect(s, S.GUINDA, (9, 5, 6, 1))
-    return _outline(s)
+CARPETA_PJ = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets", "personajes")
+VISTAS = ("frente", "izquierda", "espalda", "derecha")
+PASOS = (1, 0, 2, 0)
 
 
-def chais(frame=0):
-    """Chais: casaca guinda de la UNI, mochila y zapatillas."""
-    return person(S.GUINDA, pants=(45, 60, 110), hair=(30, 22, 18), frame=frame,
-                  backpack=(55, 55, 65))
+def personaje(nombre):
+    """{vista: [quieto, paso 1, paso 2]} recortado de la hoja del personaje."""
+    hoja = pygame.image.load(os.path.join(CARPETA_PJ, nombre + ".png"))
+    if pygame.display.get_surface():
+        hoja = hoja.convert_alpha()
+    w, h = hoja.get_width() // 3, hoja.get_height() // 4
+    return {v: [hoja.subsurface((f * w, i * h, w, h)) for f in range(3)] for i, v in enumerate(VISTAS)}
 
 
-STUDENT_SHIRTS = [
-    (70, 110, 170), (200, 170, 70), (90, 90, 95), (160, 80, 140),
-    (230, 230, 225), (60, 140, 120), (200, 110, 70), (40, 40, 48),
-]
-STUDENT_HAIRS = [(40, 28, 24), (20, 16, 14), (90, 60, 30), (60, 40, 30)]
+def vista(cam, x, y, mira):
+    """Qué lado del personaje ve la cámara, según hacia dónde mira."""
+    vx, vy = (x - cam.x, y - cam.y) if cam.fp else (0.0, -1.0)
+    adelante = mira[0] * vx + mira[1] * vy
+    lado = mira[1] * vx - mira[0] * vy
+    if abs(lado) > abs(adelante):
+        return "derecha" if lado > 0 else "izquierda"
+    return "espalda" if adelante > 0 else "frente"
 
 
-def student(variant, frame=0):
-    shirt = STUDENT_SHIRTS[variant % len(STUDENT_SHIRTS)]
-    hair = STUDENT_HAIRS[(variant // 3) % len(STUDENT_HAIRS)]
-    return person(shirt, hair=hair, frame=frame, long_hair=variant % 3 == 1,
-                  backpack=(70, 70, 80) if variant % 2 else None)
+def caminando(frames, t, ritmo=8):
+    return frames[PASOS[int(t * ritmo) % 4]]
 
 
-def scientist():
-    """Homenaje: el profe del sombrero (científico de la Facultad de Ciencias)."""
-    return person((40, 55, 95), pants=(40, 50, 85), hair=(170, 170, 170), hat="fedora", book=True)
-
-
-def montoya():
-    """El entrevistador del canal: saco, lentes, canas y micrófono."""
-    s = person((52, 56, 70), pants=(45, 45, 55), hair=(200, 200, 200))
-    pygame.draw.rect(s, (235, 235, 230), (7, 13, 4, 4))
-    pygame.draw.line(s, (150, 30, 40), (9, 14), (9, 19))
-    for x, col in ((6, OUTLINE), (7, (170, 205, 230)), (8, OUTLINE), (9, OUTLINE), (10, (170, 205, 230)),
-                   (11, OUTLINE)):
-        s.set_at((x, 8), col)
-    pygame.draw.rect(s, (30, 30, 34), (14, 15, 2, 6))
-    pygame.draw.rect(s, (60, 60, 66), (13, 12, 4, 4))
-    return s
-
-
-def willy():
-    return person((70, 120, 80), pants=(60, 60, 70), hair=(25, 20, 18), apron=True, hat="cap")
-
-
-def rector():
-    """El rector: terno oscuro, camisa blanca, corbata guinda, lentes y canas."""
-    s = person((42, 44, 56), pants=(36, 38, 48), hair=(205, 205, 205))
-    pygame.draw.rect(s, (240, 240, 235), (7, 13, 4, 4))
-    pygame.draw.line(s, S.GUINDA, (9, 14), (9, 20))
-    for x, col in ((6, OUTLINE), (7, (180, 210, 230)), (8, OUTLINE), (9, OUTLINE), (10, (180, 210, 230)),
-                   (11, OUTLINE)):
-        s.set_at((x, 8), col)
-    return s
-
-
-def profe():
-    return person((120, 92, 64), pants=(60, 55, 50), hair=(70, 60, 50), book=True)
-
-
-def senora(blusa=(210, 120, 135), pelo=(30, 24, 20), piel=SKIN):
-    """Señora del comedor: mandil y malla blanca en el pelo."""
-    s = person(blusa, pants=(70, 60, 70), hair=pelo, skin=piel, apron=True, long_hair=True)
-    pygame.draw.rect(s, (245, 245, 245), (5, 3, 8, 3))
-    return s
-
-
-def secretaria():
-    return person((170, 60, 80), pants=(50, 45, 60), hair=(45, 30, 25), long_hair=True)
+def a_alto(img, h):
+    return pygame.transform.scale(img, (round(img.get_width() * h / img.get_height()), h))
 
 
 # ----------------------------------------------------------------------------
@@ -427,17 +336,15 @@ class SpriteBank:
     """Crea una sola vez todos los sprites del juego."""
 
     def __init__(self):
-        self.chais = [chais(0), chais(1)]
-        self.students = [[student(v, 0), student(v, 1)] for v in range(12)]
-        self.scientist = scientist()
-        self.willy = willy()
-        self.rector = rector()
-        self.profe = profe()
-        self.senoras = [senora(), senora((90, 140, 175), (70, 50, 38), (198, 142, 106)),
-                        senora((140, 165, 105), (95, 92, 96), (228, 180, 142))]
-        self.senora = self.senoras[0]
-        self.secretaria = secretaria()
-        self.montoya = montoya()
+        self.chais = personaje("chais")
+        self.students = [personaje(f"estudiante_{v:02d}") for v in range(12)]
+        self.scientist = personaje("cientifico")
+        self.willy = personaje("willy")
+        self.rector = personaje("rector")
+        self.profe = personaje("profe")
+        self.senoras = [personaje(f"senora_{i}") for i in range(3)]
+        self.secretaria = personaje("secretaria")
+        self.montoya = personaje("montoya")
         self.manchas = [manchas(0), manchas(1)]
         self.vaquita = vaquita_ghost()
         self.tombstone = tombstone()

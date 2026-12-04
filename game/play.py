@@ -17,6 +17,7 @@ from .eventos import Eventos
 from .interiores import PUERTAS, crear_cuartos
 from .rumor import RumorSystem
 from .secreto import Secreto
+from .sprites import vista
 from .vehiculos import dibujar_burrita
 from .world import (GOAL, GOAL_RADIUS, HEYFIT_SPOTS, PLANCHA_SPOTS, POI, START, World)
 
@@ -202,8 +203,7 @@ class PlayScene:
         dx, dy = target[0] - p.x, target[1] - p.y
         d = math.hypot(dx, dy) or 1
         dx, dy = dx / d, dy / d
-        if dx:
-            p.flip = dx < 0
+        p.mira = (dx, dy)
         self.planchas.append(Plancha(p.x + dx * 16, p.y + dy * 16, dx, dy))
         p.ammo -= 1
         p.shoot_cd = S.SHOOT_COOLDOWN
@@ -1010,17 +1010,17 @@ class PlayScene:
             self._draw_student(surf, cam, g)
             return
         draw_shadow(surf, cam, g.x, g.y, 11)
-        blit_billboard(surf, cam, self.app.flip(g.img, g.flip), g.x, g.y, 0, 56)
+        blit_billboard(surf, cam, g.img["frente"][0], g.x, g.y, 0, 56)
 
     # --- piezas de dibujo --------------------------------------------------
-    def _draw_npc(self, surf, cam, img, x, y):
+    def _draw_npc(self, surf, cam, frames, x, y):
         draw_shadow(surf, cam, x, y, 12)
-        blit_billboard(surf, cam, img, x, y, 0, 56)
+        blit_billboard(surf, cam, frames["frente"][0], x, y, 0, 56)
 
     def _draw_student(self, surf, cam, st):
         draw_shadow(surf, cam, st.x, st.y, 10)
-        img = self.sprites.students[st.variant][st.frame]
-        r = blit_billboard(surf, cam, self.app.flip(img, st.flip), st.x, st.y, 0, st.height)
+        img = self.sprites.students[st.variant][vista(cam, st.x, st.y, st.mira)][st.paso]
+        r = blit_billboard(surf, cam, img, st.x, st.y, 0, st.height)
         if r and st.state == BELIEVER and not st.speech:
             w = max(10, r.width)
             b = pygame.Rect(0, 0, w, int(w * 0.6))
@@ -1061,7 +1061,7 @@ class PlayScene:
         draw_shadow(surf, cam, p.x, p.y, 12)
         if p.hurt_t > 0 and int(p.hurt_t * 30) % 2:
             return
-        img = self.app.flip(self.sprites.chais[p.frame if p.moving else 0], p.flip)
+        img = self.sprites.chais[vista(cam, p.x, p.y, p.mira)][p.paso]
         if p.dorado > 0 and (p.dorado > 2 or int(p.dorado * 8) % 2):
             img = self._dorada(img)
         r = blit_billboard(surf, cam, img, p.x, p.y, 0, p.height)

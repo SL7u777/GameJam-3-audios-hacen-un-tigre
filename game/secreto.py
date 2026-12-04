@@ -23,7 +23,7 @@ class Secreto:
         for i, (nombre, (dx, dy)) in enumerate(zip(C.CLASE, puestos)):
             s = Student(CENTRO[0] + dx, CENTRO[1] + dy, (i * 5 + 2) % 12, play.rnd)
             s.nombre = nombre
-            s.flip = dx > 0
+            s.mira = (-dx, -dy)
             self.alumnos.append(s)
         self.habla_t = 1.0
 

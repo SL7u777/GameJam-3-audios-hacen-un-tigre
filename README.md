@@ -63,7 +63,7 @@ tiene que juntar las tres **fuentes oficiales** (ENFEN, SENAMHI e INDECI) y desm
 
 - **3D en perspectiva** hecho con un **motor 3D por software** propio (`game/engine3d.py`): proyección con cámara inclinada, recorte contra el plano cercano y algoritmo del pintor. No necesita OpenGL.
 - **Minimapa 2D** del campus siguiendo la ruta real (Ciencias → Estadio → FIEECS → Biblioteca → Coliseo → Rectorado).
-- **Personajes pixel-art** generados por código (sprites tipo *billboard* dentro del mundo 3D).
+- **Personajes pixel-art estilo anime** en 4 vistas (frente, espalda, izquierda, derecha) con 3 cuadros de caminata, como sprites tipo *billboard* dentro del mundo 3D. La vista se elige según hacia dónde camina cada uno respecto a la cámara (también en primera persona). Las hojas de `assets/personajes` se generan con `python tools/generar_personajes.py` (sombreado por tonos con normales de esfera y cilindro, contorno de 1 px).
 - **Paleta**: guinda UNI, gris de Lima y **verde chat** para todo lo que es rumor (globos, monstruos, el Tigre). La lluvia en pantalla aumenta con la cantidad de creyentes: es una lluvia de pánico, no la del clima real.
 - Fachadas reconocibles: el **Pabellón R** con su letrero, el **Rectorado** con sus franjas rojas y crema, el Coliseo, la Burrita blanca, roja y amarilla, y los cerros detrás del campus.
 - **Texturas procedurales** generadas con numpy: el suelo es una sola textura del campus (pistas, cruces peatonales, pista atlética, adoquín del Rectorado) dibujada en perspectiva fila por fila, como el «modo 7» de las consolas de 16 bits. Las fachadas y los techos llevan su propia textura (ventanas, ladrillo, concreto manchado, tanques de agua) pegada por franjas en perspectiva (`game/textures.py`, `tex_plane` en `engine3d.py`).
@@ -95,7 +95,7 @@ game/
   settings.py        Constantes y balance (velocidades, tiempos, colores)
   engine3d.py        Mini motor 3D: cámara, proyección, recorte, cajas, billboards
   world.py           Mapa del campus: edificios, pistas, ruta, colisiones, fachadas
-  sprites.py         Sprites pixel-art procedurales (Chais, Manchas, monstruos, Tigre...)
+  sprites.py         Hojas de personajes y vista según la cámara; Manchas, monstruos y Tigre por código
   entities.py        Player, Student, Monster, Plancha, Pickup, Manchas, Burrita
   rumor.py           Sistema del rumor: contagio, audios reenviados, fusión en monstruos
   eventos.py         Cola del comedor, llegada de la burra y entrevista de Montoya
@@ -114,6 +114,7 @@ game/
 tests/test_core.py   Pruebas automáticas (incluye un bot que juega partidas completas)
 tools/screenshots.py Genera capturas de todas las escenas sin abrir ventana
 tools/generar_texturas.py   Genera las texturas PNG sin costura
+tools/generar_personajes.py Genera las hojas de personajes (4 vistas x 3 cuadros)
 tools/generar_canciones.py  Exporta las canciones candidatas a WAV
 ```
 
