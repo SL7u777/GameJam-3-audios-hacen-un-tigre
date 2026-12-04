@@ -17,7 +17,8 @@ import pygame
 from . import settings as S
 from .cerro import Cerro
 from .ciudad import Ciudad
-from .engine3d import LADO, draw_box, draw_poly, draw_tank, shade, wall_quad, windows_south
+from .engine3d import LADO, blit_billboard, draw_box, draw_poly, draw_tank, shade, wall_quad, windows_south
+from .sprites import vista
 from .textures import TANQUE, Suelo, texturas_edificios, texturas_lados
 from .vehiculos import dibujar_auto
 
@@ -94,7 +95,7 @@ def _buildings():
         B("FIGMM - Geológica y Minera", 1050, 1490, 1235, 1680, 110, "ladrillo", (170, 95, 70)),
         B("FIC - Civil", 300, 1690, 600, 1870, 95, "concreto", (190, 190, 185)),
         B("Biblioteca Central", 830, 1870, 1050, 1995, 95, "biblioteca", (210, 205, 195)),
-        B("Fotocopiadora", 615, 1925, 700, 1975, 32, "copias", (90, 120, 170)),
+        B("Fotocopiadora", 615, 1925, 700, 1975, 70, "copias", (90, 120, 170)),
         B("Coliseo Deportivo UNI", 1000, 2190, 1235, 2420, 70, "coliseo", (200, 110, 70)),
         B("Comedor Universitario", 440, 2240, 680, 2400, 60, "comedor", (205, 190, 150)),
         B("Donde Willy", 825, 2455, 905, 2505, 36, "bodega", (235, 200, 60)),
@@ -197,6 +198,7 @@ class World:
         self.ciudad = Ciudad()
         self.postes = self._postes()
         self._suelo = None
+        self.t, self.copiando, self._sprites = 0.0, 0.0, None
 
     # ------------------------------------------------------------------
     # Colisiones
@@ -267,6 +269,8 @@ class World:
         return cajas, copas
 
     def update(self, dt):
+        self.t += dt
+        self.copiando = max(0.0, self.copiando - dt)
         for c in self.cars:
             c["y"] += c["v"] * dt
             if c["y"] > S.WORLD_H + 200:
@@ -294,6 +298,7 @@ class World:
         """Agrega edificios, árboles y cerros a la lista ordenada por profundidad."""
         fx, fy = focus
         R = S.VIEW_RADIUS
+        self._sprites = sprites
         out.append((None, -1e12, self.cerro.draw))
         self.ciudad.collect(cam, focus, out)
         for b in self.buildings:
@@ -416,10 +421,7 @@ class World:
             draw_box(surf, cam, x0, y0, x1, y1, h, b.color, south_decor=awning, tex=tex, lados=lados, tex_top=tex_top)
             return
         if style == "copias":
-            def deco(s, c):
-                self._sign(s, c, (x0 + x1) / 2, y1 + 1, h + 8, "COPIAS", (250, 250, 245), (30, 60, 140))
-                draw_poly(s, c, wall_quad(x0 + 20, y1 + 0.5, x1 - 20, y1 + 0.5, 0, 22), (40, 40, 50))
-            draw_box(surf, cam, x0, y0, x1, y1, h, b.color, south_decor=deco, tex=tex, lados=lados, tex_top=tex_top)
+            self._draw_copias(surf, cam, b, tex_top)
             return
         if style == "comedor":
             draw_box(surf, cam, x0, y0, x1, y1, h, b.color, tex=tex, lados=lados, tex_top=tex_top, side_decor=self._lado(b, 1, 0))
@@ -437,6 +439,106 @@ class World:
         draw_box(surf, cam, x0, y0, x1, y1, h, b.color, tex=tex, lados=lados, tex_top=tex_top,
                  side_decor=self._lado(b, max(2, int(h / 30)), 8, (70, 85, 105) if style == "ladrillo" else (80, 95, 115)))
         self._azotea(surf, cam, b)
+
+    def _draw_copias(self, surf, cam, b, tex_top):
+        """Kiosko abierto al frente: fotocopiadora, el señor que atiende y el mostrador bajo el techo."""
+        x0, y0, x1, y1, h, col = b.x0, b.y0, b.x1, b.y1, b.h, b.color
+        yb, zt = y1 - 24, h - 9
+        e = 1 / cam.zk                  # los muebles a escala humana aunque la primera persona estire los edificios
+        activo = self.copiando > 0 or self.t % 8 < 2.5
+        pared = shade((232, 226, 210), 0.8)
+
+        def interior(s, c):
+            draw_poly(s, c, wall_quad(x0 + 4, yb + 0.4, x1 - 4, yb + 0.4, 0, zt), pared)
+            draw_poly(s, c, wall_quad(x0 + 10, yb + 0.6, x0 + 30, yb + 0.6, 34 * e, 50 * e), (250, 248, 238))
+            for z in (38, 42, 46):
+                draw_poly(s, c, wall_quad(x0 + 13, yb + 0.7, x0 + 27, yb + 0.7, z * e, (z + 1.2) * e), (60, 90, 150))
+            for z in (28, 42):
+                draw_poly(s, c, wall_quad(x1 - 38, yb + 0.6, x1 - 8, yb + 0.6, (z - 1.5) * e, z * e), (130, 96, 62))
+                for i in range(4):
+                    xa = x1 - 36 + i * 7
+                    draw_poly(s, c, wall_quad(xa, yb + 0.7, xa + 6, yb + 0.7, z * e, (z + 5) * e),
+                              (250, 250, 244) if i % 2 == 0 else (236, 214, 140))
+
+        def franja(s, c, lado):
+            x = x0 - 0.5 if lado == "w" else x1 + 0.5
+            k = LADO[lado]
+            draw_poly(s, c, wall_quad(x, yb, x, y0, zt * 0.5, zt * 0.72), shade((248, 246, 238), k))
+            draw_poly(s, c, wall_quad(x, yb, x, y0, zt * 0.55, zt * 0.62), shade((30, 60, 140), k))
+
+        def piso(s, c):
+            draw_poly(s, c, [(x0 + 4, yb, 0.3), (x1 - 4, yb, 0.3), (x1 - 4, y1, 0.3), (x0 + 4, y1, 0.3)], (176, 168, 150))
+
+        def fondo(s, c):
+            draw_box(s, c, x0, y0, x1, yb, zt, col, south_decor=interior, side_decor=franja,
+                     tex_top=None if c.fp else tex_top)
+
+        def bajo_techo(s, c):
+            draw_poly(s, c, [(x0, yb, zt), (x1, yb, zt), (x1, y1 + 12, zt), (x0, y1 + 12, zt)], shade(col, 0.45))
+
+        def muro(xa, xb):
+            def deco(s, c, lado):
+                x = xa - 0.5 if lado == "w" else xb + 0.5
+                k = LADO[lado]
+                draw_poly(s, c, wall_quad(x, y1, x, yb, zt * 0.5, zt * 0.72), shade((248, 246, 238), k))
+                draw_poly(s, c, wall_quad(x, y1, x, yb, zt * 0.55, zt * 0.62), shade((30, 60, 140), k))
+            return lambda s, c: draw_box(s, c, xa, yb, xb, y1, zt, col, side_decor=deco)
+
+        mx0, mx1, my0, my1 = x0 + 8, x0 + 32, y1 - 20, y1 - 8
+
+        def maquina(s, c):
+            def frente(s2, c2):
+                for za in (4, 9):
+                    draw_poly(s2, c2, wall_quad(mx0 + 2, my1 + 0.3, mx1 - 2, my1 + 0.3, za * e, (za + 3) * e),
+                              (96, 98, 108))
+                draw_poly(s2, c2, wall_quad(mx1 - 8, my1 + 0.3, mx1 - 3, my1 + 0.3, 16 * e, 20 * e), (40, 64, 96))
+                luz = (120, 245, 150) if activo and int(self.t * 4) % 2 else (40, 120, 60)
+                draw_poly(s2, c2, wall_quad(mx0 + 3, my1 + 0.3, mx0 + 5, my1 + 0.3, 17 * e, 19 * e), luz)
+                if activo:
+                    xs = mx0 + 2 + (mx1 - mx0 - 6) * ((self.t * 1.2) % 1)
+                    draw_poly(s2, c2, wall_quad(xs, my1 + 0.35, xs + 3, my1 + 0.35, 21 * e, 22.6 * e), (225, 255, 240))
+            draw_box(s, c, mx0, my0, mx1, my1, 23 * e, (224, 224, 218), top=(176, 176, 182), south_decor=frente)
+            draw_box(s, c, mx0 + 1, my0 + 1, mx1 - 1, my1 - 1, 2 * e, (70, 72, 82), z0=23 * e)
+            salida = (self.t * 1.2) % 1 if activo else 1.0
+            draw_box(s, c, mx1, my0 + 3, mx1 + 2 + 4 * salida, my1 - 3, e, (250, 250, 246), z0=12 * e)
+
+        ax, ay = x0 + 58, y1 - 14
+
+        def persona(s, c):
+            if not self._sprites:
+                return
+            mira = (-1.0, 0.0) if activo else (0.0, 1.0)
+            blit_billboard(s, c, self._sprites.copias[vista(c, ax, ay, mira)][0], ax, ay, 0, 56)
+
+        def mostrador(s, c):
+            def frente(s2, c2):
+                draw_poly(s2, c2, wall_quad(x0 + 36, y1 + 0.3, x1 - 4, y1 + 0.3, 6 * e, 10 * e), (30, 60, 140))
+            draw_box(s, c, x0 + 36, y1 - 7, x1 - 4, y1, 18 * e, (242, 240, 230), top=(166, 122, 80), south_decor=frente)
+            draw_box(s, c, x0 + 42, y1 - 5, x0 + 52, y1 - 2, e, (252, 252, 248), z0=18 * e)
+
+        def techo(s, c):
+            if not c.fp:                # desde arriba: toldo al frente y el interior a la vista
+                w = (x1 - x0 + 4) / 7
+                for i in range(7):
+                    xa = x0 - 2 + i * w
+                    draw_poly(s, c, [(xa, y1, zt), (xa + w, y1, zt), (xa + w, y1 + 6, zt - 6), (xa, y1 + 6, zt - 6)],
+                              (40, 80, 170) if i % 2 == 0 else (250, 250, 245))
+                self._sign(s, c, (x0 + x1) / 2, yb + 1, zt + 9, "COPIAS", (250, 250, 245), (30, 60, 140))
+                return
+            draw_box(s, c, x0 - 3, y0 - 2, x1 + 3, y1 + 12, 9, col, z0=zt,
+                     south_decor=lambda s2, c2: draw_poly(s2, c2, wall_quad(x0 - 3, y1 + 12.3, x1 + 3, y1 + 12.3,
+                                                                            zt + 2, zt + 4), (250, 250, 245)))
+            self._sign(s, c, (x0 + x1) / 2, y1 + 12, h + 6, "COPIAS", (250, 250, 245), (30, 60, 140))
+
+        atras = cam.y < yb
+        pasos = [piso] if atras else [piso, fondo] + ([bajo_techo] if cam.z < zt * cam.zk else [])
+        cerca = [m for m, n in ((muro(x0, x0 + 4), cam.x < x0 + 2), (muro(x1 - 4, x1), cam.x > x1 - 2)) if n]
+        lejos = [m for m, n in ((muro(x0, x0 + 4), cam.x >= x0 + 2), (muro(x1 - 4, x1), cam.x <= x1 - 2)) if n]
+        dentro = sorted(((maquina, (mx0 + mx1) / 2, (my0 + my1) / 2), (persona, ax, ay)),
+                        key=lambda t: -math.hypot(t[1] - cam.x, t[2] - cam.y))
+        pasos += lejos + [d[0] for d in dentro] + [mostrador] + cerca + ([fondo] if atras else []) + [techo]
+        for paso in pasos:
+            paso(surf, cam)
 
     def _lado(self, b, filas, z0, vidrio=(80, 95, 115)):
         """Ventanas, zócalo y cornisa en la cara este u oeste (sin textura, con polígonos)."""

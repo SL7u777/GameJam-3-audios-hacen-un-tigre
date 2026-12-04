@@ -43,14 +43,14 @@ tiene que juntar las tres **fuentes oficiales** (ENFEN, SENAMHI e INDECI) y desm
 | Q | Difundir la verdad: onda que desmiente a todos alrededor (1 carga por cada fuente oficial) |
 | M / TAB | Mapa grande 2D |
 | V | Primera / tercera persona. En primera persona el mouse mira (a los lados y también arriba y abajo), W/S avanzan, A/D van de costado, las flechas también giran y la plancha sale hacia la mira |
-| P / ESC | Pausa (en pausa, R reinicia con el rebobinado y M vuelve al menú) |
+| P / ESC | Pausa (en pausa, R reinicia con el rebobinado y M vuelve al menú cerrando el iris) |
 | F11 | Pantalla completa |
 | − / + | Bajar / subir volumen (en cualquier pantalla) |
 | 1 / 2 / 3 | Responder la entrevista de Montoya (también con clic) |
 
 ## Elementos de la UNI
 
-- **Planchas**: exámenes pasados que se usan como proyectil. Se recargan con paquetes que hay en el mapa o en la **fotocopiadora** junto a la Biblioteca.
+- **Planchas**: exámenes pasados que se usan como proyectil. Se recargan con paquetes que hay en el mapa o en la **fotocopiadora** junto a la Biblioteca: un kiosco abierto donde el señor de las copias atiende detrás del mostrador y se voltea a la máquina cuando saca tus copias.
 - **Hey Fit**: bebida energizante que da vida y velocidad.
 - **Donde Willy**: la bodega. Willy da una **pista**, marca en el minimapa la fuente que falta y te invita una Hey Fit.
 - **Manchas**: el perrito blanco con negro de la facultad. Cuando lo encuentras (por Admisión), te sigue y **ladra**: desmiente a los creyentes cercanos y aturde a los monstruos.
@@ -65,7 +65,7 @@ tiene que juntar las tres **fuentes oficiales** (ENFEN, SENAMHI e INDECI) y desm
 
 - **3D en perspectiva** hecho con un **motor 3D por software** propio (`game/engine3d.py`): proyección con cámara inclinada, recorte contra el plano cercano y algoritmo del pintor. No necesita OpenGL.
 - **Minimapa 2D** del campus siguiendo la ruta real (Ciencias → Estadio → FIEECS → Biblioteca → Coliseo → Rectorado).
-- **Personajes pixel-art estilo anime** en 4 vistas (frente, espalda, izquierda, derecha) con 3 cuadros de caminata, como sprites tipo *billboard* dentro del mundo 3D. La vista se elige según hacia dónde camina cada uno respecto a la cámara (también en primera persona). Las hojas de `assets/personajes` se generan con `python tools/generar_personajes.py` (sombreado por tonos con normales de esfera y cilindro, contorno de 1 px). Cuando Chais tiene planchas se le ven en la mano. Los monstruos (también en 4 vistas), Manchas (4 vistas y caminata), la mano de primera persona y los árboles salen de `python tools/generar_criaturas.py`.
+- **Personajes pixel-art estilo anime** en 4 vistas (frente, espalda, izquierda, derecha) con 3 cuadros de caminata, como sprites tipo *billboard* dentro del mundo 3D. La vista se elige según hacia dónde camina cada uno respecto a la cámara (también en primera persona). Las hojas de `assets/personajes` se generan con `python tools/generar_personajes.py` (sombreado por tonos con normales de esfera y cilindro, contorno de 1 px). Cuando Chais tiene planchas se le ven en la mano; en la intro hay estudiantes con la pose de mirar el celular. Los monstruos (también en 4 vistas), Manchas (4 vistas y caminata), la mano de primera persona y los árboles salen de `python tools/generar_criaturas.py`.
 - **Paleta**: guinda UNI, gris de Lima y **verde chat** para todo lo que es rumor (globos, monstruos, el Tigre). La lluvia en pantalla aumenta con la cantidad de creyentes: es una lluvia de pánico, no la del clima real.
 - Fachadas reconocibles: el **Pabellón R** con su letrero, el **Rectorado** con sus franjas rojas y crema, el Coliseo, la Burrita blanca, roja y amarilla, y los cerros detrás del campus.
 - **Mundo estilo anime**: colores planos sin grano, contornos de 2 px, sombras de borde nítido teñidas de azul, ventanas que reflejan el cielo con brillos diagonales, edificios con colores más vivos y cielo celeste con nubes. El grano se puede volver a activar con `GRANO` en `settings.py`.
@@ -149,6 +149,7 @@ y partidas completas jugadas por un bot.
 | ![](docs/capturas/11_aula.png) | ![](docs/capturas/12_comedor.png) |
 | ![](docs/capturas/13_despacho_rector.png) | ![](docs/capturas/14_primera_persona.png) |
 | ![](docs/capturas/19_rebobinar.png) | ![](docs/capturas/20_iris_menu.png) |
+| ![](docs/capturas/02_intro_4.png) | ![](docs/capturas/21_fotocopiadora.png) |
 
 ## Créditos y referencias
 

@@ -828,7 +828,7 @@ def test_reiniciar_desde_la_pausa():
     play.time = 90
     play.handle_event(_tecla(pygame.K_p))
     play.handle_event(_tecla(pygame.K_r))
-    assert play.rebobinar == 0.0
+    assert play.salida == {"tipo": "rebobinar", "t": 0.0}
     t0 = play.time
     for _ in range(10):
         play.update(1 / 30)
@@ -837,6 +837,42 @@ def test_reiniciar_desde_la_pausa():
     for _ in range(40):
         play.update(1 / 30)
     assert isinstance(a.scene, PlayScene) and a.scene is not play
+
+
+def test_menu_desde_la_pausa_cierra_en_iris():
+    from game.scenes import TitleScene
+    a = app()
+    play = PlayScene(a, seed=4)
+    a.change(play)
+    play.handle_event(_tecla(pygame.K_p))
+    play.handle_event(_tecla(pygame.K_m))
+    assert play.salida["tipo"] == "iris" and a.scene is play
+    for _ in range(20):
+        play.update(1 / 30)
+    play.draw(a.screen)
+    assert a.screen.get_at((5, 5))[:3] == (0, 0, 0)
+    for _ in range(20):
+        play.update(1 / 30)
+    assert isinstance(a.scene, TitleScene) and a.entrada.tipo == "iris"
+
+
+def test_kiosko_de_copias_con_fotocopiadora_y_quien_atiende():
+    from game.world import POI
+    a = app()
+    play = PlayScene(a, seed=4)
+    a.change(play)
+    p = play.player
+    p.x, p.y = POI["copiadora"]
+    p.ammo = 0
+    play.do_interact()
+    assert p.ammo > 0 and play.world.copiando > 0
+    play.update_camera(0)
+    play.draw(a.screen)
+    play.alternar_fp()
+    play.yaw = 0.0
+    play.update_camera(0)
+    play.draw(a.screen)
+    assert a.sprites.copias["frente"] and len(a.sprites.celular) == 2
 
 
 if __name__ == "__main__":

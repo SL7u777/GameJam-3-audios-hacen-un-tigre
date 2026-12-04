@@ -54,7 +54,7 @@ class PlayScene:
         self.effects = []           # ondas, números flotantes, fantasma de Vaquita
         self.big_map = False
         self.paused = False
-        self.rebobinar, self._foto = None, None
+        self.salida, self._foto, self._foco = None, None, (S.WIDTH // 2, S.HEIGHT // 2)
         self.ending = None
         self.stats = {"curados": 0, "monstruos": 0, "planchas": 0}
         self.look = [0.0, 40.0]
@@ -145,9 +145,9 @@ class PlayScene:
     # Entrada
     # ------------------------------------------------------------------
     def handle_event(self, ev):
-        if self.rebobinar is not None:
+        if self.salida:
             if ev.type in (pygame.KEYDOWN, pygame.MOUSEBUTTONDOWN):
-                self._reiniciar()
+                self._terminar_salida()
             return
         if self.ending:
             return
@@ -157,11 +157,10 @@ class PlayScene:
         if ev.type == pygame.KEYDOWN:
             if ev.key in (pygame.K_ESCAPE, pygame.K_p):
                 self.paused = not self.paused
-            elif self.paused and ev.key == pygame.K_m:
-                self.app.go_title()
-            elif self.paused and ev.key == pygame.K_r:
-                self.rebobinar = 0.0
-                self.app.audio.play("rebobinar")
+            elif self.paused and ev.key in (pygame.K_m, pygame.K_r):
+                tipo = "iris" if ev.key == pygame.K_m else "rebobinar"
+                self.salida = {"tipo": tipo, "t": 0.0}
+                self.app.audio.play(tipo)
             elif self.paused:
                 return
             elif ev.key == pygame.K_SPACE:
@@ -359,6 +358,7 @@ class PlayScene:
                 self.toast(f"Fotocopiadora calentando... {int(self.cd['copier']) + 1} s", 2.0, nivel="personal")
                 return
             self.cd["copier"] = S.COPIER_COOLDOWN
+            self.world.copiando = 2.5
             p.ammo = min(S.PLAYER_MAX_AMMO, p.ammo + 12)
             self.toast("+12 planchas", 2.2, (255, 255, 255), nivel="personal")
             self.audio.play("pickup")
@@ -383,10 +383,11 @@ class PlayScene:
     # ------------------------------------------------------------------
     def update(self, dt):
         self._capturar_mouse()
-        if self.rebobinar is not None:
-            self.rebobinar += dt
-            if self.rebobinar >= TR.REBOBINAR + TR.DESTELLO:
-                self._reiniciar()
+        s = self.salida
+        if s:
+            s["t"] += dt
+            if s["t"] >= (TR.REBOBINAR + TR.DESTELLO if s["tipo"] == "rebobinar" else TR.IRIS):
+                self._terminar_salida()
             return
         if self.paused:
             return
@@ -921,19 +922,28 @@ class PlayScene:
     # ------------------------------------------------------------------
     # Dibujo
     # ------------------------------------------------------------------
-    def _reiniciar(self):
-        self.app.start_game(TR.Entrada("destello", 0.4))
+    def _terminar_salida(self):
+        if self.salida["tipo"] == "rebobinar":
+            self.app.start_game(TR.Entrada("destello", 0.4))
+        else:
+            self.app.go_title(TR.Entrada("iris", 0.6))
 
     def draw(self, surf):
+        s = self.salida
         if self._foto is not None:
             surf.blit(self._foto, (0, 0))
         else:
             self._draw_juego(surf)
-            if self.rebobinar is not None:
+            if s:
                 self._foto = surf.copy()
-        if self.rebobinar is not None:
-            TR.vhs(surf, self.fonts, self.rebobinar, self.rebobinar / TR.REBOBINAR, TR.minutos_de(self.time))
-            TR.destello(surf, (self.rebobinar - TR.REBOBINAR) / TR.DESTELLO)
+                p = self.player
+                pr = None if self.cam.fp else self.cam.project(p.x, p.y, p.height * 0.8)
+                self._foco = (int(pr[0]), int(pr[1])) if pr else (S.WIDTH // 2, S.HEIGHT // 2)
+        if s and s["tipo"] == "rebobinar":
+            TR.vhs(surf, self.fonts, s["t"], s["t"] / TR.REBOBINAR, TR.minutos_de(self.time))
+            TR.destello(surf, (s["t"] - TR.REBOBINAR) / TR.DESTELLO)
+        elif s:
+            TR.iris(surf, self._foco, TR.radio_cierre(s["t"], TR.radio_max(surf, self._foco)))
 
     def _draw_juego(self, surf):
         if self.dentro:
@@ -958,7 +968,7 @@ class PlayScene:
             w = int(S.WORLD_W * h / S.WORLD_H)
             self.map_renderer.draw(surf, self, (S.WIDTH // 2 - w // 2, 30, w, h), labels=True)
         self.eventos.draw_overlay(surf)
-        if self.paused and self.rebobinar is None:
+        if self.paused and not self.salida:
             self._draw_pause(surf)
         if self.ending:
             self._draw_ending_banner(surf)

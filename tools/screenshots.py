@@ -109,6 +109,15 @@ def main(out):
         play.mirar = mirar
         run_frames(app, 2)
         snap(app, nombre, out)
+    play.mirar = 0
+    p.x, p.y = 590, 2100
+    play.yaw = 0.5
+    cerca = [st for st in play.students if math.hypot(st.x - 640, st.y - 2010) < 110]
+    play.students = [st for st in play.students if st not in cerca]
+    run_frames(app, 2)
+    play.world.t = 1.0
+    snap(app, "21_fotocopiadora.png", out)
+    play.students += cerca
     play.alternar_fp()
 
     app.change(EndScene(app, True, "rector", play.stats, 175))

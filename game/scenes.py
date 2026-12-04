@@ -223,9 +223,14 @@ class IntroScene(Scene):
                 hgt = 4 + abs(math.sin(k * 1.7 + i)) * 14
                 pygame.draw.line(surf, (60, 120, 80), (b.x + 44 + k * 8, cy - hgt / 2),
                                  (b.x + 44 + k * 8, cy + hgt / 2), 3)
-        for side, txt in ((-1, "¡SE DESBORDA EL RÍMAC!"), (1, "¡CIERRAN LA UNI!")):
-            if self.t > 2.6:
-                ui.bubble(surf, self.fonts, txt, phone.centerx + side * 290, r.y + 120 + (side > 0) * 90, "monstruo", 16)
+        for i, (side, txt) in enumerate(((-1, "¡SE DESBORDA EL RÍMAC!"), (1, "¡CIERRAN LA UNI!"))):
+            x, aparece = phone.centerx + side * 290, 2.6 + i * 0.5
+            salto = math.sin(min(1.0, (self.t - aparece) / 0.3) * math.pi) * 16 if self.t > aparece else 0
+            img = a_alto(self.app.sprites.celular[i]["frente"][0], 190)
+            pie = r.bottom - 14 - salto
+            surf.blit(img, img.get_rect(midbottom=(x, pie)))
+            if self.t > aparece:
+                ui.bubble(surf, self.fonts, txt, x, pie - 196, "monstruo", 16)
 
     def _art_mision(self, surf, r):
         sp = self.app.sprites

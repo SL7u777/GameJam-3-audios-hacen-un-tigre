@@ -209,6 +209,8 @@ class SpriteBank:
         self.profe = personaje("profe")
         self.comedor = [personaje(n) for n in ("comedor_senor_0", "comedor_senora", "comedor_senor_1")]
         self.secretaria = personaje("secretaria")
+        self.celular = [personaje("celular_0"), personaje("celular_1")]
+        self.copias = personaje("copias")
         self.montoya = personaje("montoya")
         self.manchas = criatura("manchas", 3)
         self.vaquita = vaquita_ghost()

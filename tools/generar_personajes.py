@@ -374,6 +374,10 @@ def ojos(lz, p, d):
                 lz.px(x, y0 + 3, iris); lz.px(x, y0 + 4, iris_bajo)
             lz.px(x0 + 3, y0 + 1, (255, 255, 255)); lz.px(x0 + 3, y0 + 2, (214, 214, 224))
             lz.px(x0 + 2, y0 + 3, (150, 146, 164))
+            if p.get("celular"):                       # mirada hacia el celular
+                for x in range(x0 + 1, x0 + 5):
+                    lz.px(x, y0, tonos(p["piel"])[1]); lz.px(x, y0 + 1, OUT)
+                lz.px(x0 + 3, y0 + 2, (255, 255, 255))
         if p.get("lentes"):
             for x0 in (6, 14):
                 for x in range(x0, x0 + 6):
@@ -388,6 +392,10 @@ def ojos(lz, p, d):
             lz.px(x, y0 + 1, OJO); lz.px(x, y0 + 2, OJO)
             lz.px(x, y0 + 3, iris); lz.px(x, y0 + 4, iris_bajo)
         lz.px(7, y0 + 1, (255, 255, 255)); lz.px(7, y0 + 2, (214, 214, 224))
+        if p.get("celular"):
+            for x in (5, 6, 7):
+                lz.px(x, y0, tonos(p["piel"])[1]); lz.px(x, y0 + 1, OUT)
+            lz.px(6, y0 + 2, (255, 255, 255))
         if p.get("lentes"):
             for x in range(4, 10):
                 lz.px(x, y0 - 1, MARCO); lz.px(x, y0 + 5, MARCO)
@@ -449,6 +457,35 @@ def en_mano(lz, p, hx, hy):
     lz.pintar(elipse(hx, hy, 1.7, 1.4), p["piel"])
 
 
+def brazo(lz, color, a, b, r=1.7):
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    n = math.hypot(dx, dy) or 1
+    nx, ny = -dy / n * r, dx / n * r
+    lz.pintar(poligono([(a[0] + nx, a[1] + ny), (b[0] + nx, b[1] + ny), (b[0] - nx, b[1] - ny), (a[0] - nx, a[1] - ny)]),
+              color, ("cil", (a[0] + b[0]) / 2, 3))
+
+
+def celular(lz, p, d):
+    """Brazos doblados sosteniendo el celular frente al pecho."""
+    ropa, negro = p["ropa"], (46, 48, 62)
+    if d == "frente":
+        for ex, hx in ((5.1, 11.4), (20.9, 14.6)):
+            brazo(lz, ropa, (ex, 31), (hx, 32.4))
+        lz.pintar(caja(10.2, 26.2, 15.8, 32.8, 0.8), negro)
+        for x in range(11, 15):
+            lz.px(x, 26, (150, 220, 232))
+        lz.px(11, 27, (130, 132, 148))
+        for hx in (11.1, 14.9):
+            lz.pintar(elipse(hx, 32.4, 1.6, 1.3), p["piel"])
+    else:
+        brazo(lz, ropa, (13, 25), (12.4, 31.5))
+        brazo(lz, ropa, (12.4, 31.5), (7.2, 29.4))
+        lz.pintar(caja(4.4, 25, 6.8, 30.4, 0.5), negro)
+        for y in range(26, 30):
+            lz.px(6, y, (150, 220, 232))
+        lz.pintar(elipse(6.8, 29.4, 1.6, 1.4), p["piel"])
+
+
 def torso(lz, p, f, d):
     ropa = p["ropa"]
     t = tonos(ropa)
@@ -474,6 +511,10 @@ def torso(lz, p, f, d):
         if p.get("mochila"):
             for y in range(24, 31):
                 lz.px(13, y, tonos(p["mochila"])[1])
+        if p.get("celular"):
+            celular(lz, p, d)
+            lz.pintar(caja(10.5, 21.5, 15, 24), tonos(p["piel"])[1], borde=False)
+            return
         ang = (0, -0.45, 0.45)[f]
         hx, hy = 13, 25
         ex, ey = hx + math.sin(ang) * 11.5, hy + math.cos(ang) * 11.5
@@ -487,6 +528,9 @@ def torso(lz, p, f, d):
         return
     sw = ((0, 0), (1, -1), (-1, 1))[f]
     for (x0, x1), dy in zip(((3.4, 6.8), (19.2, 22.6)), sw):
+        if p.get("celular"):
+            lz.pintar(caja(x0, 24.5, x1, 32, 1.6), ropa, ("cil", (x0 + x1) / 2 - 0.5, 3))
+            continue
         lz.pintar(caja(x0, 24.5 + dy, x1, 37 + dy, 1.6), ropa, ("cil", (x0 + x1) / 2 - 0.5, 3))
         lz.pintar(caja(x0 + 0.4, 36.5 + dy, x1 - 0.4, 38.8 + dy, 0.8), p["piel"])
     if d == "espalda":
@@ -554,6 +598,8 @@ def torso(lz, p, f, d):
                 lz.px(x, y, tonos(p["mochila"])[1])
     if p.get("libro") or p.get("micro") or p.get("planchas"):
         en_mano(lz, p, 20.9, 37.6 + sw[1])
+    if p.get("celular"):
+        celular(lz, p, d)
     lz.pintar(caja(10.5, 21, 15.5, 23.6), tonos(p["piel"])[1], borde=False)
 
 
@@ -614,6 +660,10 @@ REPARTO = {
 }
 REPARTO["chais_planchas"] = dict(REPARTO["chais"], planchas=True)
 REPARTO.update({f"estudiante_{v:02d}": estudiante(v) for v in range(12)})
+REPARTO["celular_0"] = dict(estudiante(4), celular=True)
+REPARTO["celular_1"] = dict(estudiante(5), celular=True)
+REPARTO["copias"] = dict(piel=(214, 160, 120), pelo=(84, 80, 80), peinado="corto", lentes=True, ropa=(60, 96, 150),
+                         pantalon=(50, 50, 60), botones=True, mandil=True)
 
 
 def recorte(hojas):
