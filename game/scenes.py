@@ -414,8 +414,8 @@ class EndScene(Scene):
         if rx > S.WIDTH:
             return
         paso = int(self.t * 8) % 2
-        img = pygame.transform.scale(self.app.sprites.capibara[paso], (90, 57))
-        surf.blit(img, (rx, y + 10 - paso * 3))
+        img = a_alto(self.app.sprites.capibara["derecha"][1 + paso], 50)
+        surf.blit(img, img.get_rect(midbottom=(rx + 45, y + 67 - paso * 3)))
         if 30 < rx < S.WIDTH - 140:
             ui.bubble(surf, f, "¡Espérame, burrita!", rx + 50, y + 4, "normal", 14)
 

@@ -122,26 +122,6 @@ def tombstone():
     return _outline(s)
 
 
-def capibara(frame=0):
-    """Final: el capibara que se quedó sin burrita."""
-    s = _canvas(30, 19)
-    pelo, oscuro, hocico = (156, 108, 66), (112, 76, 44), (92, 62, 38)
-    pasos = ((5, 1), (10, 0), (18, 1), (23, 0)) if frame == 0 else ((5, 0), (10, 1), (18, 0), (23, 1))
-    for lx, off in pasos:
-        pygame.draw.rect(s, oscuro, (lx, 13 + off, 3, 5 - off))
-    pygame.draw.rect(s, pelo, (2, 6, 21, 9), border_radius=4)
-    pygame.draw.rect(s, oscuro, (3, 13, 19, 2))
-    for x, y in ((6, 8), (11, 9), (15, 7), (9, 11)):
-        s.set_at((x, y), oscuro)
-    pygame.draw.rect(s, pelo, (19, 3, 10, 9), border_radius=2)
-    pygame.draw.rect(s, hocico, (25, 6, 5, 6), border_radius=1)
-    pygame.draw.rect(s, oscuro, (20, 2, 3, 2))
-    s.set_at((23, 6), OUTLINE)
-    s.set_at((28, 7), OUTLINE)
-    pygame.draw.line(s, (60, 40, 25), (26, 10), (29, 10))
-    return _outline(s)
-
-
 # ----------------------------------------------------------------------------
 # Objetos y decoración
 # ----------------------------------------------------------------------------
@@ -218,7 +198,7 @@ class SpriteBank:
         self.monster = criatura("audio")
         self.captura = criatura("captura")
         self.nota_voz = criatura("voz")
-        self.capibara = [capibara(0), capibara(1)]
+        self.capibara = criatura("capibara", 3)
         self.tiger = criatura("tigre")
         self.heyfit = heyfit()
         self.plancha_pack = plancha_pack()

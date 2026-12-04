@@ -1,7 +1,7 @@
 """Genera monstruos, Manchas y la mano de primera persona (assets/criaturas) y árboles (assets/decoracion).
 
 Uso:  python tools/generar_criaturas.py
-Filas: frente, izquierda, espalda, derecha. Monstruos: 2 cuadros; Manchas: quieto + 2 pasos.
+Filas: frente, izquierda, espalda, derecha. Monstruos: 2 cuadros; Manchas y el capibara: quieto + 2 pasos.
 """
 import math
 import os
@@ -353,6 +353,54 @@ def manchas(v, f):
     return lz
 
 
+# ---------------------------------------------------------------- capibara
+PELO_C, HOCICO_C, OREJA_C = (186, 134, 86), (146, 102, 64), (120, 82, 52)
+
+
+def capibara(v, f):
+    """El capibara tranquilo del final; f = 0 quieto, 1 y 2 pasos."""
+    lz = lienzo(34, 22)
+    paso = (0, 1, -1)[f]
+    if v == "lado":                                       # mira a la izquierda
+        for x, s in ((11, paso), (14, -paso), (23, -paso), (26, paso)):
+            lz.pintar(G.caja(x - 1.4 + s * 0.8, 15, x + 1.4 + s * 0.8, 20.5 - abs(s), 0.8),
+                      PELO_C if x in (11, 23) else G.tonos(PELO_C)[1], ("cil", x - 0.5, 2))
+        bola(lz, G.elipse(19.5, 11.5, 11, 6.2), PELO_C, 17, 9, 11, 6.2)
+        bola(lz, G.caja(1.5, 4, 13, 13, 3.2), PELO_C, 6, 6, 7, 6)
+        lz.pintar(G.caja(1.5, 8, 6, 13, 1.6), HOCICO_C, ("esfera", 3, 9, 3, 3), borde=False)
+        lz.pintar(G.elipse(11, 3.6, 1.8, 1.6), OREJA_C, ("esfera", 10.5, 3, 1.8, 1.6))
+        lz.px(2, 9, G.OUT)
+        for x in (6, 7, 8):
+            lz.px(x, 6, G.OUT)
+        lz.px(7, 7, G.OJO)
+        lz.px(8, 7, G.OJO)
+        for x in (3, 4, 5):
+            lz.px(x, 12, G.tonos(HOCICO_C)[0])
+        return lz
+    for x, s in ((12.5, paso), (21.5, -paso)):
+        lz.pintar(G.caja(x - 1.8, 15, x + 1.8, 20.5 - max(0, s), 0.8), PELO_C, ("cil", x - 0.5, 2))
+    bola(lz, G.elipse(17, 12.5, 9, 6.5), PELO_C, 15, 10, 9, 6.5)
+    if v == "espalda":
+        bola(lz, G.elipse(17, 6.5, 6, 4.8), PELO_C, 16, 5, 6, 4.8)
+        for x in (11.5, 22.5):
+            lz.pintar(G.elipse(x, 3, 1.8, 1.6), OREJA_C, ("esfera", x, 2.5, 1.8, 1.6))
+        return lz
+    bola(lz, G.caja(10, 2.5, 24, 15, 4.2), PELO_C, 15.5, 5, 8, 7)
+    for x in (10.5, 23.5):
+        lz.pintar(G.elipse(x, 3, 1.8, 1.6), OREJA_C, ("esfera", x, 2.5, 1.8, 1.6))
+    lz.pintar(G.caja(12.5, 9, 21.5, 15, 3), HOCICO_C, ("esfera", 16, 10, 5, 4), borde=False)
+    for x0 in (12, 20):
+        for x in (x0, x0 + 1, x0 + 2):
+            lz.px(x, 6, G.OUT)
+        lz.px(x0 + 1, 7, G.OJO)
+        lz.px(x0 + 2 if x0 == 12 else x0, 7, G.OJO)
+    for x in (15, 18):
+        lz.px(x, 11, G.OUT)
+    for x in (15, 16, 17, 18):
+        lz.px(x, 13, G.tonos(HOCICO_C)[0])
+    return lz
+
+
 # ---------------------------------------------------------------- mano de Chais en primera persona
 def mano_fp():
     """Antebrazo con la manga celeste de Chais sosteniendo el paquete de planchas."""
@@ -426,7 +474,7 @@ def palmera():
 
 
 CRIATURAS = {"audio": (audio, 2), "captura": (captura, 2), "voz": (nota_voz, 2), "tigre": (tigre, 2),
-             "manchas": (manchas, 3)}
+             "manchas": (manchas, 3), "capibara": (capibara, 3)}
 
 
 def sprite(nombre, d, f):

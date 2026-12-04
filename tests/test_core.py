@@ -740,7 +740,7 @@ def test_mirar_arriba_y_abajo_en_primera_persona():
 
 def test_criaturas_en_cuatro_vistas():
     sp = app().sprites
-    for hoja, n in ((sp.monster, 2), (sp.captura, 2), (sp.nota_voz, 2), (sp.tiger, 2), (sp.manchas, 3)):
+    for hoja, n in ((sp.monster, 2), (sp.captura, 2), (sp.nota_voz, 2), (sp.tiger, 2), (sp.manchas, 3), (sp.capibara, 3)):
         assert set(hoja) == {"frente", "izquierda", "espalda", "derecha"}
         assert all(len(c) == n for c in hoja.values())
     assert sp.chais_planchas["frente"][0].get_size() == sp.chais["frente"][0].get_size()
