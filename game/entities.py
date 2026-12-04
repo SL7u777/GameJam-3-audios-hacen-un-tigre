@@ -58,6 +58,7 @@ class Player(Entity):
         self.ammo = S.PLAYER_START_AMMO
         self.facing = (0.0, 1.0)
         self.moving = False
+        self.rumbo = (0.0, 0.0)        # hacia dónde se mueve de verdad (en primera persona no es facing)
         self.boost_t = 0.0
         self.shoot_cd = 0.0
         self.hurt_t = 0.0
@@ -81,13 +82,15 @@ class Player(Entity):
         if self.riding:
             self.x, self.y = self.riding.x, self.riding.y
             self.moving = self.andando = False
+            self.rumbo = (0.0, 0.0)
             return
         mx, my = move
         self.moving = self.andando = bool(mx or my)
+        self.rumbo = (0.0, 0.0)
         if self.moving:
             n = math.hypot(mx, my)
             mx, my = mx / n, my / n
-            self.facing = self.mira = (mx, my)
+            self.facing = self.mira = self.rumbo = (mx, my)
             mult = S.DORADO_VEL if self.dorado > 0 else (S.HEYFIT_BOOST_MULT if self.boost_t > 0 else 1.0)
             speed = S.PLAYER_SPEED * mult * self.lento
             self.x, self.y = world.move(self.x, self.y, mx * speed * dt, my * speed * dt, self.radius)
@@ -227,6 +230,9 @@ class Monster(Entity):
         self.warned = False
         self.ignore_t = 0.0      # tiempo sin perseguir (si se atascó en una pared)
         self.stuck_t = 0.0
+        self.salto = None        # Tigre: {fase: aviso|salto, t, ...}
+        self.salto_cd = 0.0
+        self.rugido = False
 
     @property
     def radius(self):
@@ -255,6 +261,66 @@ class Monster(Entity):
     def alcance(self, r):
         return (self.CUERPO_TIGRE[1] if self.tiger else self.radius) + r
 
+    @property
+    def forma(self):
+        """(ancho, alto, elevación) del sprite: se agacha antes de saltar, se estira en el aire y amortigua al caer."""
+        s = self.salto
+        if s is None:
+            k = max(0.0, (self.salto_cd - (S.TIGRE_SALTO_CD - 0.18)) / 0.18)
+            return 1 + 0.06 * k, 1 - 0.08 * k, 0.0
+        if s["fase"] == "aviso":
+            k = math.sin(min(1.0, s["t"] / S.TIGRE_SALTO_AVISO) * math.pi / 2)
+            return 1 + 0.08 * k, 1 - 0.12 * k, 0.0
+        p = min(1.0, s["t"] / S.TIGRE_SALTO_DUR)
+        e, c = math.sin(math.pi * p), max(0.0, 1 - p * 5)
+        return 1 + 0.08 * c - 0.05 * e * (1 - c), 1 - 0.12 * c + 0.06 * e * (1 - c), 16 * e
+
+    def _girar(self, dx, dy, k):
+        d = math.hypot(dx, dy)
+        if d < 1e-6:
+            return
+        mx, my = self.mira[0] + (dx / d - self.mira[0]) * k, self.mira[1] + (dy / d - self.mira[1]) * k
+        n = math.hypot(mx, my) or 1
+        self.mira = (mx / n, my / n)
+
+    def _saltar(self, dt, world, player):
+        """Si Chais intenta rodear al Tigre, este se agacha, ruge y salta a cortarle el paso.
+        El salto acelera y frena suave (curva coseno). Devuelve True mientras dure."""
+        self.salto_cd = max(0.0, self.salto_cd - dt)
+        s = self.salto
+        if s is None:
+            if self.salto_cd > 0 or player.riding or player.hp <= 0 or not player.moving:
+                return False
+            dx, dy = player.x - self.x, player.y - self.y
+            d = math.hypot(dx, dy)
+            if not self.alcance(player.radius) < d < S.TIGRE_SALTO_RANGO:
+                return False
+            fx, fy = player.rumbo
+            if abs(dx / d * fy - dy / d * fx) < 0.55:      # sólo si se mueve de costado: lo está rodeando
+                return False
+            self.salto = {"fase": "aviso", "t": 0.0}
+            self.rugido = True
+            self.say("¡GRRR!", "tigre", 0.9)
+            return True
+        s["t"] += dt
+        if s["fase"] == "aviso":
+            self._girar(player.x - self.x, player.y - self.y, min(1.0, dt * 10))
+            if s["t"] >= S.TIGRE_SALTO_AVISO:
+                tx, ty = player.x + player.rumbo[0] * 70, player.y + player.rumbo[1] * 70
+                dx, dy = tx - self.x, ty - self.y
+                d = math.hypot(dx, dy) or 1
+                self.salto = {"fase": "salto", "t": 0.0, "u": (dx / d, dy / d), "largo": min(d, S.TIGRE_SALTO_LARGO)}
+            return True
+        T = S.TIGRE_SALTO_DUR
+        t0, t1 = min(T, s["t"] - dt), min(T, s["t"])
+        avance = s["largo"] * (math.cos(math.pi * t0 / T) - math.cos(math.pi * t1 / T)) / 2
+        self._girar(*s["u"], min(1.0, dt * 14))
+        self.x, self.y = world.move(self.x, self.y, s["u"][0] * avance, s["u"][1] * avance, 10)
+        self.anim_t += dt * 2
+        if s["t"] >= T:
+            self.salto, self.salto_cd = None, S.TIGRE_SALTO_CD
+        return True
+
     def grow(self):
         if not self.tiger and self.members < S.MONSTER_MAX_MEMBERS:
             self.members += 1
@@ -280,6 +346,9 @@ class Monster(Entity):
             self.say(random.choice(lines), "tigre" if self.tiger else "monstruo", 1.8)
         if self.stun > 0:
             self.stun -= dt
+            self.salto = None
+            return
+        if self.tiger and self._saltar(dt, world, player):
             return
         pd = math.hypot(player.x - self.x, player.y - self.y)
         chase_range = S.MONSTER_CHASE_RANGE * (1.3 if self.tiger else 1.0)
@@ -306,10 +375,7 @@ class Monster(Entity):
         self.x, self.y = world.move(self.x, self.y, dx / d * step, dy / d * step, 10)
         self.flip = dx < 0
         if d > 4:                                  # gira de a pocos para que no tiemble
-            k = min(1.0, dt * 6)
-            mx, my = self.mira[0] + (dx / d - self.mira[0]) * k, self.mira[1] + (dy / d - self.mira[1]) * k
-            n = math.hypot(mx, my) or 1
-            self.mira = (mx / n, my / n)
+            self._girar(dx, dy, min(1.0, dt * 6))
         self.andando = True
         if self.chasing and math.hypot(self.x - ox, self.y - oy) < step * 0.3:
             self.stuck_t += dt

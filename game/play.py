@@ -11,7 +11,7 @@ from . import ui
 from .engine3d import Camera, blit_billboard, draw_shadow, ordenar_pintor
 from .entities import (BELIEVER, CURED, Burrita, Manchas, Monster, Pickup, Plancha, Player,
                        Student)
-from .hud import MapRenderer, draw_hud, draw_objective_arrow
+from .hud import MapRenderer, _clock_text, draw_hud, draw_objective_arrow
 from .avisos import Avisos
 from .eventos import Eventos
 from .interiores import PUERTAS, crear_cuartos
@@ -655,6 +655,9 @@ class PlayScene:
                 self._monster_defeated(m)
                 continue
             m.update(dt, self.world, obj)
+            if m.rugido:
+                m.rugido = False
+                self.audio.play("tiger")
             d, eje = (1e9, None) if self.dentro else m.contacto(p.x, p.y)
             toca = d < m.alcance(p.radius)
             if toca and p.dorado > 0 and not p.riding:
@@ -890,6 +893,8 @@ class PlayScene:
             reason = "hora"
         if reason:
             self.ending = {"win": False, "reason": reason, "t": 0.0}
+            self.stats.update(fuentes=sorted(self.player.sources), llegaron=min(self.meter, S.RECTOR_METER_MAX),
+                              ayudo=self.secreto.ayudo, hora=_clock_text(self)[0])
             self.app.musica.parar(600)
             self.audio.play("lose")
 
@@ -1049,7 +1054,13 @@ class PlayScene:
         hoja = {"tigre": self.sprites.tiger, "captura": self.sprites.captura,
                 "voz": self.sprites.nota_voz}.get(m.tipo, self.sprites.monster)
         img = hoja[vista(cam, m.x, m.y, m.mira)][m.frame]
-        r = blit_billboard(surf, cam, img, m.x, m.y, 0, m.height)
+        sx, sy, z = m.forma if m.tiger else (1, 1, 0)
+        if (sx, sy) != (1, 1):
+            img = pygame.transform.scale(img, (max(1, round(img.get_width() * sx)), max(1, round(img.get_height() * sy))))
+        if m.salto and m.salto["fase"] == "aviso" and int(m.salto["t"] * 14) % 2:
+            img = img.copy()
+            img.fill((90, 30, 0), special_flags=pygame.BLEND_RGB_ADD)
+        r = blit_billboard(surf, cam, img, m.x, m.y, z, m.height * sy)
         if not r:
             return
         if m.flash > 0:

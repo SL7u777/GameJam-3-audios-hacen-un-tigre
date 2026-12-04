@@ -114,9 +114,13 @@ def main(out):
     app.change(EndScene(app, True, "rector", play.stats, 175))
     app.scene.t = 2
     snap(app, "09_victoria.png", out)
-    app.change(EndScene(app, False, "cierre", play.stats, 140))
-    app.scene.t = 2
-    snap(app, "10_derrota.png", out)
+    derrotas = (("10_derrota.png", "cierre", dict(fuentes=["SENAMHI"], llegaron=3, hora="2:12 pm")),
+                ("17_derrota_desmayo.png", "desmayo", dict(fuentes=["ENFEN", "SENAMHI"], llegaron=1, hora="1:47 pm")),
+                ("18_derrota_hora.png", "hora", dict(fuentes=["ENFEN", "SENAMHI"], llegaron=2, hora="3:00 pm")))
+    for nombre, razon, extra in derrotas:
+        app.change(EndScene(app, False, razon, dict(play.stats, ayudo=False, **extra), 140))
+        app.scene.t = 4
+        snap(app, nombre, out)
 
 
 if __name__ == "__main__":

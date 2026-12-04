@@ -159,6 +159,26 @@ WILLY_DORADO = "Chais: «Me manda Rydel.»  Willy: «¡Ah, el de las fijas! Toma
 
 MORAL ="Antes de reenviar, verifica: ENFEN · SENAMHI · INDECI"
 
+# Consejos de la pantalla de derrota, según cómo perdiste
+CONSEJOS = {
+    "cierre": [
+        "Si ves a tres juntos chismeando, desmiéntelos con planchas antes de que se vuelvan monstruo.",
+        "Q difunde la verdad en una onda: desmiente a todos los de alrededor (1 carga por fuente oficial).",
+        "El ladrido de Manchas aturde a los monstruos. Búscalo por Admisión.",
+    ],
+    "desmayo": [
+        "Los Hey Fit te curan y te dan velocidad: recógelos cuando te falte vida.",
+        "No pelees pegado a los monstruos: lanza planchas desde lejos y retrocede.",
+        "El ladrido de Manchas aturde a los monstruos. Búscalo por Admisión.",
+    ],
+    "hora": [
+        "SENAMHI está publicado desde el inicio: lo encuentras en el Estadio.",
+        "La Burrita te lleva rápido: para en Ciencias, Estadio, Biblioteca y Rectorado.",
+        "ENFEN sale a la 1:00 pm frente a la Biblioteca e INDECI a la 1:40 pm en el Coliseo.",
+    ],
+}
+CONSEJO_SECRETO = "A veces, ayudar a los demás trae su recompensa..."
+
 # --- Interiores ------------------------------------------------------------------
 AULA_AUDIO = "¡Escuchen este audio! Dicen que por el FEN cierran la UNI"
 AULA_LINEAS = ["¿Y si de verdad cierran la UNI?", "Mi tío dice que es fijo...", "¿Hay examen o no hay?",

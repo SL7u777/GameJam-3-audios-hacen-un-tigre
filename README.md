@@ -28,7 +28,8 @@ tiene que juntar las tres **fuentes oficiales** (ENFEN, SENAMHI e INDECI) y desm
 - **El rumor se contagia.** Un estudiante con el globo verde cree el rumor y contagia a los que tiene cerca. Mientras más creyentes rodean a alguien, más fácil le creen (presión social).
 - **Tres personas hacen un tigre.** Cuando **3 o más** creyentes se juntan, se fusionan en un **Monstruo del Rumor** que camina al Rectorado y se burla de Chais: *«¡MAGO!», «¡Ciclero!», «¡Fonero!»*.
 - **La verdad llega más lento que el rumor.** SENAMHI ya publicó su pronóstico, pero el **ENFEN** publica a la **1:00 pm** y el **INDECI** a la **1:40 pm**. Mientras tanto, hay que contener el rumor.
-- **El Tigre.** A las 2:00 pm, o cuando Chais junta las 3 fuentes, los audios se unen en **EL TIGRE**, el jefe final.
+- **El Tigre.** A las 2:00 pm, o cuando Chais junta las 3 fuentes, los audios se unen en **EL TIGRE**, el jefe final. Es sólido en todo el cuerpo y, si intentas rodearlo, se agacha, ruge y **salta a cortarte el paso**; después de saltar descansa un momento: amágalo o atúrdelo para pasar.
+- **Si pierdes**, una escena distinta según cómo fue (la reja del Rectorado que se cierra, Chais desmayado con Manchas defendiéndolo o la puerta que se cierra a las 3:00 pm), qué fuentes te faltaron y un consejo.
 
 ## Controles
 

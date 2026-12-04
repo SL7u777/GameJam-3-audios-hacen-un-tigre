@@ -746,6 +746,32 @@ def test_criaturas_en_cuatro_vistas():
     assert sp.chais_planchas["frente"][0].get_size() == sp.chais["frente"][0].get_size()
 
 
+def test_tigre_salta_si_lo_rodeas_y_el_salto_es_suave():
+    from game.entities import Player
+    w = World(app().fonts)
+    x, y = w.nearest_free(950, 3330, 60)
+    tg = Monster(x, y, 6, tiger=True, guard=(x, y))
+    p = Player(x + 110, y)
+    p.moving, p.rumbo = True, (0.0, 1.0)             # pasa de costado: lo está rodeando
+    tg.update(1 / 60, w, p)
+    assert tg.salto and tg.salto["fase"] == "aviso" and tg.rugido
+    pasos, inicio = [], (tg.x, tg.y)
+    for _ in range(90):
+        ox, oy = tg.x, tg.y
+        tg.update(1 / 60, w, p)
+        pasos.append(math.hypot(tg.x - ox, tg.y - oy))
+        p.y += 195 / 60
+    assert tg.salto is None and tg.salto_cd > 0
+    assert math.hypot(tg.x - inicio[0], tg.y - inicio[1]) > 80
+    assert max(pasos) < 14                            # sin teletransporte: avanza de a pocos
+    assert all(abs(a - b) < 4 for a, b in zip(pasos, pasos[1:]))   # acelera y frena suave
+    tg2 = Monster(x, y, 6, tiger=True, guard=(x, y))
+    p2 = Player(x + 110, y)
+    p2.moving, p2.rumbo = True, (-1.0, 0.0)          # va directo hacia él: no salta
+    tg2.update(1 / 60, w, p2)
+    assert tg2.salto is None
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):
