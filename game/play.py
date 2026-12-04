@@ -7,6 +7,7 @@ import pygame
 
 from . import content as C
 from . import settings as S
+from . import transiciones as TR
 from . import ui
 from .engine3d import Camera, blit_billboard, draw_shadow, ordenar_pintor
 from .entities import (BELIEVER, CURED, Burrita, Manchas, Monster, Pickup, Plancha, Player,
@@ -53,6 +54,7 @@ class PlayScene:
         self.effects = []           # ondas, números flotantes, fantasma de Vaquita
         self.big_map = False
         self.paused = False
+        self.rebobinar, self._foto = None, None
         self.ending = None
         self.stats = {"curados": 0, "monstruos": 0, "planchas": 0}
         self.look = [0.0, 40.0]
@@ -143,6 +145,10 @@ class PlayScene:
     # Entrada
     # ------------------------------------------------------------------
     def handle_event(self, ev):
+        if self.rebobinar is not None:
+            if ev.type in (pygame.KEYDOWN, pygame.MOUSEBUTTONDOWN):
+                self._reiniciar()
+            return
         if self.ending:
             return
         if self.eventos.entrevista:
@@ -153,6 +159,9 @@ class PlayScene:
                 self.paused = not self.paused
             elif self.paused and ev.key == pygame.K_m:
                 self.app.go_title()
+            elif self.paused and ev.key == pygame.K_r:
+                self.rebobinar = 0.0
+                self.app.audio.play("rebobinar")
             elif self.paused:
                 return
             elif ev.key == pygame.K_SPACE:
@@ -374,6 +383,11 @@ class PlayScene:
     # ------------------------------------------------------------------
     def update(self, dt):
         self._capturar_mouse()
+        if self.rebobinar is not None:
+            self.rebobinar += dt
+            if self.rebobinar >= TR.REBOBINAR + TR.DESTELLO:
+                self._reiniciar()
+            return
         if self.paused:
             return
         self.avisos.update(dt)
@@ -907,7 +921,21 @@ class PlayScene:
     # ------------------------------------------------------------------
     # Dibujo
     # ------------------------------------------------------------------
+    def _reiniciar(self):
+        self.app.start_game(TR.Entrada("destello", 0.4))
+
     def draw(self, surf):
+        if self._foto is not None:
+            surf.blit(self._foto, (0, 0))
+        else:
+            self._draw_juego(surf)
+            if self.rebobinar is not None:
+                self._foto = surf.copy()
+        if self.rebobinar is not None:
+            TR.vhs(surf, self.fonts, self.rebobinar, self.rebobinar / TR.REBOBINAR, TR.minutos_de(self.time))
+            TR.destello(surf, (self.rebobinar - TR.REBOBINAR) / TR.DESTELLO)
+
+    def _draw_juego(self, surf):
         if self.dentro:
             self._draw_dentro(surf)
         else:
@@ -930,7 +958,7 @@ class PlayScene:
             w = int(S.WORLD_W * h / S.WORLD_H)
             self.map_renderer.draw(surf, self, (S.WIDTH // 2 - w // 2, 30, w, h), labels=True)
         self.eventos.draw_overlay(surf)
-        if self.paused:
+        if self.paused and self.rebobinar is None:
             self._draw_pause(surf)
         if self.ending:
             self._draw_ending_banner(surf)
@@ -1281,8 +1309,8 @@ class PlayScene:
         shade.fill((0, 0, 0, 160))
         surf.blit(shade, (0, 0))
         ui.text(surf, self.fonts, "PAUSA", (S.WIDTH // 2, 240), 56, (255, 255, 255), True, "center")
-        ui.text(surf, self.fonts, "P / ESC: continuar      M: volver al menú", (S.WIDTH // 2, 310), 22,
-                (230, 230, 230), False, "center")
+        ui.text(surf, self.fonts, "P / ESC: continuar      R: reiniciar      M: volver al menú", (S.WIDTH // 2, 310),
+                22, (230, 230, 230), False, "center")
 
     def _draw_ending_banner(self, surf):
         win = self.ending["win"]

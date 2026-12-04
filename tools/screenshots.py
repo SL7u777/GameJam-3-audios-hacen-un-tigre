@@ -121,6 +121,14 @@ def main(out):
         app.change(EndScene(app, False, razon, dict(play.stats, ayudo=False, **extra), 140))
         app.scene.t = 4
         snap(app, nombre, out)
+    for nombre, tecla, hasta in (("19_rebobinar.png", pygame.K_r, 0.45), ("20_iris_menu.png", pygame.K_RETURN, 0.62)):
+        app.change(EndScene(app, False, "desmayo", dict(play.stats, ayudo=False, **derrotas[1][2]), 140))
+        sc = app.scene
+        sc.t = 4
+        sc.handle_event(pygame.event.Event(pygame.KEYDOWN, key=tecla, unicode=""))
+        while sc.salida["t"] < hasta:
+            sc.update(1 / 60)
+        snap(app, nombre, out)
 
 
 if __name__ == "__main__":

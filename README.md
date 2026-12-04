@@ -30,6 +30,7 @@ tiene que juntar las tres **fuentes oficiales** (ENFEN, SENAMHI e INDECI) y desm
 - **La verdad llega más lento que el rumor.** SENAMHI ya publicó su pronóstico, pero el **ENFEN** publica a la **1:00 pm** y el **INDECI** a la **1:40 pm**. Mientras tanto, hay que contener el rumor.
 - **El Tigre.** A las 2:00 pm, o cuando Chais junta las 3 fuentes, los audios se unen en **EL TIGRE**, el jefe final. Es sólido en todo el cuerpo y, si intentas rodearlo, se agacha, ruge y **salta a cortarte el paso**; después de saltar descansa un momento: amágalo o atúrdelo para pasar.
 - **Si pierdes**, una escena distinta según cómo fue (la reja del Rectorado que se cierra, Chais desmayado con Manchas defendiéndolo o la puerta que se cierra a las 3:00 pm), qué fuentes te faltaron y un consejo.
+- **Volver a intentar (R)** rebobina el día como una cinta VHS: colores corridos, rayas, «◀◀ REBOBINANDO» y el reloj que vuelve a las 12:00 pm. Cada final se ve al revés (la reja se abre y el cartel sale volando, Chais se levanta y las planchas vuelven a su mano, Chais retrocede de espaldas, la Burrita regresa al paradero y el sello de APROBADO se despega) y un destello blanco te deja en el aula. **ENTER** cierra un iris sobre Chais o los monstruos y vuelve al menú. Cualquier tecla salta la animación.
 
 ## Controles
 
@@ -42,7 +43,7 @@ tiene que juntar las tres **fuentes oficiales** (ENFEN, SENAMHI e INDECI) y desm
 | Q | Difundir la verdad: onda que desmiente a todos alrededor (1 carga por cada fuente oficial) |
 | M / TAB | Mapa grande 2D |
 | V | Primera / tercera persona. En primera persona el mouse mira (a los lados y también arriba y abajo), W/S avanzan, A/D van de costado, las flechas también giran y la plancha sale hacia la mira |
-| P / ESC | Pausa (en pausa, M vuelve al menú) |
+| P / ESC | Pausa (en pausa, R reinicia con el rebobinado y M vuelve al menú) |
 | F11 | Pantalla completa |
 | − / + | Bajar / subir volumen (en cualquier pantalla) |
 | 1 / 2 / 3 | Responder la entrevista de Montoya (también con clic) |
@@ -110,6 +111,7 @@ game/
   interiores.py      Aula de Ciencias, Comedor y despacho del rector (cuartos con cámara fija)
   hud.py             HUD y minimapa 2D
   scenes.py          Título, intro tipo novela, tutorial y pantallas finales
+  transiciones.py    Rebobinado VHS, iris y destello entre escenas
   content.py         Textos: historia, diálogos, frases de monstruos, pistas
   audio.py           Efectos de sonido sintetizados
   ui.py              Fuentes, globos de diálogo y paneles
@@ -134,6 +136,7 @@ Las pruebas cubren la cámara 3D (proyectar y desproyectar), el recorte de polí
 que **2 creyentes no formen monstruo y 3 sí**, que las planchas desmientan, el medidor del rector, la victoria y la derrota,
 los interiores (aula inicial con el reloj detenido, comedor sólo en el almuerzo, entrega al rector),
 la cámara en primera persona (girar, proyectar y desproyectar, apuntar sólo hacia adelante)
+el rebobinado y el iris de la pantalla final (y que cualquier tecla los salte)
 y partidas completas jugadas por un bot.
 
 ## Capturas
@@ -145,6 +148,7 @@ y partidas completas jugadas por un bot.
 | ![](docs/capturas/08_mapa.png) | ![](docs/capturas/09_victoria.png) |
 | ![](docs/capturas/11_aula.png) | ![](docs/capturas/12_comedor.png) |
 | ![](docs/capturas/13_despacho_rector.png) | ![](docs/capturas/14_primera_persona.png) |
+| ![](docs/capturas/19_rebobinar.png) | ![](docs/capturas/20_iris_menu.png) |
 
 ## Créditos y referencias
 

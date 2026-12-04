@@ -69,6 +69,8 @@ class Audio:
             "win": _concat(*[_tone([f], 0.14, 0.35, "square", 3) for f in (523, 659, 784, 1046, 784, 1046)]),
             "lose": _concat(*[_tone([f], 0.22, 0.35, "square", 2) for f in (392, 349, 311, 262)]),
             "blip": _tone([1200], 0.03, 0.15, "square", 30),
+            "rebobinar": _tone([320, 480], 1.3, 0.22, "tri", 0.9, noise=0.3, slide=1100),
+            "iris": _tone([660], 0.5, 0.25, "sine", 3, slide=-700),
         }
         freq, _size, channels = pygame.mixer.get_init()
         for k, buf in defs.items():

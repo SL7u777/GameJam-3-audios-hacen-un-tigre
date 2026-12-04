@@ -6,6 +6,7 @@ import pygame
 
 from . import content as C
 from . import settings as S
+from . import transiciones as TR
 from . import ui
 from .engine3d import Camera, ordenar_pintor
 from .secreto import VARIANTES
@@ -318,20 +319,62 @@ class EndScene(Scene):
             self.consejo = C.CONSEJO_SECRETO          # guiño al final secreto
         else:
             self.consejo = rnd.choice(C.CONSEJOS.get(reason, C.CONSEJOS["cierre"]))
+        self.salida = None
+        self._foco = (S.WIDTH // 2, S.HEIGHT // 2)
+
+    @property
+    def rew(self):
+        """Avance del rebobinado: 0 sin rebobinar, 1 al volver a las 12:00."""
+        s = self.salida
+        return min(1.0, s["t"] / TR.REBOBINAR) if s and s["tipo"] == "rebobinar" else 0.0
 
     def handle_event(self, ev):
+        if self.salida:
+            if ev.type in (pygame.KEYDOWN, pygame.MOUSEBUTTONDOWN):
+                self._terminar()
+            return
         if ev.type != pygame.KEYDOWN or self.t < 0.8:
             return
         if ev.key == pygame.K_r:
-            self.app.start_game()
+            self.salida = {"tipo": "rebobinar", "t": 0.0, "t0": min(self.t, 7.5 if self.win else 3.4)}
+            self.app.audio.play("rebobinar")
         elif ev.key in (pygame.K_RETURN, pygame.K_ESCAPE, pygame.K_KP_ENTER):
-            self.app.go_title()
+            self.salida = {"tipo": "iris", "t": 0.0}
+            self.app.audio.play("iris")
+
+    def update(self, dt):
+        s = self.salida
+        if not s:
+            self.t += dt
+            return
+        s["t"] += dt
+        if s["tipo"] == "rebobinar":
+            self.t = s["t0"] * (1 - TR.suave(s["t"] / TR.REBOBINAR))
+            if s["t"] >= TR.REBOBINAR + TR.DESTELLO:
+                self._terminar()
+        else:
+            self.t += dt
+            if s["t"] >= TR.IRIS:
+                self._terminar()
+
+    def _terminar(self):
+        if self.salida["tipo"] == "rebobinar":
+            self.app.start_game(TR.Entrada("destello", 0.4))
+        else:
+            self.app.go_title(TR.Entrada("iris", 0.6))
+
+    def _retirada(self, x, lado):
+        """Al rebobinar, los monstruos se van de espaldas por el costado."""
+        sale = TR.suave((self.rew - 0.1) / 0.6) * 420
+        vista = ("derecha" if lado < 0 else "izquierda") if sale else None
+        return x + lado * sale, vista
 
     def _clase(self, surf, f, sp):
         """Final secreto: los compañeros que salvaste celebran detrás de Chais."""
         puestos = [(-62, 140), (88, 126), (178, 140), (268, 128), (358, 142)]
+        alto = 10 + 18 * math.sin(self.rew * math.pi)
         for i, (nombre, (dx, y)) in enumerate(zip(C.CLASE, puestos)):
-            salto = abs(math.sin(self.t * 5 + i * 1.3)) * 10
+            salto = abs(math.sin(self.t * 5 + i * 1.3)) * alto
             img = a_alto(caminando(sp.students[VARIANTES[i]]["frente"], self.t + i / 4), 110)
             x = S.WIDTH // 2 + 120 + dx
             surf.blit(img, (x, y - salto))
@@ -371,6 +414,20 @@ class EndScene(Scene):
         if 30 < rx < S.WIDTH - 140:
             ui.bubble(surf, f, "¡Espérame, burrita!", rx + 50, y + 4, "normal", 14)
 
+    def _sello(self, surf, f, centro):
+        """Sello de APROBADO; al rebobinar se despega y se desvanece."""
+        lift = min(1.0, max(0.0, (self.rew - 0.3) / 0.35))
+        if lift >= 1 or (not self.salida and self.t <= 0.8):
+            return
+        sello = pygame.Surface((230, 120), pygame.SRCALPHA)
+        pygame.draw.rect(sello, (200, 30, 30), (5, 5, 220, 110), 5, border_radius=10)
+        ui.text(sello, f, "11", (115, 46), 52, (200, 30, 30), True, "center", shadow=False)
+        ui.text(sello, f, "APROBADO", (115, 90), 24, (200, 30, 30), True, "center", shadow=False)
+        if lift:
+            sello = pygame.transform.rotozoom(sello, lift * 12, 1 + lift * 0.4)
+            sello.set_alpha(int(255 * (1 - lift)))
+        surf.blit(sello, sello.get_rect(center=(centro[0], centro[1] - lift * 90)))
+
     def _estadisticas(self, surf, f, x0, y):
         m, s = divmod(int(self.elapsed), 60)
         for label, val in (("Tiempo", f"{m}:{s:02d}"), ("Estudiantes desmentidos", self.stats["curados"]),
@@ -383,8 +440,9 @@ class EndScene(Scene):
         surf.fill((40, 12, 18))
         vin = pygame.Rect(50, 50, 580, 420)
         escena = surf.subsurface(vin)
-        {"cierre": self._escena_cierre, "desmayo": self._escena_desmayo,
-         "hora": self._escena_hora}.get(self.reason, self._escena_cierre)(escena, f, sp)
+        fx, fy = {"cierre": self._escena_cierre, "desmayo": self._escena_desmayo,
+                  "hora": self._escena_hora}.get(self.reason, self._escena_cierre)(escena, f, sp)
+        self._foco = (vin.x + fx, vin.y + fy)
         self._lluvia(escena)
         pygame.draw.rect(surf, (110, 36, 46), vin.inflate(8, 8), 4, border_radius=6)
         ui.panel(surf, (50, 490, 580, 92), border=S.AMARILLO)
@@ -474,20 +532,24 @@ class EndScene(Scene):
                 pygame.draw.line(s, S.GUINDA_DARK, (x, reja.y), (x, reja.bottom), 4)
             for y in (reja.y + 6, reja.bottom - 10):
                 pygame.draw.line(s, S.GUINDA, (reja.x, y), (reja.right, y), 6)
-        if p >= 1:
+        k = self.rew
+        vuela = 0 < k < 0.4 and self.salida["t0"] >= 3.0
+        if (p >= 1 and not k) or vuela:
             cartel = pygame.Surface((190, 52), pygame.SRCALPHA)
             cartel.fill((250, 248, 240))
             pygame.draw.rect(cartel, (200, 30, 30), cartel.get_rect(), 4)
             ui.text(cartel, f, "UNI CERRADA", (95, 26), 24, (200, 30, 30), True, "center", shadow=False)
-            cartel = pygame.transform.rotate(cartel, math.sin(self.t * 3) * 4)
-            s.blit(cartel, cartel.get_rect(center=(fachada.x + 120, reja.y + 52)))
+            v = TR.suave(k / 0.4) if vuela else 0.0
+            cartel = pygame.transform.rotate(cartel, math.sin(self.t * 3) * 4 + v * 240)
+            s.blit(cartel, cartel.get_rect(center=(fachada.x + 120 + v * 140, reja.y + 52 - v * 320)))
         for i, hoja in enumerate((sp.monster, sp.captura, sp.nota_voz)):
             salto = abs(math.sin(self.t * 6 + i * 1.7)) * 14
-            img = a_alto(hoja["frente"][int(self.t * 4 + i) % 2], 92)
-            x = 120 + i * 170
+            x, vista = self._retirada(120 + i * 170, (-1, 1, 1)[i])
+            img = a_alto(hoja[vista or "frente"][int(self.t * 4 + i) % 2], 92)
             s.blit(img, img.get_rect(midbottom=(x, h - 22 - salto)))
-            if int(self.t / 1.2) % 3 == i:
+            if not k and int(self.t / 1.2) % 3 == i:
                 ui.bubble(s, f, "¡Cierran la UNI!", x, h - 122 - salto, "monstruo", 13)
+        return 290, h - 70
 
     def _escena_desmayo(self, s, f, sp):
         """Chais se desmayó: estrellitas, planchas regadas y Manchas defendiéndolo."""
@@ -497,34 +559,61 @@ class EndScene(Scene):
         pygame.draw.rect(s, (96, 100, 112), (0, h - 250, w, 80))
         for x in range(10, w, 70):
             pygame.draw.rect(s, (240, 240, 230), (x, h - 212, 34, 5))
-        chais = pygame.transform.rotate(a_alto(sp.chais["frente"][0], 150), -90)
-        cuerpo = chais.get_rect(center=(w // 2 - 70, h - 92))
-        cabeza = (cuerpo.right - 22, cuerpo.centery)
+        k = self.rew
+        up = TR.suave(k / 0.55)
+        echado = pygame.transform.rotate(a_alto(sp.chais["frente"][0], 150), -90)
+        cuerpo = echado.get_rect(center=(w // 2 - 70, h - 92))
+        suelo_c = cuerpo.bottom
+        cabeza = (cuerpo.right - 22 + (cuerpo.centerx - cuerpo.right + 22) * up,
+                  cuerpo.centery + (suelo_c - 136 - cuerpo.centery) * up)
+        mano = (cuerpo.centerx + 24, suelo_c - 56)
         plancha = pygame.transform.scale(sp.plancha, (34, 27))
+        regadas = []
+        listas = 0
         for i, (dx, dy) in enumerate(((-120, -52), (-150, 26), (-60, 58), (40, 60), (-185, -10), (8, -66))):
-            img = pygame.transform.rotate(plancha, i * 67 + 20)
-            s.blit(img, img.get_rect(center=(cuerpo.centerx + dx, cuerpo.centery + dy)))
-        s.blit(chais, cuerpo)
-        for i in range(3):
+            vuelo = TR.suave((k - 0.1 - i * 0.04) / 0.45)
+            if vuelo >= 1:
+                listas += 1
+                continue
+            x0, y0 = cuerpo.centerx + dx, cuerpo.centery + dy
+            img = pygame.transform.rotate(plancha, i * 67 + 20 + vuelo * 720)
+            regadas.append((img, (x0 + (mano[0] - x0) * vuelo, y0 + (mano[1] - y0) * vuelo - math.sin(vuelo * math.pi) * 60)))
+        if not k:
+            for img, c in regadas:
+                s.blit(img, img.get_rect(center=c))
+        hoja = sp.chais_planchas if listas == 6 else sp.chais
+        chais = pygame.transform.rotate(a_alto(hoja["frente"][0], 150), -90 * (1 - up))
+        de_pie = chais.get_rect(midbottom=(cuerpo.centerx, suelo_c))
+        s.blit(chais, chais.get_rect(center=(cuerpo.centerx, cuerpo.centery + (de_pie.centery - cuerpo.centery) * up)))
+        if k:
+            for img, c in regadas:
+                s.blit(img, img.get_rect(center=c))
+        escala = max(0.0, 1 - k / 0.3)
+        for i in range(3 if escala else 0):
             a = self.t * 4 + i * math.tau / 3
             cx, cy = cabeza[0] + math.cos(a) * 30, cabeza[1] - 52 + math.sin(a) * 9
-            pts = [(cx + math.cos(k * math.pi / 5 - math.pi / 2) * (8 if k % 2 == 0 else 3.5),
-                    cy + math.sin(k * math.pi / 5 - math.pi / 2) * (8 if k % 2 == 0 else 3.5)) for k in range(10)]
+            pts = [(cx + math.cos(j * math.pi / 5 - math.pi / 2) * (8 if j % 2 == 0 else 3.5) * escala,
+                    cy + math.sin(j * math.pi / 5 - math.pi / 2) * (8 if j % 2 == 0 else 3.5) * escala)
+                   for j in range(10)]
             pygame.draw.polygon(s, S.AMARILLO, pts)
             pygame.draw.polygon(s, (90, 60, 10), pts, 1)
+        if k > 0.6:
+            ui.bubble(s, f, "¡Otra vez!", cuerpo.centerx, suelo_c - 160, "normal", 14)
         perro = a_alto(sp.manchas["derecha"][1 + int(self.t * 6) % 2], 56)
         px = cuerpo.right + 60
         s.blit(perro, perro.get_rect(midbottom=(px, h - 58)))
-        if int(self.t * 1.5) % 2 == 0:
+        if not k and int(self.t * 1.5) % 2 == 0:
             ui.bubble(s, f, "¡GUAU! ¡GUAU!", px, h - 118, "normal", 13)
         for i, (hoja, x, suelo) in enumerate(((sp.monster, w - 70, h - 150), (sp.nota_voz, w - 150, h - 190),
                                                (sp.captura, 64, h - 176))):
             lado = "izquierda" if int(self.t * 2.5 + i) % 2 else "derecha"
+            x, vista = self._retirada(x, (1, 1, -1)[i])
             salto = abs(math.sin(self.t * 5 + i * 2)) * 18
-            img = a_alto(hoja[lado][int(self.t * 4) % 2], 96)
+            img = a_alto(hoja[vista or lado][int(self.t * 4) % 2], 96)
             s.blit(img, img.get_rect(midbottom=(x, suelo - salto)))
-            if int(self.t / 1.4) % 3 == i:
+            if not k and int(self.t / 1.4) % 3 == i:
                 ui.bubble(s, f, ("¡MAGO!", "¡Fonero!", "¡Ciclero!")[i], x, suelo - 100 - salto, "monstruo", 13)
+        return cabeza
 
     def _escena_hora(self, s, f, sp):
         """Dieron las 3:00 pm: Chais llega corriendo justo cuando cierran la puerta."""
@@ -540,12 +629,14 @@ class EndScene(Scene):
             a = k * math.tau / 12
             pygame.draw.line(s, (40, 30, 30), (reloj[0] + math.sin(a) * 27, reloj[1] - math.cos(a) * 27),
                              (reloj[0] + math.sin(a) * 31, reloj[1] - math.cos(a) * 31), 2)
-        minutos = 55 + min(1.0, self.t / 1.4) * 5
+        k = self.rew
+        minutos = 60 - TR.suave(k) * 180 if k else 55 + min(1.0, self.t / 1.4) * 5
         for a, largo, grosor in (((2 + minutos / 60) / 12 * math.tau, 17, 4), (minutos / 60 * math.tau, 26, 2)):
             pygame.draw.line(s, (40, 30, 30), reloj, (reloj[0] + math.sin(a) * largo, reloj[1] - math.cos(a) * largo),
                              grosor)
-        if self.t > 1.4:
-            ui.text(s, f, "3:00 pm", (reloj[0], reloj[1] + 40), 16, (255, 240, 220), True, "midtop")
+        if self.t > 1.4 or k:
+            ui.text(s, f, TR.reloj_txt(14 * 60 + minutos), (reloj[0], reloj[1] + 40), 16, (255, 240, 220), True,
+                    "midtop")
         p = min(1.0, max(0.0, (self.t - 1.0) / 1.6))
         hueco = pygame.Rect(0, 0, 130, 150)
         hueco.midbottom = (fachada.centerx, fachada.bottom)
@@ -572,8 +663,9 @@ class EndScene(Scene):
             ic = a_alto(sp.sources[n], 26)
             s.blit(ic, ic.get_rect(midbottom=(x - 13 * (len(fuentes) - 1) + i * 26,
                                               h - 166 + math.sin(self.t * 6 + i) * 3)))
-        if llega >= 1:
+        if llega >= 1 and not k:
             ui.bubble(s, f, "¡Nooo! ¡Tengo las fuentes!" if fuentes else "¡Nooo!", x - 40, h - 200, "normal", 13)
+        return x, h - 100
 
     def draw(self, surf):
         f, sp = self.fonts, self.app.sprites
@@ -590,19 +682,14 @@ class EndScene(Scene):
             for i in range(5):
                 pygame.draw.line(surf, (190, 190, 200), (paper.x + 30, paper.y + 150 + i * 30),
                                  (paper.right - 30, paper.y + 150 + i * 30))
-            if self.t > 0.8:
-                stamp = pygame.Rect(0, 0, 220, 110)
-                stamp.center = (paper.centerx + 60, paper.bottom - 90)
-                pygame.draw.rect(surf, (200, 30, 30), stamp, 5, border_radius=10)
-                ui.text(surf, f, "11", (stamp.centerx, stamp.centery - 14), 52, (200, 30, 30), True, "center", shadow=False)
-                ui.text(surf, f, "APROBADO", (stamp.centerx, stamp.centery + 30), 24, (200, 30, 30), True, "center",
-                        shadow=False)
+            self._sello(surf, f, (paper.centerx + 60, paper.bottom - 90))
             title, color = "¡CHAIS APROBÓ!", (150, 255, 180)
             if self.stats.get("clase"):
                 title = "¡CHAIS Y SU CLASE APROBARON!"
                 self._clase(surf, f, sp)
             img = a_alto(caminando(sp.chais["frente"], self.t), 155)
             surf.blit(img, (S.WIDTH // 2 + 120, 150))
+            self._foco = (S.WIDTH // 2 + 120 + img.get_width() // 2, 190)
             dog = a_alto(caminando(sp.manchas["izquierda"], self.t), 44)
             surf.blit(dog, (S.WIDTH // 2 + 220, 255))
             self._burra(surf, f)
@@ -617,6 +704,12 @@ class EndScene(Scene):
             self._derrota(surf, f, sp)
         ui.panel(surf, (S.WIDTH // 2 - 360, S.HEIGHT - 120, 720, 50), border=S.CHAT)
         ui.text(surf, f, C.MORAL, (S.WIDTH // 2, S.HEIGHT - 95), 22, S.CHAT, True, "center")
-        if self.t > 0.8:
+        s = self.salida
+        if not s and self.t > 0.8:
             ui.text(surf, f, "R: jugar de nuevo     ENTER: menú", (S.WIDTH // 2, S.HEIGHT - 40), 18,
                     (220, 220, 220), False, "center")
+        elif s and s["tipo"] == "rebobinar":
+            TR.vhs(surf, f, s["t"], self.rew, TR.minutos_de(self.elapsed))
+            TR.destello(surf, (s["t"] - TR.REBOBINAR) / TR.DESTELLO)
+        elif s:
+            TR.iris(surf, self._foco, TR.radio_cierre(s["t"], TR.radio_max(surf, self._foco)))

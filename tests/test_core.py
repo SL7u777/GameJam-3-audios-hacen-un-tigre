@@ -772,6 +772,73 @@ def test_tigre_salta_si_lo_rodeas_y_el_salto_es_suave():
     assert tg2.salto is None
 
 
+def _tecla(k):
+    return pygame.event.Event(pygame.KEYDOWN, key=k, unicode="")
+
+
+def test_reintentar_rebobina_cada_final_y_vuelve_al_aula():
+    from game.scenes import EndScene
+    a = app()
+    base = {"curados": 0, "monstruos": 0, "planchas": 0, "fuentes": ["ENFEN"], "llegaron": 2}
+    for win, razon, extra in ((True, "rector", {}), (True, "rector", {"clase": True}), (False, "cierre", {}),
+                              (False, "desmayo", {}), (False, "hora", {})):
+        sc = EndScene(a, win, razon, dict(base, **extra), 120)
+        a.change(sc)
+        sc.update(5.0)
+        sc.handle_event(_tecla(pygame.K_r))
+        tiempos = []
+        while sc.salida["t"] < 1.2:
+            sc.update(1 / 30)
+            sc.draw(a.screen)
+            tiempos.append(sc.t)
+        assert all(x >= y for x, y in zip(tiempos, tiempos[1:])) and tiempos[-1] < 0.05   # la cinta va hacia atrás
+    while a.scene is sc:
+        sc.update(1 / 30)
+    assert isinstance(a.scene, PlayScene) and a.entrada.tipo == "destello"
+
+
+def test_cualquier_tecla_salta_la_transicion_y_enter_cierra_en_iris():
+    from game.scenes import EndScene, TitleScene
+    a = app()
+    stats = {"curados": 0, "monstruos": 0, "planchas": 0}
+    sc = EndScene(a, False, "cierre", stats, 90)
+    a.change(sc)
+    sc.update(1.0)
+    sc.handle_event(_tecla(pygame.K_r))
+    sc.update(0.1)
+    sc.handle_event(_tecla(pygame.K_SPACE))
+    assert isinstance(a.scene, PlayScene)
+    sc = EndScene(a, True, "rector", stats, 90)
+    a.change(sc)
+    sc.update(1.0)
+    sc.handle_event(_tecla(pygame.K_RETURN))
+    for _ in range(20):
+        sc.update(1 / 30)
+    sc.draw(a.screen)
+    assert a.scene is sc and a.screen.get_at((5, 5))[:3] == (0, 0, 0)   # el iris ya tapó la esquina
+    for _ in range(20):
+        sc.update(1 / 30)
+    assert isinstance(a.scene, TitleScene) and a.entrada.tipo == "iris"
+
+
+def test_reiniciar_desde_la_pausa():
+    a = app()
+    play = PlayScene(a, seed=4)
+    a.change(play)
+    play.time = 90
+    play.handle_event(_tecla(pygame.K_p))
+    play.handle_event(_tecla(pygame.K_r))
+    assert play.rebobinar == 0.0
+    t0 = play.time
+    for _ in range(10):
+        play.update(1 / 30)
+        play.draw(a.screen)
+    assert play.time == t0 and a.scene is play       # el juego queda congelado mientras rebobina
+    for _ in range(40):
+        play.update(1 / 30)
+    assert isinstance(a.scene, PlayScene) and a.scene is not play
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

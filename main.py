@@ -34,6 +34,7 @@ class App:
         self._flip_cache = {}
         self.volumen, self.aviso_vol = 1.0, 0.0
         self.running = True
+        self.entrada = None
         self.scene = TitleScene(self)
 
     # --- teclas que sirven en cualquier pantalla -----------------------------
@@ -68,19 +69,20 @@ class App:
             pygame.draw.rect(surf, col, (caja.x + 84 + i * 10, caja.y + 8, 8, 14), border_radius=2)
 
     # --- cambio de escenas -------------------------------------------------
-    def change(self, scene):
+    def change(self, scene, entrada=None):
         pygame.event.set_grab(False)          # la primera persona captura el mouse; se libera al cambiar
         pygame.mouse.set_visible(True)
         self.scene = scene
+        self.entrada = entrada
 
-    def go_title(self):
-        self.change(TitleScene(self))
+    def go_title(self, entrada=None):
+        self.change(TitleScene(self), entrada)
 
     def go_tutorial(self):
         self.change(TutorialScene(self))
 
-    def start_game(self):
-        self.change(PlayScene(self, en_aula=True))
+    def start_game(self, entrada=None):
+        self.change(PlayScene(self, en_aula=True), entrada)
 
     def go_end(self, win, reason, stats, elapsed):
         self.change(EndScene(self, win, reason, stats, elapsed))
@@ -105,6 +107,10 @@ class App:
                     self.scene.handle_event(ev)
             self.scene.update(dt)
             self.scene.draw(self.screen)
+            if self.entrada:
+                self.entrada.draw(self.screen, dt)
+                if not self.entrada.vivo:
+                    self.entrada = None
             if self.aviso_vol > 0:
                 self._draw_volumen(self.screen, dt)
             pygame.display.flip()
