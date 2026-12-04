@@ -744,6 +744,7 @@ def test_criaturas_en_cuatro_vistas():
         assert set(hoja) == {"frente", "izquierda", "espalda", "derecha"}
         assert all(len(c) == n for c in hoja.values())
     assert sp.chais_planchas["frente"][0].get_size() == sp.chais["frente"][0].get_size()
+    assert len(sp.burrita) == 3
 
 
 def test_tigre_salta_si_lo_rodeas_y_el_salto_es_suave():

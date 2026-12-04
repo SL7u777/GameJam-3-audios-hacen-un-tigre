@@ -391,19 +391,24 @@ class EndScene(Scene):
         x = 230 + max(0.0, c) ** 2 * 95
         if x > S.WIDTH + 40:
             return self._capibara(surf, f, c)
-        x, y = int(x), CARRIL_Y
-        pygame.draw.rect(surf, (245, 245, 240), (x, y, 240, 56), border_radius=8)
-        pygame.draw.rect(surf, (170, 30, 40), (x, y + 38, 240, 12))
-        pygame.draw.rect(surf, S.AMARILLO, (x, y + 34, 240, 4))
-        for i in range(5):
-            pygame.draw.rect(surf, (50, 60, 75), (x + 12 + i * 44, y + 7, 34, 22), border_radius=3)
-        for wx in (x + 45, x + 195):
-            pygame.draw.circle(surf, (30, 30, 34), (wx, y + 56), 11)
-            pygame.draw.circle(surf, (150, 150, 155), (wx, y + 56), 4)
-        ui.text(surf, f, "LA BURRITA", (x + 120, y - 14), 15, S.AMARILLO, True, "center")
+        y = CARRIL_Y
+        avance = x - 230
+        rueda = int(avance / 12) % 3 if c > 0 else 0
+        bote = -6 * math.sin(c / 0.35 * math.pi) if 0 < c < 0.35 else (int(self.t * 12) % 2 if c < 0 else 0)
+        img = self.app.sprites.burrita[rueda]
+        r = img.get_rect(bottomleft=(int(x) - 6, y + 70 + bote))
+        for i in range(4 if c > 0 else 2):                # humo del escape
+            k = (self.t * (2.5 if c > 0 else 1.2) + i / 4) % 1
+            px, py = r.x + 4 - k * (60 if c > 0 else 22), r.bottom - 14 - k * 16
+            rad = int(3 + k * 9)
+            pygame.draw.circle(surf, (236, 236, 240) if k < 0.7 else (200, 200, 206), (int(px), int(py)), rad)
+            pygame.draw.circle(surf, (120, 120, 128), (int(px), int(py)), rad, 1)
+        surf.blit(img, r)
+        ui.text(surf, f, "BURRITA UNI", (r.x + 37 * 3, r.y + 19.3 * 3), 12, (226, 180, 52), True, "center",
+                shadow=False)
         if c < 0:
-            ui.text(surf, f, "Chais se va a casa en la burrita...", (x + 260, y + 20), 16, (200, 230, 210), False,
-                    "midleft")
+            ui.text(surf, f, "Chais se va a casa en la burrita...", (r.right + 20, y + 20), 16, (200, 230, 210),
+                    False, "midleft")
         self._capibara(surf, f, c)
 
     def _capibara(self, surf, f, c):

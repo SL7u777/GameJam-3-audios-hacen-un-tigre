@@ -401,6 +401,53 @@ def capibara(v, f):
     return lz
 
 
+# ---------------------------------------------------------------- la Burrita del final
+B_BLANCO, B_GUINDA, B_ORO = (238, 238, 232), (128, 24, 40), (226, 180, 52)
+B_VIDRIO, B_BRILLO = (124, 168, 208), (214, 236, 250)
+B_VENTANAS = [3 + i * 9.8 for i in range(6)]
+
+
+def vidrio(lz, m, x0, x1, y0, y1):
+    lz.pintar(m, B_VIDRIO)
+    t = G.tonos(B_VIDRIO)
+    for x in range(int(x0) + 1, int(x1)):
+        lz.px(x, y0 + 1, t[3])
+    for d in (0, 1):
+        for x, y in G.trazo(x0 + 1.5 + d, y1 - 1.5, x0 + 4.5 + d, y0 + 1.5):
+            if m[int(y) + G.PAD, int(x) + G.PAD]:
+                lz.px(x, y, B_BRILLO)
+
+
+def burrita(f):
+    """Bus de la UNI de costado (mira a la derecha); f = giro de las ruedas."""
+    lz = lienzo(80, 25)
+    cuerpo = G.poligono([(1, 3), (72, 3), (78.5, 11.5), (78.5, 20.5), (1, 20.5)])
+    lz.pintar(cuerpo, B_BLANCO)
+    lz.pintar(G.caja(2, 3, 72, 4) & cuerpo, G.tonos(B_BLANCO)[3], borde=False)
+    lz.pintar(G.caja(34, 0.4, 50, 3, 0.6), (200, 202, 208))
+    for x in range(36, 49, 3):
+        lz.px(x, 1, (150, 152, 158))
+    for x in B_VENTANAS:
+        vidrio(lz, G.caja(x, 5, x + 8, 13.6, 0.5), x, x + 8, 5, 13.6)
+    lz.pintar(G.caja(63.5, 7.6, 71, 20, 0.4), (44, 44, 50))
+    for xa, xb in ((64.2, 67), (67.6, 70.3)):
+        vidrio(lz, G.caja(xa, 8.4, xb, 19.2), xa, xb, 8.4, 19.2)
+    vidrio(lz, G.poligono([(71.8, 4.6), (73, 4.6), (77.8, 11), (77.8, 13.6), (71.8, 13.6)]), 71.8, 77.8, 4.6, 13.6)
+    lz.pintar(G.caja(1, 14.2, 78.5, 15) & cuerpo, B_ORO, borde=False)
+    lz.pintar(G.caja(1, 15, 78.5, 19.6) & cuerpo, B_GUINDA, borde=False)
+    lz.pintar(G.caja(1, 19.6, 78.5, 20.5) & cuerpo, (62, 62, 68), borde=False)
+    lz.pintar(G.caja(77, 16.2, 78.6, 18.2), (255, 246, 196), borde=False)
+    lz.pintar(G.caja(1, 16, 2.4, 18.6), (205, 30, 34), borde=False)
+    for cx in (15, 58):
+        lz.rgb[G.elipse(cx, 21.2, 4.8, 4.8) & cuerpo] = (26, 24, 26)
+        lz.pintar(G.elipse(cx, 21.5, 3.5, 3.5), (34, 30, 30))
+        lz.pintar(G.elipse(cx, 21.5, 1.6, 1.6), (150, 152, 158), borde=False)
+        for k in range(3):
+            a = f * math.tau / 9 + k * math.tau / 3
+            lz.px(cx + math.cos(a) * 2.6, 21.5 + math.sin(a) * 2.6, (120, 120, 128))
+    return lz
+
+
 # ---------------------------------------------------------------- mano de Chais en primera persona
 def mano_fp():
     """Antebrazo con la manga celeste de Chais sosteniendo el paquete de planchas."""
@@ -498,6 +545,11 @@ def main():
             hoja.blit(s, ((i % n) * r.w, (i // n) * r.h), r)
         pygame.image.save(hoja, os.path.join(SALIDA, nombre + ".png"))
     pygame.image.save(mano_fp().superficie(), os.path.join(SALIDA, "mano_fp.png"))
+    cuadros = [burrita(f).superficie() for f in range(3)]
+    hoja = pygame.Surface((cuadros[0].get_width() * 3, cuadros[0].get_height()), pygame.SRCALPHA)
+    for i, s in enumerate(cuadros):
+        hoja.blit(s, (i * s.get_width(), 0))
+    pygame.image.save(hoja, os.path.join(SALIDA, "burrita.png"))
     deco = os.path.join(G.RAIZ, "assets", "decoracion")
     os.makedirs(deco, exist_ok=True)
     for nombre, hacer in (("arbol_0", lambda: arbol(0)), ("arbol_1", lambda: arbol(1)), ("palmera", palmera)):

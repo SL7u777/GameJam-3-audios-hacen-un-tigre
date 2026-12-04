@@ -170,6 +170,15 @@ def source_doc(name):
     return _outline(s)
 
 
+def burrita_lado():
+    """La Burrita de costado en 3 cuadros (giro de ruedas) para la pantalla final."""
+    hoja = pygame.image.load(os.path.join(ASSETS, "criaturas", "burrita.png"))
+    if pygame.display.get_surface():
+        hoja = hoja.convert_alpha()
+    w = hoja.get_width() // 3
+    return [hoja.subsurface((f * w, 0, w, hoja.get_height())) for f in range(3)]
+
+
 def decoracion(nombre):
     img = pygame.image.load(os.path.join(ASSETS, "decoracion", nombre + ".png"))
     return img.convert_alpha() if pygame.display.get_surface() else img
@@ -199,6 +208,7 @@ class SpriteBank:
         self.captura = criatura("captura")
         self.nota_voz = criatura("voz")
         self.capibara = criatura("capibara", 3)
+        self.burrita = [pygame.transform.scale(s, (s.get_width() * 3, s.get_height() * 3)) for s in burrita_lado()]
         self.tiger = criatura("tigre")
         self.heyfit = heyfit()
         self.plancha_pack = plancha_pack()
