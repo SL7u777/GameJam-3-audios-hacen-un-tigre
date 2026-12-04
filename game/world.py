@@ -14,8 +14,11 @@ from dataclasses import dataclass, field
 import pygame
 
 from . import settings as S
-from .engine3d import LADO, draw_box, draw_hill, draw_poly, draw_shadow, draw_tank, shade, wall_quad, windows_south
-from .textures import TANQUE, Suelo, texturas_edificios
+from .cerro import Cerro
+from .ciudad import Ciudad
+from .engine3d import LADO, draw_box, draw_poly, draw_tank, shade, wall_quad, windows_south
+from .textures import TANQUE, Suelo, texturas_edificios, texturas_lados
+from .vehiculos import dibujar_auto
 
 # Ruta Ciencias -> Rectorado (la línea verde del mapa de referencia)
 ROUTE = [(400, 425), (760, 425), (760, 3000), (950, 3200), (950, 3530), (1300, 3530)]
@@ -180,6 +183,10 @@ class World:
             c["v"] = 200 if c["x"] < 70 else -200
         self.arrows = self._route_arrows()
         self.tex = texturas_edificios(self.buildings)
+        self.lados = texturas_lados(self.buildings, self.tex)
+        self.cerro = Cerro()
+        self.ciudad = Ciudad()
+        self.postes = self._postes()
         self._suelo = None
 
     # ------------------------------------------------------------------
@@ -245,6 +252,8 @@ class World:
             if az:
                 cajas += [(x0, y0, x1, y1, b.h, b.h + hh) for x0, y0, x1, y1, hh in az["casetas"]]
                 cajas += [(x - r, y - r, x + r, y + r, b.h + z0, b.h + z0 + hh) for x, y, r, z0, hh in az["tanques"]]
+        cajas += self.ciudad.sombras()
+        cajas += [(x - 1.5, y - 1.5, x + 1.5, y + 1.5, 0, 92) for x, y, _, _ in self.postes]
         copas = [(x, y, 22, 45) for x, y in TREE_POSITIONS] + [(x, y, 18, 80) for x, y in PALM_POSITIONS]
         return cajas, copas
 
@@ -276,10 +285,8 @@ class World:
         """Agrega edificios, árboles y cerros a la lista ordenada por profundidad."""
         fx, fy = focus
         R = S.VIEW_RADIUS
-        for hill in HILLS:
-            x0, y0, x1, y1, h = hill
-            if y1 > fy - R - 600 and y0 < fy + R:
-                out.append((None, y1 - 1e12, lambda s, c, hill=hill: draw_hill(s, c, *hill[:4], hill[4], (150, 120, 90))))
+        out.append((None, -1e12, self.cerro.draw))
+        self.ciudad.collect(cam, focus, out)
         for b in self.buildings:
             if b.x1 < fx - R or b.x0 > fx + R or b.y1 < fy - R or b.y0 > fy + R * 0.8:
                 continue
@@ -294,9 +301,45 @@ class World:
         for (x, y) in PALM_POSITIONS:
             if abs(x - fx) < R and -R < y - fy < R * 0.8:
                 out.append((x, y, lambda s, c, x=x, y=y: self._billboard(s, c, sprites.palm, x, y, 85)))
+        for poste in self.postes:
+            x, y = poste[0], poste[1]
+            if abs(x - fx) < R and -R < y - fy < R * 0.8:
+                out.append((x, y, lambda s, c, poste=poste: self._draw_poste(s, c, poste)))
         for car in self.cars:
             if abs(car["y"] - fy) < R:
                 out.append((car["x"], car["y"] + 20, lambda s, c, car=car: self._draw_car(s, c, car)))
+
+    def _postes(self):
+        """Postes de alumbrado cada ~260 a un costado de cada pista, lejos de los cruces."""
+        out = []
+        for x0, y0, x1, y1 in ROADS:
+            vertical = y1 - y0 > x1 - x0
+            largo = (y1 - y0) if vertical else (x1 - x0)
+            for i in range(int(largo // 260)):
+                t = (i + 0.5) * largo / int(largo // 260)
+                x, y = (x1 + 9, y0 + t) if vertical else (x0 + t, y0 - 9)
+                dx, dy = (-1, 0) if vertical else (0, 1)
+                cruce = any(rx0 - 40 < x < rx1 + 40 and ry0 - 40 < y < ry1 + 40
+                            for rx0, ry0, rx1, ry1 in ROADS if (rx0, ry0, rx1, ry1) != (x0, y0, x1, y1))
+                if cruce or self.blocked(x, y, 6) or not (160 < x < 1530 and 130 < y < 3670):
+                    continue
+                out.append((x, y, dx, dy))
+        return out
+
+    @staticmethod
+    def _draw_poste(surf, cam, poste):
+        x, y, dx, dy = poste
+        gris = (156, 156, 152)
+        draw_box(surf, cam, x - 1.5, y - 1.5, x + 1.5, y + 1.5, 92, gris, outline=False)
+        ax, ay = x + dx * 24, y + dy * 24
+        draw_box(surf, cam, min(x, ax) - 1, min(y, ay) - 1, max(x, ax) + 1, max(y, ay) + 1, 2, gris, z0=89,
+                 outline=False)
+        draw_box(surf, cam, ax - 4, ay - 2.5, ax + 4, ay + 2.5, 3, (70, 72, 76), z0=86, outline=False)
+        a = cam.project(ax, ay, 86)
+        if a and not cam.fp:
+            return
+        if a:
+            pygame.draw.ellipse(surf, (255, 226, 150), (a[0] - 4 * a[2], a[1] - 1.2 * a[2], 8 * a[2], 2.4 * a[2]))
 
     @staticmethod
     def _en_pantalla(cam, b):
@@ -313,14 +356,7 @@ class World:
         blit_billboard(surf, cam, img, x, y, 0, h)
 
     def _draw_car(self, surf, cam, car):
-        draw_shadow(surf, cam, car["x"], car["y"], 18, 30)
-        x0, y0 = car["x"] - 14, car["y"] - 26
-        draw_box(surf, cam, x0, y0, x0 + 28, y0 + 52, 16, car["col"])
-        draw_box(surf, cam, x0 + 3, y0 + 14, x0 + 25, y0 + 38, 12, (60, 70, 85), z0=16, top=shade(car["col"], 1.08))
-        if cam.y > y0 + 52:
-            luz = (255, 245, 200) if car["v"] > 0 else (210, 30, 30)
-            for lx in (x0 + 3, x0 + 20):
-                draw_poly(surf, cam, wall_quad(lx, y0 + 52.5, lx + 5, y0 + 52.5, 8, 12), luz)
+        dibujar_auto(surf, cam, car["x"], car["y"], math.pi / 2 if car["v"] > 0 else -math.pi / 2, car["col"])
 
     # ------------------------------------------------------------------
     def text(self, txt, size, color):
@@ -332,6 +368,7 @@ class World:
     def draw_building(self, surf, cam, b):
         style = b.style
         tex, tex_top = self.tex.get(id(b), (None, None))
+        lados = self.lados.get(id(b))
         x0, y0, x1, y1, h = b.x0, b.y0, b.x1, b.y1, b.h
         if style == "rectorado":
             self._draw_rectorado(surf, cam, b)
@@ -343,10 +380,10 @@ class World:
             draw_box(surf, cam, x0, y0, x1, y1, h, b.color)
             return
         if style == "tribuna":
-            draw_box(surf, cam, x0, y0, x1, y1, h, b.color, top=(130, 130, 140), tex=tex, tex_top=tex_top)
+            draw_box(surf, cam, x0, y0, x1, y1, h, b.color, top=(130, 130, 140), tex=tex, lados=lados, tex_top=tex_top)
             return
         if style == "coliseo":
-            draw_box(surf, cam, x0, y0, x1, y1, h, (205, 200, 190), tex=tex)
+            draw_box(surf, cam, x0, y0, x1, y1, h, (205, 200, 190), tex=tex, lados=lados)
             # techo curvo (arco aproximado con tiras)
             n = 6
             for i in range(n):
@@ -367,16 +404,16 @@ class World:
                                      (x0 + (i + 1) * w, y1 + 16, h - 18), (x0 + i * w, y1 + 16, h - 18)], col)
                 draw_poly(s, c, wall_quad(x0 + 25, y1 + 0.5, x1 - 25, y1 + 0.5, 0, 22), (70, 50, 40))
                 self._sign(s, c, (x0 + x1) / 2, y1 + 1, h + 10, "DONDE WILLY", (180, 30, 30), (250, 230, 120))
-            draw_box(surf, cam, x0, y0, x1, y1, h, b.color, south_decor=awning, tex=tex, tex_top=tex_top)
+            draw_box(surf, cam, x0, y0, x1, y1, h, b.color, south_decor=awning, tex=tex, lados=lados, tex_top=tex_top)
             return
         if style == "copias":
             def deco(s, c):
                 self._sign(s, c, (x0 + x1) / 2, y1 + 1, h + 8, "COPIAS", (250, 250, 245), (30, 60, 140))
                 draw_poly(s, c, wall_quad(x0 + 20, y1 + 0.5, x1 - 20, y1 + 0.5, 0, 22), (40, 40, 50))
-            draw_box(surf, cam, x0, y0, x1, y1, h, b.color, south_decor=deco, tex=tex, tex_top=tex_top)
+            draw_box(surf, cam, x0, y0, x1, y1, h, b.color, south_decor=deco, tex=tex, lados=lados, tex_top=tex_top)
             return
         if style == "comedor":
-            draw_box(surf, cam, x0, y0, x1, y1, h, b.color, tex=tex, tex_top=tex_top, side_decor=self._lado(b, 1, 0))
+            draw_box(surf, cam, x0, y0, x1, y1, h, b.color, tex=tex, lados=lados, tex_top=tex_top, side_decor=self._lado(b, 1, 0))
             self._azotea(surf, cam, b)
             return
         if style == "biblioteca":
@@ -384,11 +421,11 @@ class World:
                 for i in range(6):
                     px = x0 + 20 + i * (x1 - x0 - 40) / 5
                     draw_poly(s, c, wall_quad(px - 5, y1 + 6, px + 5, y1 + 6, 0, h), (235, 232, 225))
-            draw_box(surf, cam, x0, y0, x1, y1, h, b.color, south_decor=deco, tex=tex, tex_top=tex_top,
+            draw_box(surf, cam, x0, y0, x1, y1, h, b.color, south_decor=deco, tex=tex, lados=lados, tex_top=tex_top,
                      side_decor=self._lado(b, 2, 10, (80, 110, 140)))
             self._azotea(surf, cam, b)
             return
-        draw_box(surf, cam, x0, y0, x1, y1, h, b.color, tex=tex, tex_top=tex_top,
+        draw_box(surf, cam, x0, y0, x1, y1, h, b.color, tex=tex, lados=lados, tex_top=tex_top,
                  side_decor=self._lado(b, max(2, int(h / 30)), 8, (70, 85, 105) if style == "ladrillo" else (80, 95, 115)))
         self._azotea(surf, cam, b)
 
@@ -452,11 +489,12 @@ class World:
         x0, y0, x1, y1, h = b.x0, b.y0, b.x1, b.y1, b.h
 
         tex, tex_top = self.tex.get(id(b), (None, None))
+        lados = self.lados.get(id(b))
 
         def deco(s, c):
             self._sign(s, c, (x0 + x1 - 70) / 2, y1 + 1, 40, "FACULTAD DE CIENCIAS", (196, 196, 190),
                        (150, 50, 50), 0.6)
-        draw_box(surf, cam, x0, y0, x1, y1, h, b.color, south_decor=deco, tex=tex, tex_top=tex_top,
+        draw_box(surf, cam, x0, y0, x1, y1, h, b.color, south_decor=deco, tex=tex, lados=lados, tex_top=tex_top,
                  side_decor=self._lado(b, 3, 8))
         self._azotea(surf, cam, b)
         # bloque de ladrillo
@@ -491,7 +529,8 @@ class World:
             draw_poly(s, c, wall_quad(a, y + 0.6, bx, y + 0.6, top - 6, top), red)
 
         tex, tex_top = self.tex.get(id(b), (None, None))
-        draw_box(surf, cam, x0, y0, x1, y1, h, cream, top=(225, 215, 195), tex=tex, tex_top=tex_top,
+        lados = self.lados.get(id(b))
+        draw_box(surf, cam, x0, y0, x1, y1, h, cream, top=(225, 215, 195), tex=tex, lados=lados, tex_top=tex_top,
                  side_decor=self._lado(b, 1, 0))
         self._azotea(surf, cam, b)
         # cuerpo central adelantado

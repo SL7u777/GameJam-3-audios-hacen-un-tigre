@@ -315,7 +315,7 @@ def tex_muro(surf, cam, tex, a, b, z0, z1):
     pb = cam.project(ax + (bx - ax) * u1, ay + (by - ay) * u1, z0)
     if not pa or not pb:
         return
-    n = max(1, min(64, int(abs(pb[0] - pa[0]) / 7) + 1))
+    n = max(1, min(110, int(abs(pb[0] - pa[0]) / 4) + 1))
     for i in range(n + 1):
         u = u0 + (u1 - u0) * i / n
         x, y = ax + (bx - ax) * u, ay + (by - ay) * u
@@ -328,7 +328,7 @@ def tex_muro(surf, cam, tex, a, b, z0, z1):
             xa, xb, ua, ub = xb, xa, ub, ua
         if xb < 0 or xa > cam.w or xb - xa < 0.5:
             continue
-        top, bot = (toa + tob) / 2, (boa + bob) / 2
+        top, bot = max(toa, tob), min(boa, bob)
         alto = bot - top
         if alto < 1 or bot < 0 or top > cam.h:
             continue
@@ -367,25 +367,43 @@ def draw_tank(surf, cam, x, y, z0, r, h, color):
         pygame.draw.circle(surf, shade(color, 0.7), c[:2], max(1, int(r * 0.4 * c[2])))
 
 
+def _cara_tex(surf, cam, quad, color, line, tex, a, b, z0, z1):
+    """Cara lateral con textura pegada por columnas (sólo en primera persona)."""
+    pts = draw_poly(surf, cam, quad, color)
+    tex_muro(surf, cam, tex, a, b, z0, z1)
+    if line and len(pts) > 2:
+        pygame.draw.polygon(surf, line, pts, 1)
+
+
 def draw_box(surf, cam, x0, y0, x1, y1, h, color, top=None, z0=0.0, south_decor=None,
-             side_decor=None, outline=True, tex=None, tex_top=None):
+             side_decor=None, outline=True, tex=None, tex_top=None, lados=None):
     """Caja alineada a los ejes. Dibuja sólo las caras visibles.
 
     south_decor(surf, cam) se llama después de pintar la cara sur para
     añadir ventanas, franjas, letreros, etc. tex / tex_top son texturas
-    opcionales para la cara sur y el techo.
+    opcionales para la cara sur y el techo; lados = (norte, oeste, este)
+    reemplaza a side_decor en primera persona.
     """
     line = shade(color, 0.55) if outline else None
     z1 = z0 + h
+    lados = lados if cam.fp else None
     # cara oeste (iluminada) / este (en sombra), según de qué lado está la cámara
     if cam.x < x0:
-        draw_poly(surf, cam, wall_quad(x0, y1, x0, y0, z0, z1), shade(color, LADO["w"]), line)
-        if side_decor:
-            side_decor(surf, cam, "w")
+        if lados:
+            _cara_tex(surf, cam, wall_quad(x0, y1, x0, y0, z0, z1), shade(color, LADO["w"]), line,
+                      lados[1], (x0, y0), (x0, y1), z0, z1)
+        else:
+            draw_poly(surf, cam, wall_quad(x0, y1, x0, y0, z0, z1), shade(color, LADO["w"]), line)
+            if side_decor:
+                side_decor(surf, cam, "w")
     elif cam.x > x1:
-        draw_poly(surf, cam, wall_quad(x1, y0, x1, y1, z0, z1), shade(color, LADO["e"]), line)
-        if side_decor:
-            side_decor(surf, cam, "e")
+        if lados:
+            _cara_tex(surf, cam, wall_quad(x1, y0, x1, y1, z0, z1), shade(color, LADO["e"]), line,
+                      lados[2], (x1, y1), (x1, y0), z0, z1)
+        else:
+            draw_poly(surf, cam, wall_quad(x1, y0, x1, y1, z0, z1), shade(color, LADO["e"]), line)
+            if side_decor:
+                side_decor(surf, cam, "e")
     # cara sur (la que mira a la cámara)
     if cam.y > y1:
         pts = draw_poly(surf, cam, wall_quad(x0, y1, x1, y1, z0, z1), shade(color, 0.9))
@@ -398,7 +416,11 @@ def draw_box(surf, cam, x0, y0, x1, y1, h, color, top=None, z0=0.0, south_decor=
         if south_decor:
             south_decor(surf, cam)
     elif cam.y < y0:
-        draw_poly(surf, cam, wall_quad(x1, y0, x0, y0, z0, z1), shade(color, 0.8), line)
+        if lados:
+            _cara_tex(surf, cam, wall_quad(x1, y0, x0, y0, z0, z1), shade(color, 0.8), line,
+                      lados[0], (x1, y0), (x0, y0), z0, z1)
+        else:
+            draw_poly(surf, cam, wall_quad(x1, y0, x0, y0, z0, z1), shade(color, 0.8), line)
     # techo (sólo si la cámara está más arriba)
     if cam.z <= z1 * cam.zk:
         return

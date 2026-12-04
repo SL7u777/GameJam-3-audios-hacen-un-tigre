@@ -116,7 +116,7 @@ class Suelo:
     cámara: es el mismo truco del «modo 7» de las consolas de 16 bits.
     """
 
-    X0, Y0, X1, Y1 = -900, -800, 2700, 4300
+    X0, Y0, X1, Y1 = -900, -800, 2700, 4800
     ESC = 0.5
 
     def __init__(self, world, cam):
@@ -160,17 +160,62 @@ class Suelo:
         costado = (sx[:, None] / sy[None, j0:]).astype(np.float32)
         t = np.clip(np.arange(j0) / max(1, j0 - 1), 0, 1)[:, None]
         cielo = (1 - t) * np.array((146, 154, 166)) + t * np.array(S.CIELO)
-        cielo = np.array([self.chica.map_rgb(tuple(int(v) for v in c)) for c in cielo], dtype=self.plano.dtype)
+        self._ang = np.arctan(sx / cam.focal)
+        self._pano = self._panorama(cielo)
         bruma = self.chica.map_rgb(S.CIELO)
         franja = pygame.Surface((cam.w, 90), pygame.SRCALPHA)
         for i in range(90):
             franja.fill((*S.CIELO, int(200 * (1 - i / 90) ** 1.6)), (0, i, cam.w, 1))
-        self._fp = (cam.cy, j0, adelante, costado, np.broadcast_to(cielo, (w2, j0)), bruma, franja)
+        self._fp = (cam.cy, j0, adelante, costado, None, bruma, franja)
+
+    def _panorama(self, cielo, ancho=4096):
+        """Horizonte lejano en 360°: cerros al norte y al sur, ciudad hacia el mar (oeste).
+
+        Columna = rumbo (0 norte, pi/2 este); fila = cielo de arriba al horizonte.
+        """
+        rng = np.random.default_rng(12)
+        az = np.arange(ancho) * math.tau / ancho
+        filas = len(cielo)
+
+        def ondas(n, base):
+            v = np.zeros(ancho)
+            for k in range(n):
+                f = rng.uniform(2, 14) * (k + 1)
+                v += rng.uniform(0.4, 1) / (k + 1) * np.sin(az * f + rng.uniform(0, math.tau))
+            return base + v
+
+        cerca = lambda centro, ancho_: np.clip(1 - np.abs((az - centro + math.pi) % math.tau - math.pi) / ancho_, 0, 1)
+        lejos = np.clip(ondas(5, 0.6), 0, None) * (16 * cerca(0.0, 1.3) + 22 * cerca(math.pi * 0.9, 1.1) + 6)
+        medio = np.clip(ondas(6, 0.2), 0, None) * (10 * cerca(math.pi * 0.05, 0.9) + 12 * cerca(math.pi, 0.8))
+        ciudad = np.zeros(ancho)
+        i = 0
+        while i < ancho:
+            w = int(rng.integers(6, 26))
+            h = rng.choice((2, 3, 4, 5, 6, 8, 12), p=(0.15, 0.2, 0.2, 0.17, 0.13, 0.1, 0.05))
+            ciudad[i:i + w] = h
+            i += w + int(rng.integers(0, 4))
+        ciudad *= 0.25 + 0.75 * (cerca(math.pi * 1.5, 1.2) + cerca(math.pi, 0.5)).clip(0, 1)
+        img = np.repeat(cielo[None].astype(np.float32), ancho, axis=0)
+        alto = filas - 1 - np.arange(filas)
+        pie = np.clip((alto + 1) / 9, 0, 1)[None, :, None]
+        for capa, color, k in ((lejos, (132, 142, 160), 0.38), (medio, (138, 138, 144), 0.5), (ciudad, (140, 144, 154), 0.42)):
+            m = (alto[None, :] < capa[:, None])[..., None] * pie * k
+            img = img * (1 - m) + np.array(color, np.float32) * m
+        return self._mapear(np.clip(img, 0, 255))
+
+    def _mapear(self, img):
+        """RGB (n, m, 3) a enteros con el formato de self.chica."""
+        sup = pygame.Surface((img.shape[0], img.shape[1]), 0, self.chica)
+        pygame.surfarray.blit_array(sup, img.astype(np.uint8))
+        return pygame.surfarray.array2d(sup).astype(self.plano.dtype)
 
     def _draw_fp(self, surf, cam):
         if self._fp is None or self._fp[0] != cam.cy:
             self._tablas_fp(cam)
-        _, j0, adelante, costado, cielo, bruma, franja = self._fp
+        _, j0, adelante, costado, _, bruma, franja = self._fp
+        rumbo = math.atan2(cam.ry, cam.rx)
+        cols = ((rumbo + self._ang) * (len(self._pano) / math.tau)).astype(np.int32) % len(self._pano)
+        cielo = self._pano[cols]
         d = adelante * cam.z
         lat = costado * cam.z
         wx = cam.x + lat * cam.rx + d[None, :] * cam.fx
@@ -218,6 +263,19 @@ class Suelo:
         for xx in range(-900, 2700, 60):
             pygame.draw.rect(s, (240, 240, 230), R(xx, 3797, xx + 30, 3803))
         pygame.draw.rect(s, S.GUINDA_DARK, R(150, 3680, 1560, 3700))
+
+        # Barrios de alrededor: calles de asfalto y una vereda alrededor de cada manzana
+        pinta(R(150, self.Y0, 1560, 104), (112, 110, 108), "asfalto")
+        pinta(R(-900, 3900, 1560, self.Y1), (112, 110, 108), "asfalto")
+        pygame.draw.rect(s, (175, 172, 165), R(150, 96, 1560, 104))
+        pygame.draw.rect(s, S.GUINDA_DARK, R(150, 104, 1560, 120))
+        for xx in range(150, 1540, 60):
+            pygame.draw.rect(s, (240, 240, 230), R(xx, 60, xx + 30, 64))
+            pygame.draw.rect(s, (240, 240, 230), R(xx, 4318, xx + 30, 4322))
+        for yy in range(self.Y0, self.Y1, 60):
+            pygame.draw.rect(s, (240, 240, 230), R(-377, yy, -373, yy + 30))
+        for x0, y0, x1, y1, _, _ in world.ciudad.manzanas:
+            pinta(R(x0 - 9, y0 - 9, x1 + 9, y1 + 9), (196, 192, 182), "vereda")
 
         for g in GRASS:
             x0, y0, x1, y1 = min(g[0], g[2]), min(g[1], g[3]), max(g[0], g[2]), max(g[1], g[3])
@@ -460,14 +518,17 @@ def _remates(s, limpia, base, puerta=None, ancho=26):
     pygame.draw.line(s, _oscuro(base, 0.68), (0, 4), (w, 4))
 
 
-def fachada(b, rng):
-    """Textura de la cara sur de un edificio (1 píxel = 1 unidad del mundo)."""
-    w, h = max(4, int(b.x1 - b.x0)), max(4, int(b.h))
+def fachada(b, rng, ancho=None, puerta=True):
+    """Textura de la cara sur de un edificio (1 píxel = 1 unidad del mundo).
+
+    Con ancho se hace la de un costado: mismo estilo, sin puerta.
+    """
+    w, h = max(4, int(ancho or (b.x1 - b.x0))), max(4, int(b.h))
     base = _oscuro(b.color, 0.9)
     est = b.style
     if est == "rectorado":
         s = _pared(w, h, _oscuro((238, 228, 205), 0.9), rng, losas=1000)
-        n, rojo = 31, (171, 36, 36)
+        n, rojo = (31 if ancho is None else max(3, int(w / 18.7)) | 1), (171, 36, 36)
         for i in range(0, n, 2):
             pygame.draw.rect(s, rojo, (int(i * w / n), 6, int(w / n) + 1, h - 10))
         pygame.draw.rect(s, rojo, (0, 0, w, 6))
@@ -491,8 +552,9 @@ def fachada(b, rng):
         _ventanas(s, 0, w, 10, h, h, 9, 2, (80, 110, 140), _oscuro(base, 1.15), rng=rng)
     elif est == "ciencias":
         for zb in (12, 48, 82):
-            _ventanas(s, 6, w - 70, zb, zb + 22, h, 11, 1, (85, 100, 115), (200, 200, 195), pad=0.04, rng=rng)
-    _remates(s, limpia, base, PUERTA.get(est), 40 if est in ("comedor", "coliseo") else 26)
+            _ventanas(s, 6, w - (70 if ancho is None else 6), zb, zb + 22, h, max(2, int(w / 33)), 1,
+                      (85, 100, 115), (200, 200, 195), pad=0.04, rng=rng)
+    _remates(s, limpia, base, PUERTA.get(est) if puerta else None, 40 if est in ("comedor", "coliseo") else 26)
     return s
 
 
@@ -648,4 +710,23 @@ def texturas_edificios(buildings):
         else:
             top = techo(b, rng, (225, 215, 195) if b.style == "rectorado" else None)
         out[id(b)] = (sur, top)
+    return out
+
+
+def _tono(s, k):
+    s = s.copy()
+    v = int(255 * k)
+    s.fill((v, v, v), special_flags=pygame.BLEND_MULT)
+    return s
+
+
+def texturas_lados(buildings, tex):
+    """Caras norte, oeste y este para primera persona, con la luz de draw_box."""
+    rng = np.random.default_rng(9)
+    out = {}
+    for b in buildings:
+        if id(b) not in tex:
+            continue
+        lado = fachada(b, rng, ancho=b.y1 - b.y0, puerta=False)
+        out[id(b)] = (_tono(tex[id(b)][0], 0.89), _tono(lado, 0.95), _tono(lado, 0.67))
     return out

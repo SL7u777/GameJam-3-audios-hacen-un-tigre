@@ -8,7 +8,7 @@ import pygame
 from . import content as C
 from . import settings as S
 from . import ui
-from .engine3d import Camera, blit_billboard, draw_obox, draw_shadow, ordenar_pintor
+from .engine3d import Camera, blit_billboard, draw_shadow, ordenar_pintor
 from .entities import (BELIEVER, CURED, Burrita, Manchas, Monster, Pickup, Plancha, Player,
                        Student)
 from .hud import MapRenderer, draw_hud, draw_objective_arrow
@@ -17,6 +17,7 @@ from .eventos import Eventos
 from .interiores import PUERTAS, crear_cuartos
 from .rumor import RumorSystem
 from .secreto import Secreto
+from .vehiculos import dibujar_burrita
 from .world import (GOAL, GOAL_RADIUS, HEYFIT_SPOTS, PLANCHA_SPOTS, POI, START, World)
 
 
@@ -1114,12 +1115,8 @@ class PlayScene:
 
     def _draw_bus(self, surf, cam):
         b = self.bus
-        ca, sa = abs(math.cos(b.ang)), abs(math.sin(b.ang))
-        draw_shadow(surf, cam, b.x, b.y, (ca * b.length + sa * b.width) / 2 + 4, (sa * b.length + ca * b.width) / 2 + 4)
-        draw_obox(surf, cam, b.x, b.y, b.ang, b.length, b.width, b.h, (245, 245, 240),
-                  bands=((0, 12, (170, 30, 40)), (12, 16, (240, 200, 50)), (22, 38, (50, 60, 75))),
-                  top=(235, 235, 230))
-        p = cam.project(b.x, b.y, b.h + 6)
+        dibujar_burrita(surf, cam, b)
+        p = cam.project(b.x, b.y, b.h + 22)
         if p and cam.on_screen(p[0], p[1]):
             t = self.fonts.get(13, True).render("LA BURRITA", True, S.GUINDA)
             bg = t.get_rect(center=(p[0], p[1])).inflate(8, 4)
