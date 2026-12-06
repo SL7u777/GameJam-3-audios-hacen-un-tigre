@@ -60,11 +60,18 @@ class Secreto:
         return ("Hablar con Rydel", "fijas")
 
     def interactuar(self):
-        play, p = self.play, self.play.player
+        play = self.play
+        retratos = [play.sprites.students[v]["frente"][0] for v in VARIANTES]
         if self.estado != "nervioso":
-            play.toast(C.RYDEL_PISTA if self.estado == "ayudados" else "Rydel: «¡Suerte en el examen, Chais!»",
-                       4, (255, 235, 150))
+            linea = C.quitar_nombre(C.RYDEL_PISTA) if self.estado == "ayudados" else "¡Suerte en el examen, Chais!"
+            play.hablar("Rydel", retratos, [linea])
             return
+        play.hablar("Rydel y su grupo", retratos, C.FIJAS_DIALOGO + [
+            f"¿Les das tus fijas? Te cuesta {S.FIJAS_COSTO_VIDA} de vida máxima y casi todas tus planchas."],
+            opciones=[("Sí, tomen", self._ayudar), ("Ahora no", None)])
+
+    def _ayudar(self):
+        play, p = self.play, self.play.player
         self.estado = "ayudados"
         p.max_hp -= S.FIJAS_COSTO_VIDA
         p.perdida += S.FIJAS_COSTO_VIDA
@@ -86,11 +93,15 @@ class Secreto:
         if self.estado != "ayudados":
             return False
         self.estado = "regalo"
-        p = self.play.player
-        p.dorados += 1
-        self.play.toast(C.WILLY_DORADO, 5, (255, 220, 90))
-        self.play.toast("+Hey Fit DORADO  [F] para usarlo", 3, (255, 220, 90), nivel="personal")
-        self.play.audio.play("win")
+        play, p = self.play, self.play.player
+
+        def regalo():
+            p.dorados += 1
+            play.toast("+Hey Fit DORADO  [F] para usarlo", 3, (255, 220, 90), nivel="personal")
+            play.audio.play("win")
+        play.hablar("Willy", [play.sprites.willy["frente"][0]],
+                    ["¿Te manda Rydel? ¡Ah, el de las fijas!", "Toma, invita la casa: un Hey Fit DORADO."],
+                    al_cerrar=regalo)
         return True
 
     # ------------------------------------------------------------------

@@ -15,6 +15,7 @@ from .entities import (BELIEVER, CURED, Burrita, Manchas, Monster, Pickup, Planc
 from .hud import MapRenderer, _clock_text, draw_hud, draw_objective_arrow
 from .avisos import Avisos
 from .canchas import CANCHAS, Pichanga
+from .dialogo import Dialogo
 from .eventos import Eventos
 from .interiores import PUERTAS, crear_cuartos
 from .rumor import RumorSystem
@@ -67,6 +68,7 @@ class PlayScene:
         self.board_stop = None
         self.interact = None
         self.rain = [(self.rnd.uniform(0, S.WIDTH), self.rnd.uniform(0, S.HEIGHT)) for _ in range(260)]
+        self.dialogo = None                # conversación a pantalla completa
         self.eventos = Eventos(self)
         self.secreto = Secreto(self)
         self.tipos_vistos = set()
@@ -152,6 +154,11 @@ class PlayScene:
                 self._terminar_salida()
             return
         if self.ending:
+            return
+        if self.dialogo:
+            self.dialogo.handle_event(ev)
+            if not self.dialogo.vivo:
+                self.dialogo = None
             return
         if self.eventos.entrevista:
             self.eventos.handle_event(ev)
@@ -323,15 +330,15 @@ class PlayScene:
             self.toast("¡Manchas se une! Ladra y espanta el rumor cerca de ti.", 4, (255, 255, 255))
             self.audio.play("bark")
         elif kind == "cientifico":
+            sp = self.sprites.scientist["frente"][0]
             if not self.unlocked("ENFEN"):
-                self.toast(f"Profe: «El ENFEN publica su comunicado a la {self.unlock_clock('ENFEN')}. "
-                           "La ciencia verifica; el chisme no espera.»", 4, (210, 225, 255))
+                self.hablar("Profe del sombrero", [sp], [f"El ENFEN publica su comunicado a la "
+                            f"{self.unlock_clock('ENFEN')}. La ciencia verifica; el chisme no espera."])
             elif "ENFEN" not in p.sources:
-                self.gain_source("ENFEN")
-                for line in C.SCIENTIST_LINES[:2]:
-                    self.toast(line, 4.5, (210, 225, 255))
+                self.hablar("Profe del sombrero", [sp], [C.quitar_nombre(t) for t in C.SCIENTIST_LINES[:2]],
+                            al_cerrar=lambda: self.gain_source("ENFEN"))
             else:
-                self.toast(self.rnd.choice(C.SCIENTIST_LINES), 3.5, (210, 225, 255))
+                self.hablar("Profe del sombrero", [sp], [C.quitar_nombre(self.rnd.choice(C.SCIENTIST_LINES))])
         elif kind == "fijas":
             self.secreto.interactuar()
         elif kind == "willy":
@@ -344,14 +351,18 @@ class PlayScene:
             missing = [n for n in ("SENAMHI", "ENFEN", "INDECI") if n not in p.sources and self.unlocked(n)]
             tips = {"SENAMHI": C.WILLY_TIPS[0], "ENFEN": C.WILLY_TIPS[1], "INDECI": C.WILLY_TIPS[2]}
             if missing:
-                self.toast(tips[missing[0]], 5, (255, 235, 150))
+                tip = tips[missing[0]]
                 self.hint = (missing[0], 10.0)
             else:
-                self.toast(self.rnd.choice(C.WILLY_TIPS[3:]), 5, (255, 235, 150))
-            self.toast("+Hey Fit de Willy", 2.2, (150, 255, 180), nivel="personal")
-            p.heal(S.HEYFIT_HEAL)
-            p.boost_t = S.HEYFIT_BOOST_TIME
-            self.audio.play("pickup")
+                tip = self.rnd.choice(C.WILLY_TIPS[3:])
+
+            def tomar():
+                self.toast("+Hey Fit de Willy", 2.2, (150, 255, 180), nivel="personal")
+                p.heal(S.HEYFIT_HEAL)
+                p.boost_t = S.HEYFIT_BOOST_TIME
+                self.audio.play("pickup")
+            self.hablar("Willy", [self.sprites.willy["frente"][0]], [C.quitar_nombre(tip), "Toma, un Hey Fit pa'l camino."],
+                        al_cerrar=tomar)
         elif kind == "copier":
             if p.ammo >= S.PLAYER_MAX_AMMO:
                 self.toast(f"Ya tienes las planchas al máximo ({S.PLAYER_MAX_AMMO})", 2.0, nivel="personal")
@@ -369,6 +380,9 @@ class PlayScene:
             self.board_stop = self.bus.stop_i
             self.toast("¡A bordo! Bajas en el siguiente paradero", 2.4, nivel="personal")
             self.audio.play("honk")
+
+    def hablar(self, nombre, retratos, lineas, opciones=None, al_cerrar=None):
+        self.dialogo = Dialogo(self, nombre, retratos, lineas, opciones, al_cerrar)
 
     def gain_source(self, name):
         p = self.player
@@ -399,6 +413,12 @@ class PlayScene:
             self.ending["t"] += dt
             if self.ending["t"] > 3.0:
                 self.app.go_end(self.ending["win"], self.ending["reason"], self.stats, self.time)
+            self.update_camera(dt)
+            return
+        if self.dialogo and not self.dialogo.vivo:
+            self.dialogo = None
+        if self.dialogo:                 # conversando: el mundo y el reloj se detienen
+            self.dialogo.update(dt)
             self.update_camera(dt)
             return
         if self.eventos.entrevista:
@@ -487,7 +507,7 @@ class PlayScene:
     def _raton(self):
         """¿El mouse mueve la vista? Sólo en primera persona y jugando en el campus."""
         return (self.fp and not self.dentro and not self.paused and not self.ending
-                and not self.eventos.entrevista and not self.big_map)
+                and not self.eventos.entrevista and not self.big_map and not self.dialogo)
 
     def _capturar_mouse(self):
         quiero = self._raton and not getattr(self.app, "headless", False)
@@ -972,7 +992,7 @@ class PlayScene:
         draw_hud(surf, self, self.fonts)
         self._draw_flechas_borde(surf)
         self.avisos.draw(surf, self.cam, self.player)
-        if self.interact:
+        if self.interact and not self.dialogo:
             w = max(380, self.fonts.get(19, True).size(f"[E] {self.interact[0]}")[0] + 40)
             ui.panel(surf, (S.WIDTH // 2 - w // 2, S.HEIGHT - 110, w, 40), border=S.AMARILLO)
             ui.text(surf, self.fonts, f"[E] {self.interact[0]}", (S.WIDTH // 2, S.HEIGHT - 100), 19,
@@ -986,6 +1006,8 @@ class PlayScene:
             w = int(S.WORLD_W * h / S.WORLD_H)
             self.map_renderer.draw(surf, self, (S.WIDTH // 2 - w // 2, 30, w, h), labels=True)
         self.eventos.draw_overlay(surf)
+        if self.dialogo:
+            self.dialogo.draw(surf)
         if self.paused and not self.salida:
             self._draw_pause(surf)
         if self.ending:
@@ -1049,6 +1071,7 @@ class PlayScene:
         self._draw_goal_marker(surf)
         self._draw_bubbles(surf)
         self.secreto.draw_top(surf, cam)
+        self.eventos.draw_top(surf, cam)
         cerca = lambda e: math.hypot(e.x - self.player.x, e.y - self.player.y) < 650
         for c in self.canchas:
             c.draw_top(surf, cam, self.fonts, cerca)
@@ -1311,32 +1334,39 @@ class PlayScene:
             return
         x0, y0, x1, y1 = 34, 190, S.WIDTH - 210, S.HEIGHT - 72
         for m in self.monsters:
-            if m.guard:
-                continue
-            pr = cam.project_sprite(m.x, m.y, m.height * 0.5)
-            if pr and 0 <= pr[0] <= S.WIDTH and 0 <= pr[1] <= S.HEIGHT:
-                continue
-            if cam.fp:
-                dx, dy = self._relativo(m.x, m.y)
-                dy = -dy
-            else:
-                dx, dy = m.x - p.x, (m.y - p.y) * 0.8
-            if not dx and not dy:
-                continue
-            ang = math.atan2(dy, dx)
-            ca, sa = math.cos(ang), math.sin(ang)
-            tx = ((x1 if ca > 0 else x0) - centro[0]) / ca if abs(ca) > 1e-6 else 1e9
-            ty = ((y1 if sa > 0 else y0) - centro[1]) / sa if abs(sa) > 1e-6 else 1e9
-            t = min(tx, ty)
-            ax, ay = centro[0] + ca * t, centro[1] + sa * t
-            col = S.NARANJA if m.tiger else (230, 50, 50)
-            k = 1.0 + 0.15 * math.sin(self.time * 7)
-            pts = [(ax + ca * 16 * k, ay + sa * 16 * k), (ax + math.cos(ang + 2.4) * 13 * k, ay + math.sin(ang + 2.4) * 13 * k),
-                   (ax + math.cos(ang - 2.4) * 13 * k, ay + math.sin(ang - 2.4) * 13 * k)]
-            pygame.draw.polygon(surf, col, pts)
-            pygame.draw.polygon(surf, (40, 10, 10), pts, 2)
-            tag = "TIGRE" if m.tiger else f"x{m.members}"
-            ui.text(surf, self.fonts, tag, (ax - ca * 22, ay - sa * 22), 13, col, True, "center")
+            if not m.guard:
+                col = S.NARANJA if m.tiger else (230, 50, 50)
+                self._flecha(surf, centro, (x0, y0, x1, y1), m.x, m.y, m.height * 0.5, col,
+                             "TIGRE" if m.tiger else f"x{m.members}")
+        mt = self.eventos.montoya
+        if mt and not mt.yendo:
+            self._flecha(surf, centro, (x0, y0, x1, y1), mt.x, mt.y, 30, S.AMARILLO, "MONTOYA")
+
+    def _flecha(self, surf, centro, caja, x, y, z, col, tag):
+        cam, p = self.cam, self.player
+        x0, y0, x1, y1 = caja
+        pr = cam.project_sprite(x, y, z)
+        if pr and 0 <= pr[0] <= S.WIDTH and 0 <= pr[1] <= S.HEIGHT:
+            return
+        if cam.fp:
+            dx, dy = self._relativo(x, y)
+            dy = -dy
+        else:
+            dx, dy = x - p.x, (y - p.y) * 0.8
+        if not dx and not dy:
+            return
+        ang = math.atan2(dy, dx)
+        ca, sa = math.cos(ang), math.sin(ang)
+        tx = ((x1 if ca > 0 else x0) - centro[0]) / ca if abs(ca) > 1e-6 else 1e9
+        ty = ((y1 if sa > 0 else y0) - centro[1]) / sa if abs(sa) > 1e-6 else 1e9
+        t = min(tx, ty)
+        ax, ay = centro[0] + ca * t, centro[1] + sa * t
+        k = 1.0 + 0.15 * math.sin(self.time * 7)
+        pts = [(ax + ca * 16 * k, ay + sa * 16 * k), (ax + math.cos(ang + 2.4) * 13 * k, ay + math.sin(ang + 2.4) * 13 * k),
+               (ax + math.cos(ang - 2.4) * 13 * k, ay + math.sin(ang - 2.4) * 13 * k)]
+        pygame.draw.polygon(surf, col, pts)
+        pygame.draw.polygon(surf, (40, 10, 10), pts, 2)
+        ui.text(surf, self.fonts, tag, (ax - ca * 26, ay - sa * 26), 13, col, True, "center")
 
     def _draw_pause(self, surf):
         shade = pygame.Surface((S.WIDTH, S.HEIGHT), pygame.SRCALPHA)

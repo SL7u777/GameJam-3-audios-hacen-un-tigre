@@ -1,5 +1,5 @@
-"""Eventos del campus: la cola del comedor, la llegada de la burra y la
-entrevista sorpresa de Montoya."""
+"""Eventos del campus: la cola del comedor, la llegada de la burra y
+Montoya, que recorre el campus buscando a Chais para entrevistarlo."""
 import math
 
 import pygame
@@ -7,22 +7,35 @@ import pygame
 from . import content as C
 from . import settings as S
 from . import ui
+from .dialogo import CAJA, DORADO, marco
 from .engine3d import blit_billboard, draw_shadow
-from .entities import BELIEVER, Monster, Student
+from .entities import BELIEVER, Entity, Monster, Student
 from .rumor import RumorSystem
-from .sprites import a_alto
+from .sprites import vista
 
 ALMUERZO = (30 / 180, 90 / 180)          # 12:30 pm a 1:30 pm
 COLA = pygame.Rect(430, 2405, 260, 60)
 PUESTOS = [(665 - i * 19, 2432 + (i % 2) * 6) for i in range(11)]
+MONTOYA_VEL = 150
+MONTOYA_CD = 35.0
+MONTOYA_GRITOS = ("¡Joven! ¡Joven!", "¡Una preguntita!", "¡Para el canal!", "¡Espere, joven!")
 COLA_LINES = ["¡No se cuelen!", "¿Hoy hay pollo?", "Ya va a abrir...", "Dicen que hay segundo",
               "Guárdame el sitio", "¿Y el ticket?"]
+
+
+class Reportero(Entity):
+    radius = 12
+    height = 56
+
+    def __init__(self, x, y):
+        super().__init__(x, y)
+        self.yendo = 0.0          # > 0: ya entrevistó y se aleja
+        self.quieto = 0.0         # tiempo sin avanzar (para destrabarlo)
 
 
 class Eventos:
     def __init__(self, play):
         self.play = play
-        rnd = play.rnd
         self.cola = []
         self.almuerzo = 0
         self.t_cola = 0.0
@@ -30,11 +43,11 @@ class Eventos:
         self.fase = 0
         self.burra = 0
         self.bus_parado = True
-        preguntas = rnd.sample(C.ENTREVISTAS, 2)
-        self.pendientes = [(rnd.uniform(0.22, 0.38), preguntas[0]), (rnd.uniform(0.58, 0.72), preguntas[1])]
+        self.preguntas = []
         self.entrevista = None
         self.rects = []
         self.montoya = None
+        self.montoya_cd = 8.0     # cuenta solo después de la primera fuente
 
     # ------------------------------------------------------------------
     def update(self, dt):
@@ -44,13 +57,82 @@ class Eventos:
         en_cola = self.almuerzo == 1 and COLA.collidepoint(p.x, p.y)
         p.lento = 0.55 if en_cola else 1.0
         self._burra(frac)
-        if self.montoya:
-            self.montoya[0] += 90 * dt
-            self.montoya[2] -= dt
-            if self.montoya[2] <= 0:
-                self.montoya = None
-        if self.pendientes and frac >= self.pendientes[0][0] and not p.riding and p.hp > 0 and not play.dentro:
-            self._iniciar(self.pendientes.pop(0)[1])
+        self._montoya(dt)
+
+    # ------------------------------------------------------------------
+    # Montoya busca a Chais por el campus
+    # ------------------------------------------------------------------
+    def _pregunta(self):
+        if not self.preguntas:
+            self.preguntas = list(C.ENTREVISTAS)
+            self.play.rnd.shuffle(self.preguntas)
+        return self.preguntas.pop()
+
+    def forzar(self, q=None):
+        """Pone a Montoya junto a Chais: en el siguiente update empieza la entrevista."""
+        p = self.play.player
+        self.montoya = Reportero(p.x + 30, p.y)
+        if q:
+            self.preguntas.append(q)
+
+    def _montoya(self, dt):
+        play, p = self.play, self.play.player
+        m = self.montoya
+        if not m:
+            if p.sources:
+                self.montoya_cd -= dt
+            if self.montoya_cd <= 0 and not play.dentro and not p.riding:
+                self._aparecer()
+            return
+        m.tick_speech(dt)
+        if m.yendo > 0:
+            m.yendo -= dt
+            self._caminar(m, m.x + m.mira[0] * 100, m.y + m.mira[1] * 100, dt, 110)
+            if m.yendo <= 0:
+                self.montoya, self.montoya_cd = None, MONTOYA_CD
+            return
+        d = math.hypot(p.x - m.x, p.y - m.y)
+        libre = not play.dentro and not p.riding and p.hp > 0
+        if d < 55 and libre:
+            m.andando = False
+            m.mira = ((p.x - m.x) / (d or 1), (p.y - m.y) / (d or 1))
+            self._iniciar(self._pregunta())
+            return
+        if not libre:
+            m.andando = False
+            return
+        antes = (m.x, m.y)
+        self._caminar(m, p.x, p.y, dt, MONTOYA_VEL)
+        avance = math.hypot(m.x - antes[0], m.y - antes[1])
+        m.quieto = m.quieto + dt if avance < MONTOYA_VEL * dt * 0.3 else 0.0
+        if m.quieto > 2.5 or d > 1200:
+            m.x, m.y = self._junto_a_chais(260)
+            m.quieto = 0.0
+        if not m.speech and d < 420 and play.rnd.random() < dt * 0.5:
+            m.say(play.rnd.choice(MONTOYA_GRITOS), "normal", 1.8)
+
+    def _aparecer(self):
+        play, p = self.play, self.play.player
+        for _ in range(20):
+            a = play.rnd.uniform(0, math.tau)
+            x, y = p.x + math.cos(a) * 550, p.y + math.sin(a) * 550
+            if not play.world.blocked(x, y, 12):
+                break
+        else:
+            x, y = play.world.nearest_free(x, y)
+        self.montoya = Reportero(x, y)
+        play.toast("Montoya anda por el campus buscándote para entrevistarte...", 3.5, S.AMARILLO, nivel="ambiente")
+
+    def _caminar(self, m, tx, ty, dt, vel):
+        dx, dy = tx - m.x, ty - m.y
+        d = math.hypot(dx, dy)
+        m.andando = d > 4
+        if not m.andando:
+            return
+        paso = min(d, vel * dt)
+        m.x, m.y = self.play.world.move(m.x, m.y, dx / d * paso, dy / d * paso, m.radius)
+        m.mira = (dx / d, dy / d)
+        m.anim_t += dt
 
     def _comedor(self, dt, frac):
         play = self.play
@@ -167,7 +249,11 @@ class Eventos:
                 self._meme()
             else:
                 self._captura()
-            self.montoya = [p.x + 45, p.y + 5, 3.0]
+            m = self.montoya or Reportero(p.x + 30, p.y)
+            dx, dy = m.x - p.x, m.y - p.y
+            d = math.hypot(dx, dy) or 1
+            m.mira, m.yendo, m.speech = (dx / d, dy / d), 4.0, None
+            self.montoya = m
             self.entrevista = None
 
     def _junto_a_chais(self, dist, r=12):
@@ -223,20 +309,25 @@ class Eventos:
     # Dibujo
     # ------------------------------------------------------------------
     def drawables(self, items):
-        play, p = self.play, self.play.player
-        sp = play.sprites
-        if self.entrevista:
-            x, y = p.x + 45, p.y + 5
-            img = sp.montoya["izquierda"][0]
-            items.append((x, y, lambda s, c: self._npc(s, c, img, x, y)))
-        elif self.montoya:
-            x, y = self.montoya[0], self.montoya[1]
-            items.append((x, y, lambda s, c: self._npc(s, c, sp.montoya["frente"][0], x, y)))
+        m = self.montoya
+        if m:
+            items.append((m.x, m.y, lambda s, c: self._npc(s, c, m)))
 
-    @staticmethod
-    def _npc(surf, cam, img, x, y):
-        draw_shadow(surf, cam, x, y, 12)
-        blit_billboard(surf, cam, img, x, y, 0, 56)
+    def _npc(self, surf, cam, m):
+        draw_shadow(surf, cam, m.x, m.y, 12)
+        img = self.play.sprites.montoya[vista(cam, m.x, m.y, m.mira)][m.paso]
+        blit_billboard(surf, cam, img, m.x, m.y, 0, m.height, cache=True)
+
+    def draw_top(self, surf, cam):
+        m = self.montoya
+        if not m:
+            return
+        pr = cam.project_sprite(m.x, m.y, m.height + 6)
+        if pr and cam.on_screen(pr[0], pr[1], 0):
+            if m.speech:
+                ui.bubble(surf, self.play.fonts, m.speech[0], pr[0], pr[1], m.speech[1])
+            elif not m.yendo:
+                ui.text(surf, self.play.fonts, "Montoya", (pr[0], pr[1] - 4), 14, S.AMARILLO, True, "midbottom")
 
     def draw_suelo(self, surf, cam):
         if self.almuerzo != 1:
@@ -250,43 +341,45 @@ class Eventos:
             ui.text(surf, self.play.fonts, "COLA DEL COMEDOR", (pr[0], pr[1]), 16, S.AMARILLO, True, "center")
 
     def draw_overlay(self, surf):
+        """La entrevista usa el mismo marco que los diálogos; las respuestas van al lado del retrato."""
         e = self.entrevista
         if not e:
             return
-        f = self.play.fonts
-        velo = pygame.Surface((S.WIDTH, S.HEIGHT), pygame.SRCALPHA)
-        velo.fill((10, 5, 10, 150))
-        surf.blit(velo, (0, 0))
-        caja = pygame.Rect(0, 0, 900, 400)
-        caja.center = (S.WIDTH // 2, S.HEIGHT // 2 + 10)
-        ui.panel(surf, caja, alpha=235, border=S.AMARILLO)
-        retrato = a_alto(self.play.sprites.montoya["frente"][0], 196)
-        surf.blit(retrato, (caja.x + 97 - retrato.get_width() // 2, caja.y + 120))
+        play = self.play
+        f = play.app.fonts_menu
+        area = marco(surf, f, [play.sprites.montoya["frente"][0]], "Montoya  ·  EN VIVO", e["t"])
+        rec = (CAJA.right - 30, CAJA.y + 24)
+        ui.text(surf, f, "REC · ENTREVISTA EN LA UNI", rec, 18, (255, 255, 255), True, "midright")
         if int(e["t"] * 2) % 2 == 0:
-            pygame.draw.circle(surf, (230, 40, 40), (caja.x + 40, caja.y + 34), 9)
-        ui.text(surf, f, "REC  ·  ENTREVISTA EN LA UNI", (caja.x + 58, caja.y + 22), 20, (255, 255, 255), True)
-        ui.bubble(surf, f, e["linea"], caja.x + 300, caja.y + 92, "normal", 17)
-        x0, y = caja.x + 190, caja.y + 120
-        for ln in ui.wrap(e["pregunta"], f.get(22, True), caja.right - x0 - 30):
-            ui.text(surf, f, ln, (x0, y), 22, (255, 240, 200), True)
-            y += 30
-        y += 12
+            w = f.get(18, True).size("REC · ENTREVISTA EN LA UNI")[0]
+            pygame.draw.circle(surf, (230, 40, 40), (rec[0] - w - 16, rec[1]), 8)
+        y = area.y
+        ui.text(surf, f, e["linea"], (area.x, y), 22, (226, 200, 170), False)
+        y += 38
+        for ln in ui.wrap(e["pregunta"], f.get(27, True), area.w):
+            ui.text(surf, f, ln, (area.x, y), 27, (255, 240, 200), True)
+            y += 36
         self.rects = []
+        x0, w = 420, S.WIDTH - 420 - 70
+        oy = CAJA.y - 40 - 3 * 62
         for i, op in enumerate(e["opciones"]):
-            r = pygame.Rect(x0, y, caja.right - x0 - 30, 44)
-            col = (60, 45, 50)
+            r = pygame.Rect(x0, oy + i * 62, w, 50)
+            col, borde = (48, 30, 40), (170, 150, 150)
             if e["res"] is not None and e["elegida"] is not None:
                 if i == e["ok"]:
-                    col = (40, 130, 70)
+                    col, borde = (40, 130, 70), (160, 240, 180)
                 elif i == e["elegida"]:
-                    col = (150, 40, 40)
-            pygame.draw.rect(surf, col, r, border_radius=8)
-            pygame.draw.rect(surf, (230, 220, 200), r, 2, border_radius=8)
-            ui.text(surf, f, f"[{i + 1}]  {op}", (r.x + 14, r.y + 11), 19, (255, 255, 255), True)
+                    col, borde = (150, 40, 40), (255, 160, 160)
+            elif r.collidepoint(pygame.mouse.get_pos()):
+                col, borde = S.GUINDA, DORADO
+            pygame.draw.rect(surf, col, r, border_radius=12)
+            pygame.draw.rect(surf, borde, r, 2, border_radius=12)
+            ui.text(surf, f, f"[{i + 1}]  {op}", (r.x + 18, r.centery), 22, (255, 255, 255), True, "midleft")
             self.rects.append(r)
-            y += 54
         if e["res"] is None:
             frac = max(0.0, 1 - e["t"] / S.ENTREVISTA_TIEMPO)
-            barra = pygame.Rect(x0, y + 8, caja.right - x0 - 30, 14)
+            barra = pygame.Rect(area.x, CAJA.bottom - 34, area.w - 260, 14)
             col = S.CHAT if frac > 0.5 else (S.AMARILLO if frac > 0.25 else (230, 60, 60))
             ui.bar(surf, barra, frac, col)
+            ui.text(surf, f, "Responde con 1, 2 o 3", (CAJA.right - 32, CAJA.bottom - 27), 16,
+                    (190, 176, 168), False, "midright")

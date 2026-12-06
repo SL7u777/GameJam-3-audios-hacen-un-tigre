@@ -164,7 +164,7 @@ def test_losing_cancels_interview():
     m.route_i = len(ROUTE) - 1
     play.monsters.append(m)
     play.player.x, play.player.y = POI["cientifico"]
-    play.eventos.pendientes = [(0.0, C.ENTREVISTAS[0])]
+    play.eventos.forzar(C.ENTREVISTAS[0])
     play.update(1 / 60)
     assert play.ending and play.eventos.entrevista is None
 
@@ -203,6 +203,16 @@ def test_lose_when_time_runs_out():
     assert play.ending and not play.ending["win"] and play.ending["reason"] == "hora"
 
 
+def _charlar(play, k=0):
+    """Pasa todo el diálogo abierto eligiendo la opción k."""
+    while play.dialogo:
+        d = play.dialogo
+        while d.vivo:
+            d.elegir(k) if d.eligiendo else d.avanzar()
+        if play.dialogo is d:
+            play.dialogo = None
+
+
 def _bot_game(seed, smart=True, max_t=S.PLAY_SECONDS + 40):
     """Juega una partida con un bot sencillo; devuelve la escena al terminar."""
     play = PlayScene(app(), seed=seed)
@@ -237,6 +247,7 @@ def _bot_game(seed, smart=True, max_t=S.PLAY_SECONDS + 40):
     play.move_vector = move
     t, shot = 0.0, 0.0
     while not play.ending and t < max_t:
+        _charlar(play)
         if smart and play.eventos.entrevista:
             play.eventos.responder(play.eventos.entrevista["ok"])
         play.update(1 / 30)
@@ -324,7 +335,7 @@ def test_comedor_solo_en_almuerzo_y_cura():
 def test_creyentes_del_comedor_salen_al_campus():
     from game.eventos import ALMUERZO
     play = _empty_play()
-    play.eventos.pendientes.clear()
+    play.eventos.montoya_cd = 1e9
     com = play.cuartos["comedor"]
     com.gente[-2].cure()                                   # uno lo desmentiste adentro
     play.time = ALMUERZO[0] * S.PLAY_SECONDS
@@ -346,7 +357,7 @@ def test_dentro_no_hay_monstruos_ni_entrevistas():
     m = Monster(play.afuera[0] + 20, play.afuera[1], 3)
     play.monsters.append(m)
     play.time = S.PLAY_SECONDS * 0.4
-    play.eventos.pendientes = [(0.0, C.ENTREVISTAS[0])]
+    play.eventos.forzar(C.ENTREVISTAS[0])
     hp = p.hp
     for _ in range(120):
         play.update(1 / 60)
@@ -399,7 +410,7 @@ def test_primera_persona():
 def test_lunch_queue_forms_and_slows():
     play = _empty_play()
     play.time = S.PLAY_SECONDS * 31 / 180
-    play.eventos.pendientes.clear()
+    play.eventos.montoya_cd = 1e9
     play.update(1 / 60)
     assert len(play.eventos.cola) == 11 and play.rumor.foco is not None
     play.player.x, play.player.y = 560, 2440
@@ -409,7 +420,7 @@ def test_lunch_queue_forms_and_slows():
 
 def test_burra_brings_students_each_phase():
     play = _empty_play()
-    play.eventos.pendientes.clear()
+    play.eventos.montoya_cd = 1e9
     play.time = S.PLAY_SECONDS / 3 + 0.1
     play.update(1 / 60)
     assert play.eventos.burra == 1
@@ -424,6 +435,7 @@ def test_burra_brings_students_each_phase():
 def test_interview_right_answer_gives_truth():
     play = _empty_play()
     play.time = S.PLAY_SECONDS * 0.4
+    play.eventos.forzar()
     play.update(1 / 60)
     e = play.eventos.entrevista
     assert e is not None
@@ -438,7 +450,7 @@ def test_interview_right_answer_gives_truth():
 def _entrevista(play, respuesta):
     from game import content as C
     play.time = S.PLAY_SECONDS * 0.4
-    play.eventos.pendientes = [(0.0, C.ENTREVISTAS[0])]
+    play.eventos.forzar(C.ENTREVISTAS[0])
     play.update(1 / 60)
     e = play.eventos.entrevista
     if respuesta == "mal":
@@ -486,14 +498,19 @@ def test_secret_event_gives_golden_heyfit_and_class_ending():
     play.update(1 / 60)
     assert play.interact and play.interact[1] == "fijas"
     play.do_interact()
+    assert play.dialogo and p.max_hp == S.PLAYER_MAX_HP
+    _charlar(play)
     assert p.max_hp == S.PLAYER_MAX_HP - S.FIJAS_COSTO_VIDA and p.hp <= p.max_hp and p.ammo == 2
     assert p.perdida == S.FIJAS_COSTO_VIDA and p.sacrificio_t > 0
     play.draw(app().screen)
     play.do_interact()                                   # volver a hablar no cobra de nuevo
+    _charlar(play)
     assert p.max_hp == S.PLAYER_MAX_HP - S.FIJAS_COSTO_VIDA
     p.x, p.y = POI["willy"][0], POI["willy"][1] + 40
     play.update(1 / 60)
     play.do_interact()
+    play.draw(app().screen)
+    _charlar(play)
     assert p.dorados == 1
     play.usar_dorado()
     assert p.dorado > 0 and p.dorados == 0
@@ -521,11 +538,11 @@ def test_music_priority_and_hurry_up():
     assert play._musica[0] == "tigre"             # guardián cerca antes de las 2:00
     play.monsters.remove(tigre)
     play.rumor.tiger_spawned = True
-    play.eventos.pendientes.clear()
+    play.eventos.montoya_cd = 1e9
     play.time = S.PLAY_SECONDS * 0.7
     play.update(1 / 60)
     assert play._musica[0] == "tigre"             # fase 3 = tema del jefe
-    play.eventos.pendientes.clear()
+    play.eventos.montoya_cd = 1e9
     play.time = APURO * S.PLAY_SECONDS
     play.update(1 / 60)
     play.update(1 / 60)
@@ -558,7 +575,7 @@ def test_music_rooms():
     play.entrar("aula")
     play.update(1 / 60)
     assert play._musica[0] == "aula"
-    play.eventos.pendientes.clear()
+    play.eventos.montoya_cd = 1e9
     play.time = APURO * S.PLAY_SECONDS
     play.update(1 / 60)
     assert play._musica[0] == "apuro"            # a las 2:30 pm el apuro gana incluso en el aula
@@ -997,3 +1014,31 @@ def test_galeria_de_finales_y_telon_inicial():
         p.draw(a.screen)
     assert a.scene is p.menu
     a.guardado.finales = set()
+
+
+def test_montoya_camina_hasta_chais_y_lo_entrevista():
+    play = _empty_play()
+    p = play.player
+    p.x, p.y = 760, 1500
+    play.update(1 / 60)
+    assert play.eventos.montoya is None
+    p.sources.add("ENFEN")
+    play.eventos.montoya_cd = 0.01
+    play.update(1 / 60)
+    m = play.eventos.montoya
+    assert m and 400 < math.hypot(m.x - p.x, m.y - p.y) < 700
+    play.move_vector = lambda: (0, 0)
+    for _ in range(60 * 15):
+        play.update(1 / 30)
+        if play.eventos.entrevista:
+            break
+    e = play.eventos.entrevista
+    assert e
+    play.draw(app().screen)
+    play.eventos.responder(e["ok"])
+    for _ in range(60 * 4):
+        play.update(1 / 60)
+    assert play.eventos.entrevista is None and play.eventos.montoya.yendo > 0
+    for _ in range(60 * 5):
+        play.update(1 / 60)
+    assert play.eventos.montoya is None and play.eventos.montoya_cd > 30

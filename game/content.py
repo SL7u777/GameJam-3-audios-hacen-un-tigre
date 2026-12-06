@@ -154,6 +154,8 @@ FIJAS_NERVIOSOS = [
 ]
 FIJAS_GRACIAS = ["¡Gracias, Chais!", "¡Ahora sí estudio lo correcto!", "¡Estas sí son fijas!",
                  "Nos vemos en el examen", "¡Te debemos una!"]
+FIJAS_DIALOGO = ["¡Chais! Estamos estudiando con unas fijas que pasaron en el grupo... dicen que vienen sí o sí.",
+                 "Pero no sé, causa... Tú siempre tienes las buenas. Si nos ayudas, te debemos una."]
 RYDEL_PISTA = "Rydel: «¡Gracias, causa! Ve Donde Willy y dile que vas de parte de Rydel. Tiene algo para ti.»"
 WILLY_DORADO = "Chais: «Me manda Rydel.»  Willy: «¡Ah, el de las fijas! Toma, invita la casa: un Hey Fit DORADO.»"
 
@@ -198,3 +200,10 @@ COMEDOR_COLADO = ["¡Oe, no te cueles!", "¡A la cola, causa!", "¡Habla, colado
 COMEDOR_ALMUERZO = "¡Arroz con pollo y chicha morada! Vida al máximo"
 RECTOR_SECRETARIA = "El rector lo espera, joven. ¿Trae las fuentes?"
 RECTOR_LINEAS = ["¿Qué es ese alboroto afuera?", "Sin fuentes oficiales no firmo nada."]
+
+
+def quitar_nombre(linea):
+    """«Willy: «texto»» -> «texto» para mostrarlo en un diálogo con el nombre aparte."""
+    if ": «" in linea and linea.endswith("»"):
+        return linea.split(": «", 1)[1][:-1]
+    return linea
