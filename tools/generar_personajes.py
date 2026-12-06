@@ -811,6 +811,12 @@ def futbolista(v, equipo):
 
 REPARTO.update({f"futbol_{e}_{v}": futbolista(v, e) for e in (0, 1) for v in range(5)})
 
+# misiones secundarias
+REPARTO["bryan"] = dict(futbolista(1, 0), piel=(204, 150, 112), pelo=(24, 20, 18), peinado="anime", zapato=(240, 240, 236))
+REPARTO["tesista"] = dict(piel=(240, 200, 170), pelo=(70, 40, 30), peinado="largo", lentes=True, ropa=(96, 150, 140),
+                          abierta=True, interior=(244, 236, 222), pantalon=(58, 60, 90), planchas=True,
+                          mochila=(150, 90, 70))
+
 # en los parques: sentados con laptop o leyendo (solo se usa la vista de frente)
 for _i, _v in enumerate((2, 7, 11)):
     REPARTO[f"parque_laptop_{_i}"] = dict(estudiante(_v), mochila=None, capucha=False, sentado=True, laptop=True)
@@ -818,7 +824,7 @@ for _i, (_v, _t) in enumerate(((3, (150, 40, 40)), (8, (40, 90, 150)), (5, (60, 
     REPARTO[f"parque_libro_{_i}"] = dict(estudiante(_v), mochila=None, capucha=False, sentado=True, lee=True, tapa=_t)
 
 # retratos que hablan en los diálogos
-HABLAN = ["chais", "cientifico", "willy", "rector", "profe", "montoya", "secretaria", "copias", "sebas", "isaac"]
+HABLAN = ["bryan", "tesista", "chais", "cientifico", "willy", "rector", "profe", "montoya", "secretaria", "copias", "sebas", "isaac"]
 HABLAN += [f"estudiante_{v:02d}" for v in range(12)]
 for _n in HABLAN:
     REPARTO[_n + "_habla"] = dict(REPARTO[_n], habla=True)

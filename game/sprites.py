@@ -209,6 +209,8 @@ class SpriteBank:
         self.futbol = [[personaje(f"futbol_{e}_{v}") for v in range(5)] for e in (0, 1)]
         self.scientist = personaje("cientifico")
         self.willy = personaje("willy")
+        self.bryan = personaje("bryan")
+        self.tesista = personaje("tesista")
         self.rector = personaje("rector")
         self.profe = personaje("profe")
         self.comedor = [personaje(n) for n in ("comedor_senor_0", "comedor_senora", "comedor_senor_1")]

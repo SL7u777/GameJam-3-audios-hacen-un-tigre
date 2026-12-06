@@ -11,7 +11,7 @@ _VELO = {}
 LETRAS_POR_SEG = 42
 # tono de voz (Hz) de cada personaje: más grave los mayores
 VOCES = {"montoya": 150, "rector": 120, "cientifico": 170, "willy": 200, "profe": 180, "secretaria": 330,
-         "copias": 220, "chais": 260, "sebas": 215, "isaac": 235}
+         "copias": 220, "bryan": 225, "tesista": 315, "chais": 260, "sebas": 215, "isaac": 235}
 
 
 def tono(nombre):

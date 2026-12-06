@@ -19,6 +19,7 @@ from .dialogo import Dialogo
 from .eventos import Eventos
 from .interiores import PUERTAS, crear_cuartos
 from .rumor import RumorSystem
+from .misiones import Misiones
 from .secreto import Secreto
 from .sprites import vista
 from .vehiculos import dibujar_burrita
@@ -71,6 +72,8 @@ class PlayScene:
         self.dialogo = None                # conversación a pantalla completa
         self.eventos = Eventos(self)
         self.secreto = Secreto(self)
+        self.misiones = Misiones(self)
+        self.minijuego = None               # penales / encuesta: el mundo quieto, el reloj corre
         self.tipos_vistos = set()
         self._musica = [None, False]       # (pista actual, ¿ya sonó el aviso de apuro?)
         self.cuartos = crear_cuartos(self)
@@ -162,6 +165,9 @@ class PlayScene:
             return
         if self.eventos.entrevista:
             self.eventos.handle_event(ev)
+            return
+        if self.minijuego and not self.paused and not (ev.type == pygame.KEYDOWN and ev.key in (pygame.K_ESCAPE, pygame.K_p)):
+            self.minijuego.handle_event(ev)
             return
         if ev.type == pygame.KEYDOWN:
             if ev.key in (pygame.K_ESCAPE, pygame.K_p):
@@ -288,7 +294,7 @@ class PlayScene:
             return ("Visitar la lápida de Vaquita", "vaquita")
         if not self.manchas.following and near((self.manchas.x, self.manchas.y)):
             return ("Llamar a Manchas", "manchas")
-        secreto = self.secreto.interaccion()
+        secreto = self.secreto.interaccion() or self.misiones.interaccion()
         if secreto:
             return secreto
         if near(POI["cientifico"]):
@@ -341,6 +347,8 @@ class PlayScene:
                 self.hablar("Profe del sombrero", [sp], [C.quitar_nombre(self.rnd.choice(C.SCIENTIST_LINES))])
         elif kind == "fijas":
             self.secreto.interactuar()
+        elif kind in ("bryan", "tesista"):
+            self.misiones.interactuar(kind)
         elif kind == "willy":
             if self.secreto.willy():
                 return
@@ -380,6 +388,9 @@ class PlayScene:
             self.board_stop = self.bus.stop_i
             self.toast("¡A bordo! Bajas en el siguiente paradero", 2.4, nivel="personal")
             self.audio.play("honk")
+
+    def jugar(self, minijuego):
+        self.minijuego = minijuego
 
     def hablar(self, nombre, retratos, lineas, opciones=None, al_cerrar=None, nombres=None):
         """retratos: nombres de personaje (assets/personajes/<n>_habla.png); nombres: quién es cada uno."""
@@ -430,24 +441,17 @@ class PlayScene:
         if not self.reloj:
             self._update_tutorial(dt)
             return
-        before = self.time
-        if not self.reunido:            # con el rector atendiéndote, el reloj ya no corre
-            self.time += dt
-        frac = self.time / S.PLAY_SECONDS
-        if before < APURO * S.PLAY_SECONDS <= self.time:
-            self.toast("2:30 pm — ¡Media hora para el examen! ¡Apúrate!", 4, (255, 150, 120))
-        self._elegir_musica(frac)
-        for name in ("ENFEN", "INDECI"):
-            if before < self.unlock_time(name) <= self.time:
-                place = "frente a la Biblioteca" if name == "ENFEN" else "en el Coliseo"
-                self.toast(f"{self.unlock_clock(name)} — ¡{name} publicó su comunicado oficial! Búscalo {place}.",
-                           5, (200, 230, 255))
-                self.audio.play("source")
-                self.hint = (name, 8.0)
-        for k in self.cd:
-            self.cd[k] = max(0.0, self.cd[k] - dt)
-        if self.hint:
-            self.hint = (self.hint[0], self.hint[1] - dt) if self.hint[1] > dt else None
+        if self.minijuego:
+            self._reloj(dt)
+            self.minijuego.update(dt)
+            if not self.minijuego.vivo:
+                self.minijuego = None
+            if self.time >= S.PLAY_SECONDS:
+                self.minijuego = None
+                self._check_lose()
+            self.update_camera(dt)
+            return
+        frac = self._reloj(dt)
 
         p = self.player
         mv = self.move_vector()
@@ -469,6 +473,7 @@ class PlayScene:
         self._update_bus(dt)
         self.eventos.update(dt)
         self.secreto.update(dt)
+        self.misiones.update(dt)
         for c in self.canchas:
             c.update(dt)
         for s in self.students:
@@ -489,6 +494,28 @@ class PlayScene:
             self.eventos.entrevista = None
         self.update_camera(dt)
 
+    def _reloj(self, dt):
+        """Avanza la hora del examen con sus avisos. Devuelve la fracción del día."""
+        before = self.time
+        if not self.reunido:            # con el rector atendiéndote, el reloj ya no corre
+            self.time += dt
+        frac = self.time / S.PLAY_SECONDS
+        if before < APURO * S.PLAY_SECONDS <= self.time:
+            self.toast("2:30 pm — ¡Media hora para el examen! ¡Apúrate!", 4, (255, 150, 120))
+        self._elegir_musica(frac)
+        for name in ("ENFEN", "INDECI"):
+            if before < self.unlock_time(name) <= self.time:
+                place = "frente a la Biblioteca" if name == "ENFEN" else "en el Coliseo"
+                self.toast(f"{self.unlock_clock(name)} — ¡{name} publicó su comunicado oficial! Búscalo {place}.",
+                           5, (200, 230, 255))
+                self.audio.play("source")
+                self.hint = (name, 8.0)
+        for k in self.cd:
+            self.cd[k] = max(0.0, self.cd[k] - dt)
+        if self.hint:
+            self.hint = (self.hint[0], self.hint[1] - dt) if self.hint[1] > dt else None
+        return frac
+
     # ------------------------------------------------------------------
     # Primera persona
     # ------------------------------------------------------------------
@@ -508,7 +535,7 @@ class PlayScene:
     def _raton(self):
         """¿El mouse mueve la vista? Sólo en primera persona y jugando en el campus."""
         return (self.fp and not self.dentro and not self.paused and not self.ending
-                and not self.eventos.entrevista and not self.big_map and not self.dialogo)
+                and not self.eventos.entrevista and not self.big_map and not self.dialogo and not self.minijuego)
 
     def _capturar_mouse(self):
         quiero = self._raton and not getattr(self.app, "headless", False)
@@ -722,7 +749,7 @@ class PlayScene:
                                (255, 200, 150))
             elif m.reached:
                 m.alive = False
-                self.meter += 2 if m.tiger else 1
+                self.meter += self.misiones.absorber(2 if m.tiger else 1)
                 self.shake = 0.6
                 self.audio.play("gong")
                 who = "¡EL TIGRE" if m.tiger else "¡Un monstruo"
@@ -870,6 +897,7 @@ class PlayScene:
     def ganar(self):
         self.ending = {"win": True, "reason": "rector", "t": 0.0}
         self.stats["clase"] = self.secreto.ayudo
+        self.stats["verdadero"] = self.misiones.completas
         self.app.musica.parar(600)
         self.audio.play("win")
         self.toast("El rector lee los comunicados oficiales: «La UNI sigue abierta. ¡Al examen!»", 4,
@@ -1009,6 +1037,8 @@ class PlayScene:
         self.eventos.draw_overlay(surf)
         if self.dialogo:
             self.dialogo.draw(surf)
+        if self.minijuego:
+            self.minijuego.draw(surf)
         if self.paused and not self.salida:
             self._draw_pause(surf)
         if self.ending:
@@ -1061,6 +1091,7 @@ class PlayScene:
             items.append((pl.x, pl.y, lambda s, c, pl=pl: self._draw_plancha(s, c, pl)))
         self.eventos.drawables(items)
         self.secreto.drawables(items, vis)
+        self.misiones.drawables(items, vis)
         for c in self.canchas:
             c.drawables(items, vis, sp)
         ordenar_pintor(items, cam)
@@ -1072,6 +1103,7 @@ class PlayScene:
         self._draw_goal_marker(surf)
         self._draw_bubbles(surf)
         self.secreto.draw_top(surf, cam)
+        self.misiones.draw_top(surf, cam)
         self.eventos.draw_top(surf, cam)
         cerca = lambda e: math.hypot(e.x - self.player.x, e.y - self.player.y) < 650
         for c in self.canchas:

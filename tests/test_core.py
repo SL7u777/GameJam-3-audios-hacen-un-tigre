@@ -1042,3 +1042,83 @@ def test_montoya_camina_hasta_chais_y_lo_entrevista():
     for _ in range(60 * 5):
         play.update(1 / 60)
     assert play.eventos.montoya is None and play.eventos.montoya_cd > 30
+
+
+def _terminar_minijuego(play):
+    for _ in range(60 * 4):
+        play.update(1 / 60)
+        if not play.minijuego:
+            break
+    _charlar(play)
+
+
+def test_penales_con_bryan_y_su_ayuda():
+    from game.misiones import BRYAN_POS
+    play = _empty_play()
+    p = play.player
+    p.x, p.y = BRYAN_POS[0] - 50, BRYAN_POS[1]
+    play.update(1 / 60)
+    assert play.interact[1] == "bryan"
+    play.do_interact()
+    _charlar(play)
+    mj = play.minijuego
+    assert mj
+    m = Monster(p.x + 300, p.y, 3)
+    play.monsters.append(m)
+    pos, t0 = (m.x, m.y), play.time
+    mj.patear(0.0, 1.2)                                  # por encima
+    for _ in range(120):
+        play.update(1 / 60)
+    assert mj.goles == [False] and play.time > t0 and (m.x, m.y) == pos   # el reloj corre, el mundo no
+    play.draw(app().screen)
+    for _ in range(3):
+        mj.patear(0.9, 0.9)                              # al ángulo: siempre entra
+        for _ in range(120):
+            play.update(1 / 60)
+    _terminar_minijuego(play)
+    assert play.misiones.bryan_estado == "ayuda" and p.ammo == S.PLAYER_MAX_AMMO
+    play.misiones.bryan_cd = 0
+    hp = m.hp
+    for _ in range(60 * 2):
+        play.update(1 / 60)
+    assert play.misiones.ayuda and m.hp < hp
+    play.draw(app().screen)
+
+
+def test_encuesta_de_la_tesista_baja_el_contador_y_final_verdadero():
+    from game.guardado import clave_final
+    from game.misiones import TESISTA_POS
+    play = _empty_play()
+    p = play.player
+    p.x, p.y = TESISTA_POS[0] + 40, TESISTA_POS[1]
+    play.meter = 1
+    play.update(1 / 60)
+    assert play.interact[1] == "tesista"
+    play.do_interact()
+    _charlar(play)
+    mj = play.minijuego
+    for _ in range(12):
+        mj.elegir(mj.cartas[mj.i][1])
+        for _ in range(40):
+            play.update(1 / 60)
+    _terminar_minijuego(play)
+    assert play.meter == 0 and play.misiones.tesista_estado == "camina"
+    assert play.misiones.absorber(1) == 1                # sin escudo: el contador ya bajó
+    play.misiones.bryan_estado = "ayuda"
+    play.ganar()
+    assert clave_final(True, "rector", play.stats) == "verdadero"
+
+
+def test_encuesta_mal_clasificada_se_pierde_y_se_puede_reintentar():
+    from game.minijuegos import Encuesta
+    play = _empty_play()
+    res = []
+    mj = Encuesta(play, res.append)
+    play.jugar(mj)
+    for _ in range(4):
+        mj.elegir(not mj.cartas[mj.i][1])
+        for _ in range(40):
+            play.update(1 / 60)
+    for _ in range(200):
+        play.update(1 / 60)
+    assert res == [False] and play.minijuego is None

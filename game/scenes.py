@@ -322,6 +322,18 @@ class EndScene(Scene):
         vista = ("derecha" if lado < 0 else "izquierda") if sale else None
         return x + lado * sale, vista
 
+    def _amigos(self, surf, f, sp):
+        """Final verdadero: Bryan y Lucía, que ayudaste, celebran con Chais."""
+        x0 = S.WIDTH // 2 + 40
+        for i, (hoja, texto) in enumerate(((sp.bryan, "¡Golazo, Chais!"), (sp.tesista, "¡Tesis aprobada!"))):
+            x = x0 + i * 330
+            img = a_alto(hoja["frente"][(0, 1, 0, 2)[int(self.t * 5 + i * 2) % 4]], 120)
+            surf.blit(img, img.get_rect(midbottom=(x, 300 - int(6 * abs(math.sin(self.t * 4 + i))))))
+            if self.t > 1.2 + i * 0.4:
+                ui.bubble(surf, f, texto, x, 172, "curado", 14)
+        ui.text(surf, f, "Ayudaste a todos: el campus aprendió a verificar antes de reenviar.",
+                (S.WIDTH // 2 + 300, 112), 17, (200, 240, 210), False, "center")
+
     def _clase(self, surf, f, sp):
         """Final secreto: los compañeros que salvaste celebran detrás de Chais."""
         puestos = [(-62, 140), (88, 126), (178, 140), (268, 128), (358, 142)]
@@ -645,6 +657,9 @@ class EndScene(Scene):
             if self.stats.get("clase"):
                 title = "¡CHAIS Y SU CLASE APROBARON!"
                 self._clase(surf, f, sp)
+            elif self.stats.get("verdadero"):
+                title = "¡EL RUMOR MURIÓ!"
+                self._amigos(surf, f, sp)
             img = a_alto(caminando(sp.chais["frente"], self.t), 155)
             surf.blit(img, (S.WIDTH // 2 + 120, 150))
             self._foco = (S.WIDTH // 2 + 120 + img.get_width() // 2, 190)

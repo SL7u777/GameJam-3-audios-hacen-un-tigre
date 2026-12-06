@@ -207,3 +207,44 @@ def quitar_nombre(linea):
     if ": «" in linea and linea.endswith("»"):
         return linea.split(": «", 1)[1][:-1]
     return linea
+
+# --- Misiones secundarias -----------------------------------------------------
+BRYAN_RETO = ["¡Chais! ¿Tú eres el que anda tirando planchas a los monstruos?",
+              "Te propongo algo: 5 penales. Si me metes 3, te lleno las planchas...",
+              "...y cuando te vea en apuros, llego a patearle unos pelotazos a esos audios. ¿Va?"]
+BRYAN_REVANCHA = "¿La revancha? Esta vez no me la metes."
+BRYAN_GANASTE = ["¡Qué tal zurdazo! Trato es trato.", "Toma tus planchas. Y cuando veas monstruos, grita: ¡llego volando!"]
+BRYAN_PERDISTE = "¡Atajadón! Vuelve cuando quieras, aquí te espero."
+BRYAN_LISTO = "Ya sabes: si te ven en apuros, aparezco. ¡Dale!"
+BRYAN_LLEGA = ("¡Bryan al ataque!", "¡Pelotazo!", "¡Llegué, Chais!", "¡Toma, audio!")
+
+TESISTA_PIDE = ["Hola... ¿tienes un minuto? Hago mi tesis sobre cómo se difunden los rumores en la UNI.",
+                "Mandé una encuesta por WhatsApp, pero me llenaron de cadenas y spam.",
+                "¿Me ayudas a separar las respuestas reales del spam? Con eso le muestro al rector los datos."]
+TESISTA_REINTENTO = "¿Lo intentamos otra vez? Me queda poco para sustentar..."
+TESISTA_GANASTE = ["¡Perfecto! Con estos datos el rector va a ver que el audio es falso.",
+                   "Voy ahora mismo al Rectorado a mostrarle la tesis."]
+TESISTA_PERDISTE = "Uy... se mezcló mucho spam. Si quieres lo intentamos de nuevo."
+TESISTA_LISTO = "¡Gracias! Ya voy camino al Rectorado."
+
+ENCUESTA_PREGUNTA = "¿Qué haces cuando te llega un audio alarmante?"
+ENCUESTA_REALES = [
+    "Reviso la página del SENAMHI antes de creer.",
+    "Busco el comunicado oficial de INDECI.",
+    "No lo reenvío hasta confirmar.",
+    "Le pregunto a mi profe, que sabe del tema.",
+    "Veo si algún medio serio lo publicó.",
+    "Leo el comunicado completo, no solo el titular.",
+    "Reviso las redes oficiales del ENFEN.",
+    "Pregunto quién lo dijo y de dónde salió.",
+]
+ENCUESTA_SPAM = [
+    "REENVÍA ESTO A 10 GRUPOS O TE JALAN EL CURSO",
+    "Gana una tablet gratis aquí: bit.ly/uni-premio",
+    "AUDIO URGENTE del tío de un amigo: cierran la UNI",
+    "Si no compartes, 7 ciclos de mala suerte",
+    "Descarga 'Notas UNI Pro' gratis: notas-uni.xyz",
+    "asdasdasd jajaja",
+    "Dicen que dicen que mañana no hay clases",
+    "Vendo solucionario del final, escríbeme al privado",
+]
