@@ -1,4 +1,4 @@
-"""Intro al abrir el juego: telón rojo, Sebas e Isaac en el escenario y el telón se abre sobre el menú."""
+"""Intro al abrir el juego: Sebastian e Isaac saludan frente al telón y lo abren jalándolo hacia los lados."""
 import math
 
 import pygame
@@ -8,9 +8,10 @@ from . import ui
 from .menu import TitleScene
 from .sprites import a_alto, caminando
 
-ENTRA, ABRE1, TEXTO, ABRE2, FIN = 0.6, 1.6, 1.4, 3.9, 5.1
+ENTRA, LLEGAN, SALUDAN, VAN, JALAN, FIN = 0.5, 1.6, 2.9, 3.3, 4.8, 5.3
 ROJO = (150, 20, 36)
 ORO = (226, 178, 70)
+ALTO, PISO, CX = 260, S.HEIGHT - 36, S.WIDTH // 2
 
 
 def _suave(k):
@@ -23,8 +24,7 @@ def _telon(w, h):
     s = pygame.Surface((w, h), pygame.SRCALPHA)
     for x in range(w):
         k = 0.55 + 0.45 * math.cos(x * math.tau / 46) ** 2
-        c = tuple(int(v * k) for v in ROJO)
-        pygame.draw.line(s, c, (x, 0), (x, h))
+        pygame.draw.line(s, tuple(int(v * k) for v in ROJO), (x, 0), (x, h))
     for x in range(0, w, 46):
         pygame.draw.line(s, (90, 10, 22), (x + 23, 0), (x + 23, h), 2)
     pygame.draw.rect(s, ORO, (0, h - 18, w, 6))
@@ -47,12 +47,24 @@ def _cenefa(w):
     return s
 
 
+def _foco(w, h):
+    """Luz que se suma al telón: más intensa al centro, sobre donde saludan."""
+    capas = pygame.Surface((w, h), pygame.SRCALPHA)
+    for r in range(400, 20, -20):
+        pygame.draw.ellipse(capas, (255, 222, 160, 11), (CX - r, PISO - 270 - r * 0.7, 2 * r, r * 1.4))
+    s = pygame.Surface((w, h))
+    s.blit(capas, (0, 0))
+    return s
+
+
 class PresentacionScene:
     def __init__(self, app):
-        self.app, self.fonts, self.t = app, app.fonts, 0.0
+        self.app, self.fonts, self.t = app, app.fonts_menu, 0.0
         self.menu = TitleScene(app)
-        self.telon = _telon(S.WIDTH // 2 + 60, S.HEIGHT)
+        self.telon = _telon(S.WIDTH // 2 + 40, S.HEIGHT)
         self.cenefa = _cenefa(S.WIDTH)
+        self.foco = _foco(S.WIDTH, S.HEIGHT)
+        self.bordes = (CX + 30, CX - 30)
 
     def handle_event(self, ev):
         if ev.type in (pygame.KEYDOWN, pygame.MOUSEBUTTONDOWN):
@@ -63,74 +75,79 @@ class PresentacionScene:
 
     def update(self, dt):
         self.t += dt
-        if self.t >= ABRE2:
+        if self.t >= VAN:
             self.menu.update(dt)
         if self.t >= FIN:
             self.terminar()
 
-    def _escenario(self, surf):
-        """Tablas, foco de luz y los dos avatares saludando."""
-        surf.fill((10, 6, 10))
-        piso = S.HEIGHT - 170
-        for i, y in enumerate(range(piso, S.HEIGHT, 18)):
-            c = (70 + i * 4, 44 + i * 3, 30 + i * 2)
-            pygame.draw.rect(surf, c, (0, y, S.WIDTH, 18))
-            pygame.draw.line(surf, (40, 24, 18), (0, y), (S.WIDTH, y))
-        foco = pygame.Surface((S.WIDTH, S.HEIGHT), pygame.SRCALPHA)
-        cx = S.WIDTH // 2
-        pygame.draw.polygon(foco, (255, 240, 200, 36), [(cx - 70, 0), (cx + 70, 0), (cx + 300, piso + 60),
-                                                         (cx - 300, piso + 60)])
-        for r in range(260, 40, -20):
-            pygame.draw.ellipse(foco, (255, 236, 190, 10), (cx - r, piso + 40 - r * 0.18, 2 * r, r * 0.36))
-        surf.blit(foco, (0, 0))
-        sp = self.app.sprites
-        k = _suave((self.t - ABRE1 + 0.2) / 0.5)
-        for i, (hoja, nombre) in enumerate(((sp.sebas, "Sebas"), (sp.isaac, "Isaac"))):
-            x = cx + (-120 if i == 0 else 120)
-            bote = abs(math.sin(self.t * 4 + i * 1.3)) * 10 * k
-            img = a_alto(caminando(hoja["frente"], self.t + i * 0.3, 6) if self.t < ABRE2 else hoja["frente"][0], 230)
-            img.set_alpha(int(255 * k))
-            sh = pygame.Surface((130, 24), pygame.SRCALPHA)
-            pygame.draw.ellipse(sh, (0, 0, 0, int(140 * k)), sh.get_rect())
-            surf.blit(sh, sh.get_rect(center=(x, piso + 66)))
-            surf.blit(img, img.get_rect(midbottom=(x, piso + 70 - bote)))
-            if k > 0.5:
-                ui.text(surf, self.fonts, nombre, (x, piso + 82), 22, (255, 236, 190), True, "midtop")
-        tt = self.t - TEXTO
-        if tt > 0:
-            nombre = "SEBAS E ISAAC"
-            vis = nombre[: int(tt * 18)]
-            ui.text(surf, self.fonts, vis, (cx, 96), 60, ORO, True, "midtop")
-            if tt > 1.0:
-                a = _suave((tt - 1.0) / 0.5)
-                img = self.fonts.get(30).render("presentan", True, (246, 238, 226))
-                img.set_alpha(int(255 * a))
-                surf.blit(img, img.get_rect(midtop=(cx, 170)))
+    def _avatar(self, i):
+        """Posición, imagen y mano de Sebastian (i = 0, izquierda) o Isaac (i = 1, derecha)."""
+        poses, t, lado = self.app.sprites.avatares[("sebas", "isaac")[i]], self.t, (-1, 1)[i]
+        hacia_centro = "derecha" if i == 0 else "izquierda"
+        hacia_afuera = "izquierda" if i == 0 else "derecha"
+        if t < LLEGAN:
+            k = _suave((t - ENTRA * 0.4) / (LLEGAN - ENTRA * 0.4))
+            x = CX + lado * (S.WIDTH * 0.62 - (S.WIDTH * 0.62 - 170) * k)
+            img = caminando(poses["base"][hacia_centro], t)
+        elif t < SALUDAN:
+            x = CX + lado * 170
+            img = poses["saluda"]["frente"][(0, 1, 0, 2)[int((t + i * 0.25) * 6) % 4]]
+        elif t < VAN:
+            k = _suave((t - SALUDAN) / (VAN - SALUDAN))
+            x = CX + lado * (170 - 120 * k)
+            img = caminando(poses["base"][hacia_centro], t)
+        else:
+            k = (t - VAN) / (JALAN - VAN)
+            x = CX + lado * (50 + (S.WIDTH * 0.62 - 50) * k ** 1.15)
+            img = caminando(poses["jala"][hacia_afuera], t, 7)
+        img = a_alto(img, ALTO)
+        mano = x - lado * img.get_width() * 0.42
+        return x, img, mano
 
     def draw(self, surf):
-        abre1 = _suave((self.t - ABRE1) / 0.9) * 0.6
-        abre2 = _suave((self.t - ABRE2) / (FIN - ABRE2))
-        k = abre1 + (1 - abre1) * abre2
-        if self.t >= ABRE2:
+        if self.t >= VAN:
             self.menu.draw(surf)
         else:
-            self._escenario(surf)
-            apagon = _suave((self.t - (ABRE2 - 0.45)) / 0.4)
-            if apagon > 0:
-                velo = pygame.Surface((S.WIDTH, S.HEIGHT))
-                velo.set_alpha(int(255 * apagon))
-                surf.blit(velo, (0, 0))
+            surf.fill((10, 6, 10))
+        avatares = [self._avatar(i) for i in (0, 1)]
+        if self.t >= VAN:
+            self.bordes = (min(self.bordes[0], avatares[0][2]), max(self.bordes[1], avatares[1][2]))
+        izq, der = self.bordes
         w = self.telon.get_width()
-        ancho = int(w * (1 - 0.35 * k))
-        mitad = pygame.transform.scale(self.telon, (ancho, S.HEIGHT))
-        dx = int((S.WIDTH // 2 + 60) * k)
-        surf.blit(mitad, (S.WIDTH // 2 - ancho + 30 - dx, 0))
-        surf.blit(pygame.transform.flip(mitad, True, False), (S.WIDTH // 2 - 30 + dx, 0))
-        surf.blit(self.cenefa, (0, -int(110 * abre2)))
+        if izq > 0:
+            mitad = pygame.transform.scale(self.telon, (int(min(w, izq)), S.HEIGHT))
+            surf.blit(mitad, (0, 0))
+        if der < S.WIDTH:
+            mitad = pygame.transform.scale(self.telon, (int(min(w, S.WIDTH - der)), S.HEIGHT))
+            surf.blit(pygame.transform.flip(mitad, True, False), (int(der), 0))
+        luz = 1 - _suave((self.t - VAN) / 0.6)
+        if luz > 0:
+            foco = self.foco
+            if luz < 1:
+                foco = self.foco.copy()
+                foco.fill((int(255 * luz),) * 3, special_flags=pygame.BLEND_RGB_MULT)
+            surf.blit(foco, (0, 0), special_flags=pygame.BLEND_RGB_ADD)
+        texto = 1 - _suave((self.t - SALUDAN) / (VAN - SALUDAN))
+        tt = self.t - (LLEGAN + 0.1)
+        if tt > 0 and texto > 0:
+            img = self.fonts.get(64, True).render("SEBASTIAN E ISAAC"[: int(tt * 20)], True, ORO)
+            img.set_alpha(int(255 * texto))
+            surf.blit(img, img.get_rect(midtop=(CX, 130)))
+            if tt > 0.7:
+                img = self.fonts.get(34, True).render("presentan", True, (250, 240, 228))
+                img.set_alpha(int(255 * texto * _suave((tt - 0.7) / 0.4)))
+                surf.blit(img, img.get_rect(midtop=(CX, 210)))
+        for x, img, _ in avatares:
+            if -120 < x < S.WIDTH + 120:
+                sh = pygame.Surface((120, 22), pygame.SRCALPHA)
+                pygame.draw.ellipse(sh, (0, 0, 0, 120), sh.get_rect())
+                surf.blit(sh, sh.get_rect(center=(x, PISO - 4)))
+                surf.blit(img, img.get_rect(midbottom=(x, PISO)))
+        surf.blit(self.cenefa, (0, -int(110 * _suave((self.t - JALAN + 0.5) / 0.6))))
         if self.t < ENTRA:
             velo = pygame.Surface((S.WIDTH, S.HEIGHT))
             velo.set_alpha(int(255 * (1 - self.t / ENTRA)))
             surf.blit(velo, (0, 0))
-        if self.t < ABRE2:
-            ui.text(surf, self.fonts, "cualquier tecla para saltar", (S.WIDTH - 20, S.HEIGHT - 12), 14,
+        if self.t < VAN:
+            ui.text(surf, self.fonts, "cualquier tecla para saltar", (S.WIDTH - 20, S.HEIGHT - 10), 15,
                     (200, 170, 160), False, "bottomright")

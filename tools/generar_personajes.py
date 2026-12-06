@@ -526,7 +526,7 @@ def torso(lz, p, f, d):
             celular(lz, p, d)
             lz.pintar(caja(10.5, 21.5, 15, 24), tonos(p["piel"])[1], borde=False)
             return
-        ang = (0, -0.45, 0.45)[f]
+        ang = 1.3 if p.get("jala") else (0, -0.45, 0.45)[f]
         hx, hy = 13, 25
         ex, ey = hx + math.sin(ang) * 11.5, hy + math.cos(ang) * 11.5
         nx, ny = math.cos(ang) * 1.9, -math.sin(ang) * 1.9
@@ -546,7 +546,14 @@ def torso(lz, p, f, d):
         lz.pintar(caja(10.5, 21.5, 15, 24), tonos(p["piel"])[1], borde=False)
         return
     sw = ((0, 0), (1, -1), (-1, 1))[f]
+    if p.get("saluda") and d == "frente":
+        hx, hy = ((23.5, 13), (25.5, 14), (21.5, 13.5))[f]
+        lz.pintar(poligono([(19.4, 26), (22.6, 24.5), (hx + 1.6, hy + 1), (hx - 1.6, hy + 1)]), ropa, ("cil", 21, 3))
+        lz.pintar(elipse(hx, hy, 1.9, 1.9), p["piel"])
+        sw = ((0, 0), (0, 0), (0, 0))[f]
     for (x0, x1), dy in zip(((3.4, 6.8), (19.2, 22.6)), sw):
+        if p.get("saluda") and d == "frente" and x0 > 10:
+            continue
         if p.get("celular"):
             lz.pintar(caja(x0, 24.5, x1, 32, 1.6), ropa, ("cil", (x0 + x1) / 2 - 0.5, 3))
             continue
@@ -712,6 +719,9 @@ REPARTO["isaac"] = dict(piel=(238, 198, 168), pelo=(52, 48, 62), peinado="anime"
 REPARTO["sebas"] = dict(piel=(240, 206, 178), pelo=(58, 44, 36), peinado="peinado", lentes=True, redonda=True,
                        ropa=(40, 40, 50), terno=True, camisa=BLANCO_ROPA, corbata=GUINDA, pantalon=(36, 36, 46),
                        zapato=(28, 24, 24))
+for _n in ("isaac", "sebas"):
+    REPARTO[_n + "_saluda"] = dict(REPARTO[_n], saluda=True)
+    REPARTO[_n + "_jala"] = dict(REPARTO[_n], jala=True)
 REPARTO["chais_planchas"] = dict(REPARTO["chais"], planchas=True)
 REPARTO.update({f"estudiante_{v:02d}": estudiante(v) for v in range(12)})
 REPARTO["celular_0"] = dict(estudiante(4), celular=True)
@@ -746,13 +756,16 @@ def main():
     pygame.init()
     os.makedirs(SALIDA, exist_ok=True)
     hojas = {n: [sprite(p, d, f) for d in VISTAS for f in range(3)] for n, p in REPARTO.items()}
-    r = recorte(hojas)
+    poses = {n for n in hojas if n.endswith(("_saluda", "_jala"))}      # solo para la intro: recorte propio
+    rn = recorte({n: c for n, c in hojas.items() if n not in poses})
+    rp = recorte({n: hojas[n] for n in poses})
     for n, cuadros in hojas.items():
+        r = rp if n in poses else rn
         hoja = pygame.Surface((r.w * 3, r.h * 4), pygame.SRCALPHA)
         for i, s in enumerate(cuadros):
             hoja.blit(s, ((i % 3) * r.w, (i // 3) * r.h), r)
         pygame.image.save(hoja, os.path.join(SALIDA, n + ".png"))
-    print(f"{len(hojas)} hojas de {r.w}x{r.h} en {SALIDA}")
+    print(f"{len(hojas)} hojas de {rn.w}x{rn.h} en {SALIDA}")
 
 
 if __name__ == "__main__":

@@ -29,7 +29,7 @@ PRINCIPAL = [
 ]
 MODOS = [
     ("solo", "Solo", "Chais contra el rumor."),
-    ("pata", "Con tu pata", "Dos jugadores en la misma computadora (pantalla dividida)."),
+    ("pata", "Con tu Capichais", "Dos jugadores en la misma computadora (pantalla dividida)."),
 ]
 GUINDA_CLARO = (176, 44, 66)
 DORADO = (236, 190, 70)
@@ -65,7 +65,7 @@ class Burbuja:
 
 class TitleScene:
     def __init__(self, app):
-        self.app, self.fonts, self.t = app, app.fonts, 0.0
+        self.app, self.fonts, self.t = app, app.fonts_menu, 0.0
         self.world = World(app.fonts)
         self.world.sprites = app.sprites
         self.cam = Camera(S.WIDTH, S.HEIGHT)
@@ -96,7 +96,7 @@ class TitleScene:
                 [("volver", "Volver", "", True)]
         vol = int(self.app.volumen * 10 + 0.5)
         pc = "sí" if self.app.pantalla_completa else "no"
-        return [("volumen", f"Volumen   ◀ {vol * 10}% ▶", "Usa ← y → para cambiarlo.", True),
+        return [("volumen", f"Volumen:  < {vol * 10}% >", "Cámbialo con A / D o con las flechas izquierda y derecha.", True),
                 ("pantalla", f"Pantalla completa: {pc}", "ENTER para cambiar (también con F11).", True),
                 ("volver", "Volver", "", True)]
 
@@ -287,6 +287,8 @@ class TitleScene:
                 cy = r.centery
                 pygame.draw.polygon(surf, DORADO, [(r.x + 10, cy), (r.x + 17, cy - 7), (r.x + 24, cy), (r.x + 17, cy + 7)])
             color = (255, 236, 160) if elegido and libre else (246, 240, 232) if libre else (140, 128, 132)
+            if clave == "susti":
+                color = (255, 96, 84) if elegido else (232, 58, 52) if libre else (150, 74, 74)
             size = 30 if self.pantalla == "principal" else 26
             tr = ui.text(surf, f, nombre, (r.x + 36 + dx, r.centery), size, color, True, "midleft")
             if not libre and clave in ("susti", "pata"):
@@ -324,9 +326,9 @@ class TitleScene:
 
     def _pie(self, surf):
         f = self.fonts
-        ui.text(surf, f, "↑/↓ elegir   ENTER aceptar   ESC volver   F11 pantalla completa   −/+ volumen",
+        ui.text(surf, f, "W/S o flechas: elegir   ENTER aceptar   ESC volver   F11 pantalla completa   −/+ volumen",
                 (62, S.HEIGHT - 52), 15, (210, 200, 190), False)
-        ui.text(surf, f, "Hecho por Sebas e Isaac  ·  GameJam de Computación Gráfica UNI 2026", (62, S.HEIGHT - 28),
+        ui.text(surf, f, "Hecho por Sebastian e Isaac  ·  GameJam de Computación Gráfica UNI 2026", (62, S.HEIGHT - 28),
                 15, (190, 176, 168), False)
         if self.cjk:
             img = self.cjk.render("三人成虎", True, (255, 230, 200))

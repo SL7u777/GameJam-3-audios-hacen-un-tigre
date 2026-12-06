@@ -5,11 +5,16 @@ from . import settings as S
 
 
 class Fonts:
-    def __init__(self):
+    """Fuentes del sistema, o archivos propios: titulo para negrita y texto para lo demás."""
+
+    def __init__(self, titulo=None, texto=None):
         self._cache = {}
+        self.archivos = {True: titulo, False: texto}
 
     def get(self, size, bold=False):
         key = (size, bold)
+        if key not in self._cache and self.archivos[bool(bold)]:
+            self._cache[key] = pygame.font.Font(self.archivos[bool(bold)], size)
         if key not in self._cache:
             font = None
             try:

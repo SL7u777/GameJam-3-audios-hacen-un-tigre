@@ -2,6 +2,7 @@
 
 Ejecutar:  python main.py
 """
+import os
 import sys
 
 import pygame
@@ -31,6 +32,8 @@ class App:
         pygame.display.set_caption(S.TITLE)
         self.clock = pygame.time.Clock()
         self.fonts = Fonts()
+        fuentes = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "fuentes")
+        self.fonts_menu = Fonts(os.path.join(fuentes, "LilitaOne-Regular.ttf"), os.path.join(fuentes, "Nunito.ttf"))
         self.sprites = SpriteBank()
         self.audio = Audio()
         self.musica = Musica()
