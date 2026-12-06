@@ -74,25 +74,46 @@ class Audio:
             "toc": _concat(_tone([150], 0.06, 0.55, "square", 40, noise=0.6), _tone([1], 0.08, 0.0),
                            _tone([150], 0.06, 0.55, "square", 40, noise=0.6)),
         }
-        freq, _size, channels = pygame.mixer.get_init()
+        self.master = 1.0
         for k, buf in defs.items():
-            if freq != RATE:   # re-muestreo simple si el mezclador usa otra frecuencia
-                ratio = RATE / freq
-                buf = array("h", (buf[min(len(buf) - 1, int(i * ratio))] for i in range(int(len(buf) / ratio))))
-            if channels > 1:
-                stereo = array("h")
-                for v in buf:
-                    stereo.extend([v] * channels)
-                buf = stereo
-            try:
-                self.sounds[k] = pygame.mixer.Sound(buffer=buf.tobytes())
-            except Exception:
-                self.ok = False
+            self.sounds[k] = self._sonido(buf)
+            if not self.ok:
                 return
 
+    def _sonido(self, buf):
+        freq, _size, channels = pygame.mixer.get_init()
+        if freq != RATE:   # re-muestreo simple si el mezclador usa otra frecuencia
+            ratio = RATE / freq
+            buf = array("h", (buf[min(len(buf) - 1, int(i * ratio))] for i in range(int(len(buf) / ratio))))
+        if channels > 1:
+            stereo = array("h")
+            for v in buf:
+                stereo.extend([v] * channels)
+            buf = stereo
+        try:
+            s = pygame.mixer.Sound(buffer=buf.tobytes())
+            s.set_volume(self.master)
+            return s
+        except Exception:
+            self.ok = False
+
     def set_master(self, m):
+        self.master = m
         for s in self.sounds.values():
             s.set_volume(m)
+
+    def voz(self, tono):
+        """Pitido corto de voz al escribir cada letra, con el tono de quien habla."""
+        if not self.ok:
+            return
+        k = f"voz{round(tono * random.choice((0.94, 1.0, 1.0, 1.06)))}"
+        if k not in self.sounds:
+            f = int(k[3:])
+            s = self._sonido(_tone([f, f * 2.01], 0.055, 0.2, "square", 26))
+            if not s:
+                return
+            self.sounds[k] = s
+        self.play(k)
 
     def play(self, name):
         if self.ok and name in self.sounds:

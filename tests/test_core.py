@@ -455,7 +455,7 @@ def _entrevista(play, respuesta):
     e = play.eventos.entrevista
     if respuesta == "mal":
         play.eventos.responder((e["ok"] + 1) % 3)
-    for _ in range(60 * 11):
+    for _ in range(60 * 16):
         play.update(1 / 60)
         if play.eventos.entrevista is None:
             break

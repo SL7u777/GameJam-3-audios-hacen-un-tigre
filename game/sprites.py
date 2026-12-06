@@ -184,6 +184,27 @@ def decoracion(nombre):
     return img.convert_alpha() if pygame.display.get_surface() else img
 
 
+def gente_parque():
+    """Estudiantes en los parques: echados sobre una manta, con laptop o leyendo."""
+    out = {}
+    mantas = [(196, 70, 64), (70, 120, 170), (226, 184, 70)]
+    for t in ("echado", "laptop", "libro"):
+        for i in range(3):
+            img = personaje(f"parque_{t}_{i}")["frente"][0]
+            img = img.subsurface(img.get_bounding_rect()).copy()
+            if t == "echado":
+                img = pygame.transform.rotate(img, 90 if i % 2 else -90)
+                manta = pygame.Surface((img.get_width() + 8, img.get_height() + 6), pygame.SRCALPHA)
+                c = mantas[i]
+                pygame.draw.rect(manta, c, manta.get_rect(), border_radius=2)
+                for x in range(2, manta.get_width(), 6):
+                    pygame.draw.line(manta, tuple(int(v * 0.8) for v in c), (x, 0), (x, manta.get_height()), 2)
+                manta.blit(img, (4, 1))
+                img = manta
+            out[f"parque_{t}_{i}"] = img
+    return out
+
+
 class SpriteBank:
     """Crea una sola vez todos los sprites del juego."""
 
@@ -194,6 +215,7 @@ class SpriteBank:
                          for n in ("sebas", "isaac")}
         self.mano_fp = pygame.image.load(os.path.join(ASSETS, "criaturas", "mano_fp.png"))
         self.students = [personaje(f"estudiante_{v:02d}") for v in range(12)]
+        self.habla = {}
         self.futbol = [[personaje(f"futbol_{e}_{v}") for v in range(5)] for e in (0, 1)]
         self.scientist = personaje("cientifico")
         self.willy = personaje("willy")
@@ -221,6 +243,14 @@ class SpriteBank:
         self.palm = decoracion("palmera")
         self.deco = {n: decoracion(n) for n in ("arbol_0", "arbol_1", "arbol_2", "arbol_3", "palmera", "arbusto",
                                                  "flores")}
+        self.deco.update(gente_parque())
+
+    def voz(self, nombre):
+        """Cuadros para hablar: (boca cerrada, boca abierta), cada uno con 3 gestos."""
+        if nombre not in self.habla:
+            h = personaje(nombre + "_habla")
+            self.habla[nombre] = (h["frente"], h["izquierda"])
+        return self.habla[nombre]
 
     @staticmethod
     def flipped(img, flip):

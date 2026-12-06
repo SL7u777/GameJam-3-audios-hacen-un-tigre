@@ -374,7 +374,13 @@ def ojos(lz, p, d):
                 lz.px(x, y0 + 3, iris); lz.px(x, y0 + 4, iris_bajo)
             lz.px(x0 + 3, y0 + 1, (255, 255, 255)); lz.px(x0 + 3, y0 + 2, (214, 214, 224))
             lz.px(x0 + 2, y0 + 3, (150, 146, 164))
-            if p.get("celular"):                       # mirada hacia el celular
+            if p.get("duerme"):
+                for x in range(x0 + 1, x0 + 5):
+                    for y in range(y0, y0 + 5):
+                        lz.px(x, y, p["piel"])
+                    lz.px(x, y0 + 3, OUT)
+                lz.px(x0 + 1, y0 + 2, OUT); lz.px(x0 + 4, y0 + 2, OUT)
+            elif p.get("celular") or p.get("laptop") or p.get("lee"):     # mirada hacia abajo
                 for x in range(x0 + 1, x0 + 5):
                     lz.px(x, y0, tonos(p["piel"])[1]); lz.px(x, y0 + 1, OUT)
                 lz.px(x0 + 3, y0 + 2, (255, 255, 255))
@@ -545,7 +551,7 @@ def torso(lz, p, f, d):
             en_mano(lz, p, ex, ey + 1)
         lz.pintar(caja(10.5, 21.5, 15, 24), tonos(p["piel"])[1], borde=False)
         return
-    sw = ((0, 0), (1, -1), (-1, 1))[f]
+    sw = ((0, 0), (1, -1), (-1, 1))[f] if not (p.get("habla") or p.get("sentado")) else (0, 0)
     if p.get("saluda") and d == "frente":
         hx, hy = ((23.5, 13), (25.5, 14), (21.5, 13.5))[f]
         lz.pintar(poligono([(19.4, 26), (22.6, 24.5), (hx + 1.6, hy + 1), (hx - 1.6, hy + 1)]), ropa, ("cil", 21, 3))
@@ -553,6 +559,8 @@ def torso(lz, p, f, d):
         sw = ((0, 0), (0, 0), (0, 0))[f]
     for (x0, x1), dy in zip(((3.4, 6.8), (19.2, 22.6)), sw):
         if p.get("saluda") and d == "frente" and x0 > 10:
+            continue
+        if d == "frente" and (p.get("laptop") or p.get("lee") or (p.get("habla") and f and x0 < 10)):
             continue
         if p.get("celular"):
             lz.pintar(caja(x0, 24.5, x1, 32, 1.6), ropa, ("cil", (x0 + x1) / 2 - 0.5, 3))
@@ -655,13 +663,72 @@ def torso(lz, p, f, d):
         en_mano(lz, p, 20.9, 37.6 + sw[1])
     if p.get("celular"):
         celular(lz, p, d)
+    if d == "frente" and p.get("habla") and f:
+        gesto(lz, p, f)
+    if d == "frente" and p.get("laptop"):
+        laptop(lz, p)
+    if d == "frente" and p.get("lee"):
+        libro_abierto(lz, p)
     lz.pintar(caja(10.5, 21, 15.5, 23.6), tonos(p["piel"])[1], borde=False)
 
 
-def sprite(p, d, f=0):
+def gesto(lz, p, f):
+    """Mano que acompaña lo que dice: al pecho (1) o abierta al costado (2)."""
+    codo, mano = {1: ((3.4, 32.5), (8.8, 29.2)), 2: ((2.2, 30.5), (1.4, 23.8))}[f]
+    brazo(lz, p["ropa"], (5.1, 25.5), codo, 1.8)
+    brazo(lz, p["ropa"], codo, mano, 1.7)
+    lz.pintar(elipse(mano[0], mano[1], 1.9, 1.8), p["piel"])
+
+
+def laptop(lz, p):
+    for a, b, c in (((5.1, 25), (4.2, 31.5), (7.4, 35.6)), ((20.9, 25), (21.8, 31.5), (18.6, 35.6))):
+        brazo(lz, p["ropa"], a, b, 1.8)
+        brazo(lz, p["ropa"], b, c, 1.7)
+    lz.pintar(caja(6.8, 29.2, 19.2, 37.6, 0.8), (178, 180, 190))
+    lz.pintar(caja(6.4, 37.2, 19.6, 38.8, 0.5), (120, 122, 134), borde=False)
+    lz.pintar(elipse(13, 33.2, 1.4, 1.4), (236, 236, 242), borde=False)
+    for hx in (7.2, 18.8):
+        lz.pintar(elipse(hx, 36.6, 1.6, 1.3), p["piel"])
+
+
+def libro_abierto(lz, p):
+    for a, b, c in (((5.1, 25), (4.6, 31.5), (8.2, 33.4)), ((20.9, 25), (21.4, 31.5), (17.8, 33.4))):
+        brazo(lz, p["ropa"], a, b, 1.8)
+        brazo(lz, p["ropa"], b, c, 1.7)
+    tapa = p.get("tapa", (150, 40, 40))
+    lz.pintar(caja(6.6, 26.4, 19.4, 34, 0.6), tapa)
+    lz.pintar(caja(7.4, 26.8, 12.7, 33.2), (244, 236, 216), borde=False)
+    lz.pintar(caja(13.3, 26.8, 18.6, 33.2), (232, 224, 204), borde=False)
+    for y in (28, 30, 32):
+        for x in list(range(8, 12)) + list(range(14, 18)):
+            lz.px(x, y, (168, 160, 150))
+    for hx in (8.2, 17.8):
+        lz.pintar(elipse(hx, 33.6, 1.6, 1.3), p["piel"])
+
+
+def piernas_cruzadas(lz, p):
+    pa, za = p["pantalon"], p.get("zapato", (30, 30, 36))
+    lz.pintar(caja(6.5, 37, 19.5, 41.5, 1.5), pa, ("cil", 12, 9))
+    lz.pintar(caja(1.2, 39.5, 24.8, 44.6, 2.4), pa, ("cil", 13, 12))
+    for x in range(5, 21):
+        lz.px(x, 41, tonos(pa)[2])
+    for zx in (9.4, 16.6):
+        lz.pintar(elipse(zx, 44, 2.6, 1.5), za)
+
+
+def boca(lz, p):
+    y = 22 if p.get("bigote") else 21
+    for x in (12, 13):
+        lz.px(x, y, (96, 36, 44)); lz.px(x, y + 1, (176, 84, 92))
+
+
+def sprite(p, d, f=0, abierta=0):
     lz = Lienzo()
     vista = "lado" if d in ("izquierda", "derecha") else d
-    piernas(lz, p, f, vista)
+    if p.get("sentado") and vista == "frente":
+        piernas_cruzadas(lz, p)
+    else:
+        piernas(lz, p, 0 if p.get("habla") or p.get("sentado") else f, vista)
     torso(lz, p, f, vista)
     cara(lz, p, vista)
     pelo_completo(lz, p, vista)
@@ -669,6 +736,8 @@ def sprite(p, d, f=0):
         ojos(lz, p, vista)
         if p.get("bigote"):
             bigote(lz, p, vista)
+        if abierta and vista == "frente":
+            boca(lz, p)
     s = lz.superficie()
     return pygame.transform.flip(s, True, False) if d == "derecha" else s
 
@@ -742,6 +811,20 @@ def futbolista(v, equipo):
 
 REPARTO.update({f"futbol_{e}_{v}": futbolista(v, e) for e in (0, 1) for v in range(5)})
 
+# en los parques: echados descansando, con laptop o leyendo (solo se usa la vista de frente)
+for _i, _v in enumerate((1, 6, 10)):
+    REPARTO[f"parque_echado_{_i}"] = dict(estudiante(_v), mochila=None, duerme=True)
+for _i, _v in enumerate((2, 7, 11)):
+    REPARTO[f"parque_laptop_{_i}"] = dict(estudiante(_v), mochila=None, capucha=False, sentado=True, laptop=True)
+for _i, (_v, _t) in enumerate(((3, (150, 40, 40)), (8, (40, 90, 150)), (5, (60, 120, 70)))):
+    REPARTO[f"parque_libro_{_i}"] = dict(estudiante(_v), mochila=None, capucha=False, sentado=True, lee=True, tapa=_t)
+
+# retratos que hablan en los diálogos
+HABLAN = ["chais", "cientifico", "willy", "rector", "profe", "montoya", "secretaria", "copias", "sebas", "isaac"]
+HABLAN += [f"estudiante_{v:02d}" for v in range(12)]
+for _n in HABLAN:
+    REPARTO[_n + "_habla"] = dict(REPARTO[_n], habla=True)
+
 
 def recorte(hojas):
     a = np.zeros((W, H), bool)
@@ -755,12 +838,20 @@ def recorte(hojas):
 def main():
     pygame.init()
     os.makedirs(SALIDA, exist_ok=True)
-    hojas = {n: [sprite(p, d, f) for d in VISTAS for f in range(3)] for n, p in REPARTO.items()}
-    poses = {n for n in hojas if n.endswith(("_saluda", "_jala"))}      # solo para la intro: recorte propio
-    rn = recorte({n: c for n, c in hojas.items() if n not in poses})
-    rp = recorte({n: hojas[n] for n in poses})
+    hojas = {}
+    for n, p in REPARTO.items():
+        if p.get("habla"):           # filas: boca cerrada / abierta; columnas: gesto
+            hojas[n] = [sprite(p, "frente", g, b) for b in (0, 1, 0, 1) for g in range(3)]
+        else:
+            hojas[n] = [sprite(p, d, f) for d in VISTAS for f in range(3)]
+
+    def grupo(n):                    # cada grupo con su recorte para no cambiar el tamaño de los demás
+        return ("pose" if n.endswith(("_saluda", "_jala")) else "habla" if n.endswith("_habla")
+                else "parque" if n.startswith("parque_") else "")
+    recortes = {g: recorte({n: c for n, c in hojas.items() if grupo(n) == g}) for g in {grupo(n) for n in hojas}}
+    rn = recortes[""]
     for n, cuadros in hojas.items():
-        r = rp if n in poses else rn
+        r = recortes[grupo(n)]
         hoja = pygame.Surface((r.w * 3, r.h * 4), pygame.SRCALPHA)
         for i, s in enumerate(cuadros):
             hoja.blit(s, ((i % 3) * r.w, (i // 3) * r.h), r)

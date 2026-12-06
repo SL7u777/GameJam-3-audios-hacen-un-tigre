@@ -330,7 +330,7 @@ class PlayScene:
             self.toast("¡Manchas se une! Ladra y espanta el rumor cerca de ti.", 4, (255, 255, 255))
             self.audio.play("bark")
         elif kind == "cientifico":
-            sp = self.sprites.scientist["frente"][0]
+            sp = "cientifico"
             if not self.unlocked("ENFEN"):
                 self.hablar("Profe del sombrero", [sp], [f"El ENFEN publica su comunicado a la "
                             f"{self.unlock_clock('ENFEN')}. La ciencia verifica; el chisme no espera."])
@@ -361,7 +361,7 @@ class PlayScene:
                 p.heal(S.HEYFIT_HEAL)
                 p.boost_t = S.HEYFIT_BOOST_TIME
                 self.audio.play("pickup")
-            self.hablar("Willy", [self.sprites.willy["frente"][0]], [C.quitar_nombre(tip), "Toma, un Hey Fit pa'l camino."],
+            self.hablar("Willy", ["willy"], [C.quitar_nombre(tip), "Toma, un Hey Fit pa'l camino."],
                         al_cerrar=tomar)
         elif kind == "copier":
             if p.ammo >= S.PLAYER_MAX_AMMO:
@@ -381,8 +381,9 @@ class PlayScene:
             self.toast("¡A bordo! Bajas en el siguiente paradero", 2.4, nivel="personal")
             self.audio.play("honk")
 
-    def hablar(self, nombre, retratos, lineas, opciones=None, al_cerrar=None):
-        self.dialogo = Dialogo(self, nombre, retratos, lineas, opciones, al_cerrar)
+    def hablar(self, nombre, retratos, lineas, opciones=None, al_cerrar=None, nombres=None):
+        """retratos: nombres de personaje (assets/personajes/<n>_habla.png); nombres: quién es cada uno."""
+        self.dialogo = Dialogo(self, nombre, retratos, lineas, opciones, al_cerrar, nombres)
 
     def gain_source(self, name):
         p = self.player
@@ -1338,9 +1339,6 @@ class PlayScene:
                 col = S.NARANJA if m.tiger else (230, 50, 50)
                 self._flecha(surf, centro, (x0, y0, x1, y1), m.x, m.y, m.height * 0.5, col,
                              "TIGRE" if m.tiger else f"x{m.members}")
-        mt = self.eventos.montoya
-        if mt and not mt.yendo:
-            self._flecha(surf, centro, (x0, y0, x1, y1), mt.x, mt.y, 30, S.AMARILLO, "MONTOYA")
 
     def _flecha(self, surf, centro, caja, x, y, z, col, tag):
         cam, p = self.cam, self.player

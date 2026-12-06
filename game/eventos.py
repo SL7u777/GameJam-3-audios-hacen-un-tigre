@@ -7,7 +7,7 @@ import pygame
 from . import content as C
 from . import settings as S
 from . import ui
-from .dialogo import CAJA, DORADO, marco
+from .dialogo import CAJA, DORADO, LETRAS_POR_SEG, Boca, escribir, marco
 from .engine3d import blit_billboard, draw_shadow
 from .entities import BELIEVER, Entity, Monster, Student
 from .rumor import RumorSystem
@@ -209,14 +209,15 @@ class Eventos:
         orden = list(range(3))
         rnd.shuffle(orden)
         self.entrevista = {"pregunta": q[0], "opciones": [q[1][i] for i in orden], "ok": orden.index(q[2]),
-                           "t": 0.0, "res": None, "elegida": None, "linea": rnd.choice(C.MONTOYA_INTRO)}
-        self.play.audio.play("blip")
+                           "t": 0.0, "res": None, "elegida": None, "linea": rnd.choice(C.MONTOYA_INTRO),
+                           "c": 0.0, "abierto": 0.0}
+        self.boca = Boca(self.play, "montoya")
 
     def responder(self, i):
         e, play, p = self.entrevista, self.play, self.play.player
         if not e or e["res"] is not None:
             return
-        e["elegida"], e["t"] = i, 0.0
+        e["elegida"], e["t"], e["c"] = i, 0.0, 0.0
         e["res"] = i == e["ok"]
         if e["res"]:
             e["linea"] = play.rnd.choice(C.MONTOYA_BIEN)
@@ -234,11 +235,23 @@ class Eventos:
             e["linea"] = play.rnd.choice(C.MONTOYA_MAL)
             play.audio.play("hurt")
 
+    def _dicho(self):
+        e = self.entrevista
+        return e["linea"] + "  " + e["pregunta"] if e["res"] is None else e["linea"]
+
     def update_entrevista(self, dt):
         e = self.entrevista
-        e["t"] += dt
+        texto = self._dicho()
+        antes = int(e["c"])
+        e["c"] = min(len(texto), e["c"] + dt * LETRAS_POR_SEG)
+        for k in range(antes, int(e["c"])):
+            self.boca.letra(texto[k], k)
+        self.boca.update(dt, e["c"] < len(texto))
+        e["abierto"] += dt
+        if e["res"] is not None or e["c"] >= len(texto):     # el tiempo para responder corre al terminar la pregunta
+            e["t"] += dt
         if e["res"] is None and e["t"] > S.ENTREVISTA_TIEMPO:
-            e["res"], e["t"], e["linea"] = False, 0.0, C.MONTOYA_CALLADO
+            e["res"], e["t"], e["linea"], e["c"] = False, 0.0, C.MONTOYA_CALLADO, 0.0
             self.play.audio.play("hurt")
         elif e["res"] is not None and e["t"] > 2.6:
             play, p = self.play, self.play.player
@@ -347,18 +360,16 @@ class Eventos:
             return
         play = self.play
         f = play.app.fonts_menu
-        area = marco(surf, f, [play.sprites.montoya["frente"][0]], "Montoya  ·  EN VIVO", e["t"])
+        area = marco(surf, f, [self.boca.imagen()], "Montoya  ·  EN VIVO", e["abierto"], entra=e["abierto"])
         rec = (CAJA.right - 30, CAJA.y + 24)
         ui.text(surf, f, "REC · ENTREVISTA EN LA UNI", rec, 18, (255, 255, 255), True, "midright")
         if int(e["t"] * 2) % 2 == 0:
             w = f.get(18, True).size("REC · ENTREVISTA EN LA UNI")[0]
             pygame.draw.circle(surf, (230, 40, 40), (rec[0] - w - 16, rec[1]), 8)
-        y = area.y
-        ui.text(surf, f, e["linea"], (area.x, y), 22, (226, 200, 170), False)
-        y += 38
-        for ln in ui.wrap(e["pregunta"], f.get(27, True), area.w):
-            ui.text(surf, f, ln, (area.x, y), 27, (255, 240, 200), True)
-            y += 36
+        c = int(e["c"])
+        escribir(surf, f, e["linea"], c, area.topleft, area.w, 22, (226, 200, 170), False, 38)
+        n = c - len(e["linea"]) - 2 if e["res"] is None else 999
+        escribir(surf, f, e["pregunta"], n, (area.x, area.y + 38), area.w, 27, (255, 240, 200), True, 36)
         self.rects = []
         x0, w = 420, S.WIDTH - 420 - 70
         oy = CAJA.y - 40 - 3 * 62

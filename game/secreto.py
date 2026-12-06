@@ -61,14 +61,14 @@ class Secreto:
 
     def interactuar(self):
         play = self.play
-        retratos = [play.sprites.students[v]["frente"][0] for v in VARIANTES]
+        retratos = [f"estudiante_{v:02d}" for v in VARIANTES]
         if self.estado != "nervioso":
             linea = C.quitar_nombre(C.RYDEL_PISTA) if self.estado == "ayudados" else "¡Suerte en el examen, Chais!"
-            play.hablar("Rydel", retratos, [linea])
+            play.hablar("Rydel", retratos[:1], [linea])
             return
         play.hablar("Rydel y su grupo", retratos, C.FIJAS_DIALOGO + [
             f"¿Les das tus fijas? Te cuesta {S.FIJAS_COSTO_VIDA} de vida máxima y casi todas tus planchas."],
-            opciones=[("Sí, tomen", self._ayudar), ("Ahora no", None)])
+            opciones=[("Sí, tomen", self._ayudar), ("Ahora no", None)], nombres=C.CLASE)
 
     def _ayudar(self):
         play, p = self.play, self.play.player
@@ -99,7 +99,7 @@ class Secreto:
             p.dorados += 1
             play.toast("+Hey Fit DORADO  [F] para usarlo", 3, (255, 220, 90), nivel="personal")
             play.audio.play("win")
-        play.hablar("Willy", [play.sprites.willy["frente"][0]],
+        play.hablar("Willy", ["willy"],
                     ["¿Te manda Rydel? ¡Ah, el de las fijas!", "Toma, invita la casa: un Hey Fit DORADO."],
                     al_cerrar=regalo)
         return True

@@ -8,6 +8,41 @@ from .sprites import a_alto
 CAJA = pygame.Rect(60, 452, S.WIDTH - 120, 238)
 DORADO = (236, 190, 70)
 _VELO = {}
+LETRAS_POR_SEG = 42
+# tono de voz (Hz) de cada personaje: más grave los mayores
+VOCES = {"montoya": 150, "rector": 120, "cientifico": 170, "willy": 200, "profe": 180, "secretaria": 330,
+         "copias": 220, "chais": 260, "sebas": 215, "isaac": 235}
+
+
+def tono(nombre):
+    if nombre.startswith("estudiante_"):
+        v = int(nombre[-2:])
+        return 340 if v % 3 == 1 else 225 + 14 * (v % 4)
+    return VOCES.get(nombre, 240)
+
+
+class Boca:
+    """Mueve la boca, gesticula y suena la voz de un personaje mientras habla."""
+    GESTOS = (1, 0, 2, 2, 0, 1, 1, 0)
+
+    def __init__(self, play, nombre):
+        self.audio, self.nombre = play.audio, nombre
+        self.cuadros = play.sprites.voz(nombre)
+        self.abierta, self.t, self.hablando = 0.0, 0.0, False
+
+    def letra(self, c, i):
+        if c.isalnum() and i % 2 == 0:
+            self.abierta = 0.075
+            self.audio.voz(tono(self.nombre))
+
+    def update(self, dt, hablando):
+        self.t += dt
+        self.abierta -= dt
+        self.hablando = hablando
+
+    def imagen(self):
+        g = self.GESTOS[int(self.t * 1.6) % len(self.GESTOS)] if self.hablando else 0
+        return self.cuadros[1 if self.hablando and self.abierta > 0 else 0][g]
 
 
 def velo(surf):
@@ -20,17 +55,34 @@ def velo(surf):
     surf.blit(_VELO["v"], (0, 0))
 
 
-def marco(surf, fonts, retratos, nombre, t, alto=320):
-    """Retrato(s) grandes sobre la caja y la caja con el nombre. Devuelve el área para el texto."""
+def escribir(surf, fonts, texto, n, pos, ancho, size, color, bold, salto):
+    """Escribe las primeras n letras ya cortadas en líneas (las palabras no saltan de línea al escribirse).
+    Devuelve la y siguiente."""
+    x, y = pos
+    for ln in ui.wrap(texto, fonts.get(size, bold), ancho):
+        if n > 0:
+            ui.text(surf, fonts, ln[:n], (x, y), size, color, bold)
+        n -= len(ln) + 1
+        y += salto
+    return y
+
+
+def marco(surf, fonts, retratos, nombre, t, alto=320, activo=None, entra=1.0):
+    """Retrato(s) grandes sobre la caja y la caja con el nombre. Devuelve el área para el texto.
+    activo: quién habla (los demás se ven más oscuros). entra: segundos desde que se abrió."""
     velo(surf)
     n = len(retratos)
     alto = alto if n == 1 else 250
     paso = 150 if n > 1 else 0
     x0 = 210
+    k = min(1.0, entra / 0.28)
     for i, img in enumerate(retratos):
-        im = a_alto(img, alto)
+        im = a_alto(img, alto + (8 if i == activo else 0))
+        if activo is not None and i != activo:
+            im.fill((140, 130, 140), special_flags=pygame.BLEND_RGB_MULT)
         bote = int(3 * abs(((t * 1.6 + i * 0.37) % 2) - 1))
-        surf.blit(im, im.get_rect(midbottom=(x0 + i * paso, CAJA.y - 6 - bote)))
+        x = x0 + i * paso - int((1 - k) ** 2 * 140)
+        surf.blit(im, im.get_rect(midbottom=(x, CAJA.y - 6 - bote)))
     ui.panel(surf, CAJA, color=(28, 16, 26), alpha=242, border=DORADO, radius=14)
     placa = pygame.Rect(CAJA.x + 26, CAJA.y - 22, fonts.get(26, True).size(nombre)[0] + 40, 42)
     pygame.draw.rect(surf, S.GUINDA, placa, border_radius=10)
@@ -40,16 +92,21 @@ def marco(surf, fonts, retratos, nombre, t, alto=320):
 
 
 class Dialogo:
-    """lineas: textos que se pasan con E/ENTER. opciones: [(texto, función)] al final; la última es «no»."""
+    """lineas: textos que se pasan con E/ENTER. opciones: [(texto, función)] al final; la última es «no».
+    retratos: personajes que aparecen; si son varios, hablan por turnos (línea i → retrato i)."""
 
-    def __init__(self, play, nombre, retratos, lineas, opciones=None, al_cerrar=None):
+    def __init__(self, play, nombre, retratos, lineas, opciones=None, al_cerrar=None, nombres=None):
         self.play, self.fonts = play, play.app.fonts_menu
-        self.nombre, self.retratos, self.lineas = nombre, retratos, list(lineas)
+        self.nombre, self.lineas, self.nombres = nombre, list(lineas), nombres
+        self.bocas = [Boca(play, r) for r in retratos]
         self.opciones, self.al_cerrar = opciones or [], al_cerrar
         self.i, self.chars, self.t, self.sel = 0, 0.0, 0.0, 0
         self.vivo = True
         self.rects = []
-        play.audio.play("blip")
+
+    @property
+    def habla(self):
+        return self.i % len(self.bocas)
 
     @property
     def linea(self):
@@ -65,7 +122,13 @@ class Dialogo:
 
     def update(self, dt):
         self.t += dt
-        self.chars = min(len(self.linea), self.chars + dt * 60)
+        antes = int(self.chars)
+        self.chars = min(len(self.linea), self.chars + dt * LETRAS_POR_SEG)
+        boca = self.bocas[self.habla]
+        for k in range(antes, int(self.chars)):
+            boca.letra(self.linea[k], k)
+        for j, b in enumerate(self.bocas):
+            b.update(dt, j == self.habla and not self.completa)
 
     def avanzar(self):
         if not self.completa:
@@ -74,7 +137,6 @@ class Dialogo:
             self.elegir(self.sel)
         elif self.i < len(self.lineas) - 1:
             self.i, self.chars = self.i + 1, 0.0
-            self.play.audio.play("blip")
         else:
             self.cerrar()
 
@@ -121,11 +183,11 @@ class Dialogo:
 
     def draw(self, surf):
         f = self.fonts
-        area = marco(surf, f, self.retratos, self.nombre, self.t)
-        y = area.y
-        for ln in ui.wrap(self.linea[: int(self.chars)], f.get(25), area.w):
-            ui.text(surf, f, ln, (area.x, y), 25, (248, 242, 232), False)
-            y += 34
+        varios = len(self.bocas) > 1
+        nombre = self.nombres[self.habla] if self.nombres else self.nombre
+        area = marco(surf, f, [b.imagen() for b in self.bocas], nombre, self.t,
+                     activo=self.habla if varios else None, entra=self.t)
+        escribir(surf, f, self.linea, int(self.chars), area.topleft, area.w, 25, (248, 242, 232), False, 34)
         self.rects = []
         if self.eligiendo:
             x = area.right
