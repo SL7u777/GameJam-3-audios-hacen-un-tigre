@@ -560,7 +560,7 @@ def torso(lz, p, f, d):
     for (x0, x1), dy in zip(((3.4, 6.8), (19.2, 22.6)), sw):
         if p.get("saluda") and d == "frente" and x0 > 10:
             continue
-        if d == "frente" and (p.get("laptop") or p.get("lee") or (p.get("habla") and f and x0 < 10)):
+        if d == "frente" and (p.get("laptop") or p.get("lee") or p.get("pose") or (p.get("habla") and f and x0 < 10)):
             continue
         if p.get("celular"):
             lz.pintar(caja(x0, 24.5, x1, 32, 1.6), ropa, ("cil", (x0 + x1) / 2 - 0.5, 3))
@@ -672,6 +672,25 @@ def torso(lz, p, f, d):
     lz.pintar(caja(10.5, 21, 15.5, 23.6), tonos(p["piel"])[1], borde=False)
 
 
+# (codo, mano) del brazo izquierdo de la imagen; el derecho es el espejo (salvo que se indique)
+POSES = {
+    "celebra": [((1.5, 19), (-0.6, 11)), ((2.2, 17.5), (0.6, 8.6)), ((1.5, 19), (-0.6, 11), (24.6, 30.5), (22.8, 24.4))],
+    "arquero": [((0.4, 27.5), (-2.6, 22.5)), ((0.6, 30), (-2.4, 33)), ((1.0, 21.5), (-1.4, 14.5))],
+    "lamenta": [((1.2, 20.5), (4.4, 13.6))] * 3,
+}
+
+
+def pose_brazos(lz, p, f):
+    """Brazos de la pose (celebrar, atajar, lamentarse) pintados encima del pelo."""
+    q = POSES[p["pose"]][f]
+    izq = q[:2]
+    der = q[2:] if len(q) > 2 else ((sim(q[0][0]), q[0][1]), (sim(q[1][0]), q[1][1]))
+    for hombro, (codo, mano) in (((5.1, 25.5), izq), ((20.9, 25.5), der)):
+        brazo(lz, p["ropa"], hombro, codo, 1.8)
+        brazo(lz, p["piel"] if p.get("camiseta") else p["ropa"], codo, mano, 1.7)
+        lz.pintar(elipse(mano[0], mano[1], 1.9, 1.8), p["piel"])
+
+
 def gesto(lz, p, f):
     """Mano que acompaña lo que dice: al pecho (1) o abierta al costado (2)."""
     codo, mano = {1: ((3.4, 32.5), (8.8, 29.2)), 2: ((2.2, 30.5), (1.4, 23.8))}[f]
@@ -738,6 +757,8 @@ def sprite(p, d, f=0, abierta=0):
             bigote(lz, p, vista)
         if abierta and vista == "frente":
             boca(lz, p)
+    if p.get("pose") and vista == "frente":
+        pose_brazos(lz, p, f)
     s = lz.superficie()
     return pygame.transform.flip(s, True, False) if d == "derecha" else s
 
@@ -817,6 +838,12 @@ REPARTO["tesista"] = dict(piel=(240, 200, 170), pelo=(70, 40, 30), peinado="larg
                           abierta=True, interior=(244, 236, 222), pantalon=(58, 60, 90), planchas=True,
                           mochila=(150, 90, 70))
 
+# poses de acción: Bryan en el arco y la gente que celebra en el final verdadero
+for _pose in ("arquero", "celebra", "lamenta"):
+    REPARTO["bryan_" + _pose] = dict(REPARTO["bryan"], pose=_pose)
+REPARTO["chais_celebra"] = dict(REPARTO["chais"], pose="celebra")
+REPARTO.update({f"estudiante_{v:02d}_celebra": dict(estudiante(v), pose="celebra") for v in range(12)})
+
 # en los parques: sentados con laptop o leyendo (solo se usa la vista de frente)
 for _i, _v in enumerate((2, 7, 11)):
     REPARTO[f"parque_laptop_{_i}"] = dict(estudiante(_v), mochila=None, capucha=False, sentado=True, laptop=True)
@@ -851,6 +878,7 @@ def main():
 
     def grupo(n):                    # cada grupo con su recorte para no cambiar el tamaño de los demás
         return ("pose" if n.endswith(("_saluda", "_jala")) else "habla" if n.endswith("_habla")
+                else "accion" if REPARTO[n].get("pose")
                 else "parque" if n.startswith("parque_") else "")
     recortes = {g: recorte({n: c for n, c in hojas.items() if grupo(n) == g}) for g in {grupo(n) for n in hojas}}
     rn = recortes[""]

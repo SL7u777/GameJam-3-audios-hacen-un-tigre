@@ -322,17 +322,44 @@ class EndScene(Scene):
         vista = ("derecha" if lado < 0 else "izquierda") if sale else None
         return x + lado * sale, vista
 
-    def _amigos(self, surf, f, sp):
-        """Final verdadero: Bryan y Lucía, que ayudaste, celebran con Chais."""
-        x0 = S.WIDTH // 2 + 40
-        for i, (hoja, texto) in enumerate(((sp.bryan, "¡Golazo, Chais!"), (sp.tesista, "¡Tesis aprobada!"))):
-            x = x0 + i * 330
-            img = a_alto(hoja["frente"][(0, 1, 0, 2)[int(self.t * 5 + i * 2) % 4]], 120)
-            surf.blit(img, img.get_rect(midbottom=(x, 300 - int(6 * abs(math.sin(self.t * 4 + i))))))
-            if self.t > 1.2 + i * 0.4:
-                ui.bubble(surf, f, texto, x, 172, "curado", 14)
-        ui.text(surf, f, "Ayudaste a todos: el campus aprendió a verificar antes de reenviar.",
-                (S.WIDTH // 2 + 300, 112), 17, (200, 240, 210), False, "center")
+    def _multitud(self, surf, f, sp):
+        """Final verdadero: medio campus celebra detrás de Chais, con su cartel y papel picado."""
+        if not hasattr(self, "_gente"):
+            rnd = random.Random(7)
+            filas = [(232, 66, 0.55, 40, 715, 1260), (262, 84, 0.75, 52, 722, 1260), (300, 100, 1.0, 64, 728, 1260)]
+            self._gente = []
+            for y, alto, luz, paso, x0, x1 in filas:
+                for x in range(x0, x1, paso):
+                    x += rnd.randint(-6, 6)
+                    if luz == 1.0 and 735 < x < 935:          # adelante, sin tapar a Chais ni a Manchas
+                        continue
+                    self._gente.append((x, y, alto, luz, rnd.randrange(12), rnd.random() < 0.2, rnd.uniform(0, 6.3)))
+            self._papel = [(rnd.uniform(700, S.WIDTH), rnd.uniform(0, 400), rnd.uniform(40, 90),
+                            rnd.choice(((220, 40, 50), (250, 250, 250), (236, 190, 70), (90, 200, 120))))
+                           for _ in range(70)]
+            self._cache = {}
+        for x, y, alto, luz, v, celu, fase in self._gente:
+            if celu:
+                hoja, k, salto = sp.celular[v % 2]["frente"], 0, 0
+            else:
+                hoja, k = sp.celebran[v], (0, 1, 0, 2)[int(self.t * 6 + fase * 3) % 4]
+                salto = abs(math.sin(self.t * 5 + fase)) * alto * 0.12
+            clave = (id(hoja), k, alto, luz)
+            img = self._cache.get(clave)
+            if img is None:
+                img = a_alto(hoja[k], alto)
+                if luz < 1:
+                    img.fill((int(255 * luz),) * 3, special_flags=pygame.BLEND_RGB_MULT)
+                self._cache[clave] = img
+            surf.blit(img, img.get_rect(midbottom=(x, y - salto)))
+        cartel = pygame.Rect(0, 0, 330, 34)
+        cartel.midbottom = (1010, 196 - int(3 * math.sin(self.t * 3)))
+        pygame.draw.rect(surf, (250, 246, 232), cartel, border_radius=4)
+        pygame.draw.rect(surf, S.GUINDA, cartel, 3, border_radius=4)
+        ui.text(surf, f, "¡VERIFICA ANTES DE REENVIAR!", cartel.center, 16, S.GUINDA, True, "center", shadow=False)
+        for x, y0, vel, col in self._papel:
+            y = (y0 + self.t * vel) % 320
+            pygame.draw.rect(surf, col, (int(x + 8 * math.sin(self.t * 2 + y0)), int(y), 5, 3))
 
     def _clase(self, surf, f, sp):
         """Final secreto: los compañeros que salvaste celebran detrás de Chais."""
@@ -659,8 +686,11 @@ class EndScene(Scene):
                 self._clase(surf, f, sp)
             elif self.stats.get("verdadero"):
                 title = "¡EL RUMOR MURIÓ!"
-                self._amigos(surf, f, sp)
-            img = a_alto(caminando(sp.chais["frente"], self.t), 155)
+                self._multitud(surf, f, sp)
+            if self.stats.get("verdadero") and not self.stats.get("clase"):
+                img = a_alto(sp.chais_celebra[(0, 1, 0, 2)[int(self.t * 6) % 4]], 155)
+            else:
+                img = a_alto(caminando(sp.chais["frente"], self.t), 155)
             surf.blit(img, (S.WIDTH // 2 + 120, 150))
             self._foco = (S.WIDTH // 2 + 120 + img.get_width() // 2, 190)
             dog = a_alto(caminando(sp.manchas["izquierda"], self.t), 44)

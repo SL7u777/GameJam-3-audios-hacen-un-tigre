@@ -275,5 +275,18 @@ class Misiones:
             if n.speech:
                 ui.bubble(surf, play.fonts, n.speech[0], pr[0], pr[1] - 4, n.speech[1], 13)
             elif mision:
-                y = pr[1] - 8 - 4 * abs(math.sin(play.time * 4))
-                ui.text(surf, play.fonts, "!", (pr[0], y), 26, (255, 214, 70), True, "midbottom")
+                self._signo(surf, pr[0], pr[1] - 26 - 6 * abs(math.sin(play.time * 4)))
+
+    def _signo(self, surf, x, y):
+        """Globo amarillo con «!» que late: hay una misión aquí."""
+        t = self.play.time
+        r = int(17 + 2 * math.sin(t * 6))
+        x, y = int(x), int(y)
+        halo = pygame.Surface((2 * r + 24, 2 * r + 24), pygame.SRCALPHA)
+        pygame.draw.circle(halo, (255, 214, 70, int(60 + 40 * math.sin(t * 6))), (r + 12, r + 12), r + 10)
+        surf.blit(halo, (x - r - 12, y - r - 12))
+        pygame.draw.polygon(surf, (60, 36, 10), [(x - 8, y + r - 4), (x + 8, y + r - 4), (x, y + r + 12)])
+        pygame.draw.polygon(surf, (255, 214, 70), [(x - 5, y + r - 4), (x + 5, y + r - 4), (x, y + r + 8)])
+        pygame.draw.circle(surf, (255, 214, 70), (x, y), r)
+        pygame.draw.circle(surf, (60, 36, 10), (x, y), r, 3)
+        ui.text(surf, self.play.fonts, "!", (x, y + 1), 30, (70, 36, 10), True, "center", shadow=False)

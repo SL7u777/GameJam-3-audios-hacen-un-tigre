@@ -68,29 +68,37 @@ def _fondo_penales():
     for y in range(300):
         k = y / 300
         pygame.draw.line(s, (int(120 + 70 * k), int(176 + 40 * k), int(230 - 10 * k)), (0, y), (S.WIDTH, y))
-    pygame.draw.rect(s, (92, 88, 96), (0, 170, S.WIDTH, 120))
+    pygame.draw.rect(s, (92, 88, 96), (0, 166, S.WIDTH, 124))
     for fila in range(5):
-        y = 182 + fila * 22
-        pygame.draw.line(s, (70, 66, 74), (0, y + 16), (S.WIDTH, y + 16), 3)
-        for x in range(8 + fila * 7, S.WIDTH, 19):
-            c = ((200, 40, 50), (240, 240, 236), (60, 60, 70), (230, 190, 70))[(x * 7 + fila * 3) % 4]
-            if (x * 13 + fila * 5) % 5:
-                pygame.draw.circle(s, c, (x, y + 6), 5)
+        pygame.draw.line(s, (70, 66, 74), (0, 196 + fila * 22), (S.WIDTH, 196 + fila * 22), 3)
     for i, y in enumerate(range(290, S.HEIGHT, 36)):
         pygame.draw.rect(s, (96, 160, 74) if i % 2 else (84, 148, 66), (0, y, S.WIDTH, 36))
     pygame.draw.line(s, (240, 240, 236), (0, GY1), (S.WIDTH, GY1), 3)
     pygame.draw.ellipse(s, (240, 240, 236), (CX - 8, 600, 16, 8))
-    red = pygame.Surface((2 * GX + 60, GY1 - GY0 + 30), pygame.SRCALPHA)
-    for x in range(0, red.get_width(), 16):
-        pygame.draw.line(red, (230, 230, 230, 120), (x, 0), (x + 20, red.get_height()), 1)
-    for y in range(0, red.get_height(), 16):
-        pygame.draw.line(red, (230, 230, 230, 120), (0, y), (red.get_width(), y), 1)
-    s.blit(red, (CX - GX - 30, GY0 - 20))
-    for x in (CX - GX, CX + GX):
-        pygame.draw.rect(s, (250, 250, 250), (x - 6, GY0 - 6, 12, GY1 - GY0 + 6))
-    pygame.draw.rect(s, (250, 250, 250), (CX - GX - 6, GY0 - 8, 2 * GX + 12, 12))
     _FONDOS["p"] = s
     return s
+
+
+def _arco(surf):
+    if "arco" not in _FONDOS:
+        red = pygame.Surface((2 * GX + 60, GY1 - GY0 + 30), pygame.SRCALPHA)
+        for x in range(0, red.get_width(), 16):
+            pygame.draw.line(red, (230, 230, 230, 120), (x, 0), (x + 20, red.get_height()), 1)
+        for y in range(0, red.get_height(), 16):
+            pygame.draw.line(red, (230, 230, 230, 120), (0, y), (red.get_width(), y), 1)
+        _FONDOS["arco"] = red
+    surf.blit(_FONDOS["arco"], (CX - GX - 30, GY0 - 20))
+
+
+def _palos(surf):
+    for x in (CX - GX, CX + GX):
+        pygame.draw.rect(surf, (250, 250, 250), (x - 6, GY0 - 6, 12, GY1 - GY0 + 6))
+    pygame.draw.rect(surf, (250, 250, 250), (CX - GX - 6, GY0 - 8, 2 * GX + 12, 12))
+
+
+PIELES = ((236, 190, 156), (214, 160, 120), (194, 140, 104), (160, 112, 80))
+ROPAS = ((200, 40, 50), (240, 240, 236), (60, 60, 70), (230, 190, 70), (200, 40, 50), (70, 110, 170))
+CORRIDA = 0.35
 
 
 class Penales(Minijuego):
@@ -99,12 +107,19 @@ class Penales(Minijuego):
     def __init__(self, play, al_terminar):
         super().__init__(play, al_terminar)
         self.goles = []
+        self.euforia = 0.0
+        self.papelitos = []
+        rnd = play.rnd
+        self.hinchas = [(x + rnd.uniform(-3, 3), 186 + fila * 22, rnd.choice(PIELES), rnd.choice(ROPAS),
+                         rnd.uniform(0, 6.3)) for fila in range(5) for x in range(10 + fila * 7, S.WIDTH, 21)
+                        if rnd.random() < 0.85]
         self._nuevo_tiro()
 
     def _nuevo_tiro(self):
         self.fase, self.ft = "direccion", 0.0
         self.u, self.v = 0.0, 0.35
         self.tiro = None
+        self.papelitos = []
 
     @property
     def n(self):
@@ -131,18 +146,25 @@ class Penales(Minijuego):
             res = "atajada"
         else:
             res = "gol"
-        self.tiro = {"u": u, "v": v, "res": res, "adivina": adivina, "t": 0.0}
-        self.fase, self.ft = "vuelo", 0.0
-        self.play.audio.play("shoot")
+        self.tiro = {"u": u, "v": v, "res": res, "adivina": adivina, "zona": zona, "t": 0.0}
+        self.fase, self.ft = "carrera", 0.0
 
     def update(self, dt):
         super().update(dt)
         self.ft += dt
+        self.euforia = max(0.0, self.euforia - dt * 0.45)
+        for pp in self.papelitos:
+            pp[0] += math.sin(self.t * 3 + pp[4]) * 30 * dt
+            pp[1] += pp[2] * dt
+        self.papelitos = [pp for pp in self.papelitos if pp[1] < S.HEIGHT]
         w = 2.3 + 0.35 * self.n
         if self.fase == "direccion":
             self.u = 1.2 * math.sin(self.ft * w)
         elif self.fase == "altura":
             self.v = 0.625 - 0.625 * math.cos(self.ft * (w + 0.4))
+        elif self.fase == "carrera" and self.ft > CORRIDA:
+            self.fase, self.ft = "vuelo", 0.0
+            self.play.audio.play("shoot")
         elif self.fase == "vuelo":
             self.tiro["t"] = min(self.ft, 0.55)
         if self.fase == "vuelo" and self.ft > 0.55:
@@ -150,6 +172,12 @@ class Penales(Minijuego):
             self.goles.append(gol)
             self.fase, self.ft = "resultado", 0.0
             self.play.audio.play("win" if gol else "hurt")
+            self.euforia = 1.0 if gol else 0.45
+            if gol:
+                rnd = self.play.rnd
+                self.papelitos = [[rnd.uniform(0, S.WIDTH), rnd.uniform(-200, 60), rnd.uniform(90, 200),
+                                   rnd.choice(((220, 40, 50), (250, 250, 250), ORO)), rnd.uniform(0, 6.3)]
+                                  for _ in range(90)]
         elif self.fase == "resultado" and self.ft > 1.4 and self.fin is None:
             metidos = sum(self.goles)
             if metidos >= NECESITA:
@@ -169,39 +197,86 @@ class Penales(Minijuego):
     def _punto(u, v):
         return CX + u * GX, GY1 - v * (GY1 - GY0)
 
+    # --- dibujo -------------------------------------------------------------
+    def _tribuna(self, surf):
+        e = self.euforia
+        for x, y, piel, ropa, fase in self.hinchas:
+            salto = abs(math.sin(self.t * 9 + fase)) * 9 * e + math.sin(self.t * 1.5 + fase) * 0.8
+            y = y - salto
+            pygame.draw.rect(surf, ropa, (x - 5, y + 2, 10, 9), border_radius=3)
+            pygame.draw.circle(surf, piel, (int(x), int(y - 1)), 4)
+            if e > 0.3 and math.sin(fase * 3) > -0.2:
+                pygame.draw.line(surf, piel, (x - 4, y + 3), (x - 7, y - 6), 2)
+                pygame.draw.line(surf, piel, (x + 4, y + 3), (x + 7, y - 6), 2)
+
     def _arquero(self, surf):
-        sp = self.play.sprites
-        x, ang, alto = CX + 26 * math.sin(self.t * 2.2), 0, 190
-        tr = self.tiro
-        if tr and self.fase in ("vuelo", "resultado"):
-            k = min(1.0, (tr["t"] if self.fase == "vuelo" else 1.0) / 0.4)
+        poses = self.play.sprites.bryan_pose
+        tr, alto, ang = self.tiro, 190, 0
+        x, dy = CX + 40 * math.sin(self.t * 1.8), 0
+        img = poses["arquero"][(0, 1)[int(self.t * 3) % 2]]
+        if self.fase == "carrera":
+            x, img = CX + 40 * math.sin((self.t - self.ft) * 1.8), poses["arquero"][1]
+        elif tr and self.fase in ("vuelo", "resultado"):
             z = tr["adivina"]
-            lejos = 170 if tr["res"] == "atajada" or z != (-1 if tr["u"] < -0.33 else 1 if tr["u"] > 0.33 else 0) else 110
-            x = CX + z * lejos * k
-            ang = -z * 70 * k
-        img = a_alto(sp.bryan["frente"][0], alto)
+            lejos = 170 if tr["res"] == "atajada" or z != tr["zona"] else 110
+            if self.fase == "vuelo" or self.ft < 0.35:
+                k = min(1.0, (tr["t"] if self.fase == "vuelo" else 0.55) / 0.4)
+                x, ang, img = CX + z * lejos * k, -z * 70 * k, poses["arquero"][2]
+                dy = math.sin(min(1.0, k) * math.pi) * 30 if z else 0
+            else:
+                x = CX + z * lejos
+                if tr["res"] == "gol":
+                    img = poses["lamenta"][0]
+                else:
+                    img = poses["celebra"][(0, 1, 0, 2)[int(self.ft * 7) % 4]]
+                    dy = abs(math.sin(self.ft * 9)) * 14
+        img = a_alto(img, alto)
         if ang:
             img = pygame.transform.rotate(img, ang)
-        surf.blit(img, img.get_rect(midbottom=(x, GY1 + 4 - (abs(ang) * 0.4))))
+        surf.blit(img, img.get_rect(midbottom=(x, GY1 + 4 - abs(ang) * 0.4 - dy)))
+
+    def _pelota(self, surf, bx, by, br, giro):
+        pygame.draw.ellipse(surf, (40, 70, 30), (bx - br, by + br * 0.6, 2 * br, br * 0.6))
+        pygame.draw.circle(surf, (250, 250, 250), (int(bx), int(by)), int(br))
+        for k in range(3):
+            a = giro + k * 2.1
+            px, py = bx + math.cos(a) * br * 0.55, by + math.sin(a) * br * 0.55
+            if math.cos(a) > -0.6:
+                pygame.draw.circle(surf, (30, 30, 30), (int(px), int(py)), max(1, int(br * 0.28)))
+        pygame.draw.circle(surf, (30, 30, 30), (int(bx), int(by)), int(br), 2)
 
     def draw(self, surf):
         f, sp = self.fonts, self.play.sprites
         surf.blit(_fondo_penales(), (0, 0))
-        self._arquero(surf)
+        self._tribuna(surf)
+        _arco(surf)
         tr = self.tiro
-        bx, by, br = CX, 650, 26
-        if tr:
+        bx, by, br, giro = CX, 650, 26, 0.0
+        if tr and self.fase != "carrera":
             k = min(1.0, tr["t"] / 0.55)
             tx, ty = self._punto(tr["u"], tr["v"])
             if tr["res"] == "atajada":
-                tx, ty = CX + tr["adivina"] * 150, ty
+                tx = CX + tr["adivina"] * 150
             bx = CX + (tx - CX) * k
             by = 650 + (ty - 650) * k - math.sin(math.pi * k) * 70
-            br = 26 - 14 * k
-            if self.fase == "resultado" and tr["res"] == "atajada":
-                bx += self.ft * 260 * (1 if tr["adivina"] >= 0 else -1)
-                by += self.ft * 200
-        elif self.fase in ("direccion", "altura"):
+            br, giro = 26 - 14 * k, tr["t"] * 30
+            if self.fase == "resultado":
+                if tr["res"] == "atajada":
+                    bx += self.ft * 260 * (1 if tr["adivina"] >= 0 else -1)
+                    by += self.ft * 200
+                elif tr["res"] == "poste":
+                    bx -= self.ft * 160 * (1 if tr["u"] > 0 else -1)
+                    by += self.ft * 120
+                elif tr["res"] == "gol" and self.ft < 0.6:
+                    for i in range(3):
+                        r = 10 + (self.ft * 80 + i * 14) % 50
+                        pygame.draw.ellipse(surf, (245, 245, 245), (tx - r, ty - r * 0.7, 2 * r, 1.4 * r), 2)
+        detras = tr and self.fase == "resultado" and tr["res"] == "gol"
+        if detras:
+            self._pelota(surf, bx, by, br, giro)
+        self._arquero(surf)
+        _palos(surf)
+        if self.fase in ("direccion", "altura"):
             x, y = self._punto(self.u, self.v)
             col = ORO if self.fase == "direccion" else (255, 120, 90)
             pygame.draw.circle(surf, col, (int(x), int(y)), 22, 4)
@@ -210,12 +285,22 @@ class Penales(Minijuego):
             if self.fase == "altura":
                 pygame.draw.line(surf, (255, 255, 255), (x, GY0 - 30), (x, GY1), 1)
         chais = sp.chais["espalda"]
-        img = a_alto(caminando(chais, self.ft) if self.fase == "vuelo" and self.ft < 0.25 else chais[0], 240)
-        surf.blit(img, img.get_rect(midbottom=(CX - 110, S.HEIGHT + 30)))
-        pygame.draw.ellipse(surf, (40, 70, 30), (bx - br, by + br * 0.6, 2 * br, br * 0.6))
-        pygame.draw.circle(surf, (250, 250, 250), (int(bx), int(by)), int(br))
-        pygame.draw.circle(surf, (30, 30, 30), (int(bx), int(by)), int(br * 0.45))
-        pygame.draw.circle(surf, (30, 30, 30), (int(bx), int(by)), int(br), 2)
+        cx, cy, img = CX - 110, S.HEIGHT + 30, chais[0]
+        if self.fase == "carrera":
+            k = self.ft / CORRIDA
+            cx, cy, img = CX - 240 + 150 * k, S.HEIGHT + 50 - 20 * k, caminando(chais, self.ft, 14)
+        elif self.fase == "vuelo" and self.ft < 0.2:
+            cx, cy, img = CX - 90, S.HEIGHT + 22, chais[1]
+        elif self.fase == "resultado" and tr["res"] == "gol":
+            img = sp.chais_celebra[(0, 1, 0, 2)[int(self.ft * 7) % 4]]
+            cy -= abs(math.sin(self.ft * 9)) * 16
+        img = a_alto(img, 240)
+        surf.blit(img, img.get_rect(midbottom=(cx, cy)))
+        if not detras:
+            self._pelota(surf, bx, by, br, giro)
+        for x, y, _, col, _ in self.papelitos:
+            if y > 88:
+                pygame.draw.rect(surf, col, (int(x), int(y), 6, 4))
         metidos = sum(self.goles)
         self.cabecera(surf, f"Mete {NECESITA} de {TIROS}: ESPACIO fija la dirección y luego la altura. Al ángulo no llega.")
         for i in range(TIROS):
