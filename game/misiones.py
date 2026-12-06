@@ -14,7 +14,7 @@ from . import ui
 from .engine3d import blit_billboard, draw_shadow
 from .entities import Entity
 from .minijuegos import Encuesta, Penales
-from .sprites import vista
+from .sprites import a_alto, vista
 from .world import ROUTE
 
 BRYAN_POS = (1188, 960)          # al costado de la cancha de pasto
@@ -47,6 +47,7 @@ class Misiones:
         self.escudo = 0                   # el rector ignora al próximo monstruo
         self.camino_i = 0
         self.charla_t = 2.0
+        self.cutin = 0.0                  # «¡Bryan al rescate!» en pantalla
 
     @property
     def completas(self):
@@ -148,6 +149,7 @@ class Misiones:
         if self.bryan_estado == "ayuda":
             self._ayudar(dt)
         self._update_pelotas(dt)
+        self.cutin = max(0.0, self.cutin - dt)
 
     def _caminar_tesista(self, dt):
         t = self.tesista
@@ -202,8 +204,9 @@ class Misiones:
             x, y = play.world.nearest_free(p.x - 60, p.y + 50)
             self.ayuda = NPC(x, y, "bryan")
             self.ayuda.say(play.rnd.choice(C.BRYAN_LLEGA), "curado", 1.8)
-            self.bryan_vis, self.patada = BRYAN_DURA, 0.3
+            self.bryan_vis, self.patada, self.cutin = BRYAN_DURA, 0.5, 1.8
             play.effects.append({"type": "wave", "x": x, "y": y, "t": 0.0})
+            play.audio.play("pickup")
 
     def _update_pelotas(self, dt):
         play = self.play
@@ -215,9 +218,12 @@ class Misiones:
                 b[4] = 0
                 continue
             for m in play.monsters:
-                if m.contacto(b[0], b[1])[0] < m.alcance(8):
-                    m.hit(S.PLANCHA_DAMAGE)
-                    play.float_text(m.x, m.y, m.height, f"-{S.PLANCHA_DAMAGE}", (255, 255, 255))
+                if m.contacto(b[0], b[1])[0] < m.alcance(10):
+                    m.hit(S.PLANCHA_DAMAGE, stun=0.5)
+                    v = math.hypot(b[2], b[3]) or 1
+                    if not m.tiger:
+                        m.x, m.y = play.world.move(m.x, m.y, b[2] / v * 22, b[3] / v * 22, m.radius)
+                    play.float_text(m.x, m.y, m.height + 12, "¡PELOTAZO!", (255, 220, 90))
                     play.audio.play("hit")
                     b[4] = 0
                     break
@@ -244,16 +250,21 @@ class Misiones:
         blit_billboard(surf, cam, img, n.x, n.y, 0, n.height, cache=True)
 
     @staticmethod
-    def _bola(surf, cam, x, y, z):
+    def _bola(surf, cam, x, y, z, radio=5):
         p = cam.project(x, y, z)
         if p and cam.on_screen(p[0], p[1]):
-            r = max(2, int(5 * p[2]))
+            r = max(2, int(radio * p[2]))
             pygame.draw.circle(surf, (250, 250, 250), (int(p[0]), int(p[1])), r)
             pygame.draw.circle(surf, (40, 40, 40), (int(p[0]), int(p[1])), r, 1)
 
     def _draw_pelota(self, surf, cam, b):
-        draw_shadow(surf, cam, b[0], b[1], 4)
-        self._bola(surf, cam, b[0], b[1], 6)
+        v = math.hypot(b[2], b[3]) or 1
+        for i in (3, 2, 1):                       # estela
+            p = cam.project(b[0] - b[2] / v * 9 * i, b[1] - b[3] / v * 9 * i, 8)
+            if p and cam.on_screen(p[0], p[1]):
+                pygame.draw.circle(surf, (255, 240, 190), (int(p[0]), int(p[1])), max(1, int((5 - i) * p[2])))
+        draw_shadow(surf, cam, b[0], b[1], 5)
+        self._bola(surf, cam, b[0], b[1], 8, 7)
 
     def _draw_dominada(self, surf, cam):
         b = self.bryan
@@ -275,18 +286,25 @@ class Misiones:
             if n.speech:
                 ui.bubble(surf, play.fonts, n.speech[0], pr[0], pr[1] - 4, n.speech[1], 13)
             elif mision:
-                self._signo(surf, pr[0], pr[1] - 26 - 6 * abs(math.sin(play.time * 4)))
+                ui.signo(surf, play.fonts, pr[0], pr[1] - 26 - 6 * abs(math.sin(play.time * 4)), play.time)
 
-    def _signo(self, surf, x, y):
-        """Globo amarillo con «!» que late: hay una misión aquí."""
-        t = self.play.time
-        r = int(17 + 2 * math.sin(t * 6))
-        x, y = int(x), int(y)
-        halo = pygame.Surface((2 * r + 24, 2 * r + 24), pygame.SRCALPHA)
-        pygame.draw.circle(halo, (255, 214, 70, int(60 + 40 * math.sin(t * 6))), (r + 12, r + 12), r + 10)
-        surf.blit(halo, (x - r - 12, y - r - 12))
-        pygame.draw.polygon(surf, (60, 36, 10), [(x - 8, y + r - 4), (x + 8, y + r - 4), (x, y + r + 12)])
-        pygame.draw.polygon(surf, (255, 214, 70), [(x - 5, y + r - 4), (x + 5, y + r - 4), (x, y + r + 8)])
-        pygame.draw.circle(surf, (255, 214, 70), (x, y), r)
-        pygame.draw.circle(surf, (60, 36, 10), (x, y), r, 3)
-        ui.text(surf, self.play.fonts, "!", (x, y + 1), 30, (70, 36, 10), True, "center", shadow=False)
+    def draw_hud(self, surf):
+        """Aviso grande cuando llega Bryan y cuánto le queda ayudando."""
+        if not self.ayuda:
+            return
+        play, f = self.play, self.play.app.fonts_menu
+        if self.cutin > 0:
+            k = min(1.0, (1.8 - self.cutin) / 0.25) * min(1.0, self.cutin / 0.25)
+            caja = pygame.Rect(int(-380 + 392 * k), 370, 370, 120)
+            ui.panel(surf, caja, color=(150, 20, 36), alpha=235, border=(255, 214, 70), radius=14)
+            cuadros = play.sprites.voz("bryan")
+            img = a_alto(cuadros[int(play.time * 10) % 2][1], 150)
+            surf.blit(img, img.get_rect(midbottom=(caja.x + 62, caja.bottom - 2)))
+            ui.text(surf, f, "¡BRYAN H.", (caja.x + 124, caja.y + 22), 36, (255, 240, 210), True)
+            ui.text(surf, f, "AL RESCATE!", (caja.x + 124, caja.y + 64), 30, (255, 214, 70), True)
+            return
+        caja = pygame.Rect(12, 400, 230, 46)
+        ui.panel(surf, caja, color=(60, 16, 26), alpha=220, border=(255, 214, 70), radius=10)
+        ui.text(surf, f, "Bryan te cubre", (caja.x + 14, caja.y + 4), 18, (255, 240, 210), True)
+        ui.bar(surf, pygame.Rect(caja.x + 14, caja.y + 30, caja.w - 28, 8), self.bryan_vis / BRYAN_DURA,
+               (255, 214, 70))

@@ -842,6 +842,8 @@ REPARTO["tesista"] = dict(piel=(240, 200, 170), pelo=(70, 40, 30), peinado="larg
 for _pose in ("arquero", "celebra", "lamenta"):
     REPARTO["bryan_" + _pose] = dict(REPARTO["bryan"], pose=_pose)
 REPARTO["chais_celebra"] = dict(REPARTO["chais"], pose="celebra")
+for _pose in ("celebra", "lamenta"):
+    REPARTO["tesista_" + _pose] = dict(REPARTO["tesista"], pose=_pose, planchas=False)
 REPARTO.update({f"estudiante_{v:02d}_celebra": dict(estudiante(v), pose="celebra") for v in range(12)})
 
 # en los parques: sentados con laptop o leyendo (solo se usa la vista de frente)

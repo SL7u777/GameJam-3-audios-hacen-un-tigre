@@ -1,4 +1,6 @@
 """Utilidades de interfaz: fuentes, globos de diálogo, paneles y texto."""
+import math
+
 import pygame
 
 from . import settings as S
@@ -113,3 +115,17 @@ def cjk_font(size):
             except Exception:  # pragma: no cover
                 continue
     return None
+
+
+def signo(surf, fonts, x, y, t, texto="!", color=(255, 214, 70), tinta=(70, 36, 10)):
+    """Globo que late sobre un personaje: «!» misión, «?» secreto."""
+    r = int(17 + 2 * math.sin(t * 6))
+    x, y = int(x), int(y)
+    halo = pygame.Surface((2 * r + 24, 2 * r + 24), pygame.SRCALPHA)
+    pygame.draw.circle(halo, (*color, int(60 + 40 * math.sin(t * 6))), (r + 12, r + 12), r + 10)
+    surf.blit(halo, (x - r - 12, y - r - 12))
+    pygame.draw.polygon(surf, tinta, [(x - 8, y + r - 4), (x + 8, y + r - 4), (x, y + r + 12)])
+    pygame.draw.polygon(surf, color, [(x - 5, y + r - 4), (x + 5, y + r - 4), (x, y + r + 8)])
+    pygame.draw.circle(surf, color, (x, y), r)
+    pygame.draw.circle(surf, tinta, (x, y), r, 3)
+    text(surf, fonts, texto, (x, y + 1), 30, tinta, True, "center", shadow=False)

@@ -1021,6 +1021,7 @@ class PlayScene:
         draw_hud(surf, self, self.fonts)
         self._draw_flechas_borde(surf)
         self.avisos.draw(surf, self.cam, self.player)
+        self.misiones.draw_hud(surf)
         if self.interact and not self.dialogo:
             w = max(380, self.fonts.get(19, True).size(f"[E] {self.interact[0]}")[0] + 40)
             ui.panel(surf, (S.WIDTH // 2 - w // 2, S.HEIGHT - 110, w, 40), border=S.AMARILLO)

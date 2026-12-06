@@ -1097,7 +1097,8 @@ def test_encuesta_de_la_tesista_baja_el_contador_y_final_verdadero():
     play.do_interact()
     _charlar(play)
     mj = play.minijuego
-    for _ in range(12):
+    assert len(mj.cartas) == 7
+    for _ in range(7):
         mj.elegir(mj.cartas[mj.i][1])
         for _ in range(40):
             play.update(1 / 60)
@@ -1122,3 +1123,16 @@ def test_encuesta_mal_clasificada_se_pierde_y_se_puede_reintentar():
     for _ in range(200):
         play.update(1 / 60)
     assert res == [False] and play.minijuego is None
+
+
+def test_penal_bryan_ataja_solo_si_adivina_lado_y_altura():
+    from game.minijuegos import Penales
+    play = _empty_play()
+    mj = Penales(play, lambda g: None)
+    res = set()
+    for _ in range(200):
+        mj.patear(-0.6, 0.2)
+        t = mj.tiro
+        assert (t["res"] == "atajada") == (t["adivina"] == -1 and not t["salta"])
+        res.add(t["res"])
+    assert res == {"gol", "atajada"}

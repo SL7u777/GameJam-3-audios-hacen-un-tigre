@@ -59,6 +59,7 @@ class Minijuego:
 # ----------------------------------------------------------------------------
 CX, GX, GY0, GY1 = S.WIDTH // 2, 260, 250, 452      # centro, medio ancho del arco, travesaño y suelo
 TIROS, NECESITA = 5, 3
+MITAD = 0.5                     # arriba / abajo
 
 
 def _fondo_penales():
@@ -137,16 +138,18 @@ class Penales(Minijuego):
         """u: -1.2 (izquierda) a 1.2; v: 0 (al ras) a 1.25. Fuera de [-1, 1] x [0, 1] no entra."""
         rnd = self.play.rnd
         zona = -1 if u < -0.33 else 1 if u > 0.33 else 0
-        adivina = zona if rnd.random() < 0.42 else rnd.choice((-1, 0, 1))
+        arriba = v > MITAD
+        adivina = zona if rnd.random() < 0.45 else rnd.choice((-1, 0, 1))
+        salta = arriba if rnd.random() < 0.55 else not arriba      # Bryan se tira arriba o abajo
         if abs(u) > 1.03 or v > 1.03:
             res = "afuera" if abs(u) > 1.03 else "encima"
         elif abs(u) > 0.96 or v > 0.96:
             res = "poste"
-        elif adivina == zona and not (abs(u) > 0.75 and v > 0.72) and not (zona == 0 and v > 0.85):
+        elif adivina == zona and (salta == arriba or (zona == 0 and v < 0.3)) and not (abs(u) > 0.75 and v > 0.72):
             res = "atajada"
         else:
             res = "gol"
-        self.tiro = {"u": u, "v": v, "res": res, "adivina": adivina, "zona": zona, "t": 0.0}
+        self.tiro = {"u": u, "v": v, "res": res, "adivina": adivina, "zona": zona, "salta": salta, "t": 0.0}
         self.fase, self.ft = "carrera", 0.0
 
     def update(self, dt):
@@ -221,8 +224,13 @@ class Penales(Minijuego):
             lejos = 170 if tr["res"] == "atajada" or z != tr["zona"] else 110
             if self.fase == "vuelo" or self.ft < 0.35:
                 k = min(1.0, (tr["t"] if self.fase == "vuelo" else 0.55) / 0.4)
-                x, ang, img = CX + z * lejos * k, -z * 70 * k, poses["arquero"][2]
-                dy = math.sin(min(1.0, k) * math.pi) * 30 if z else 0
+                alto_salto = (GY1 - GY0) * 0.24 if tr["salta"] else 0
+                if z:
+                    x, ang = CX + z * lejos * k, -z * (62 if tr["salta"] else 86) * k
+                    dy = alto_salto * math.sin(min(1.0, k) * math.pi / 2)
+                else:
+                    x, dy = CX, alto_salto * math.sin(min(1.0, k) * math.pi / 2)
+                img = poses["arquero"][2 if tr["salta"] else 1]
             else:
                 x = CX + z * lejos
                 if tr["res"] == "gol":
@@ -284,6 +292,11 @@ class Penales(Minijuego):
             pygame.draw.line(surf, col, (x, y - 30), (x, y + 30), 3)
             if self.fase == "altura":
                 pygame.draw.line(surf, (255, 255, 255), (x, GY0 - 30), (x, GY1), 1)
+                ym = self._punto(0, MITAD)[1]
+                for xx in range(CX - GX + 8, CX + GX - 8, 24):
+                    pygame.draw.line(surf, (255, 236, 160), (xx, ym), (xx + 12, ym), 2)
+                ui.text(surf, f, "ARRIBA", (CX + GX + 16, ym - 28), 18, (255, 236, 160), True, "midleft")
+                ui.text(surf, f, "ABAJO", (CX + GX + 16, ym + 28), 18, (255, 236, 160), True, "midleft")
         chais = sp.chais["espalda"]
         cx, cy, img = CX - 110, S.HEIGHT + 30, chais[0]
         if self.fase == "carrera":
@@ -302,7 +315,7 @@ class Penales(Minijuego):
             if y > 88:
                 pygame.draw.rect(surf, col, (int(x), int(y), 6, 4))
         metidos = sum(self.goles)
-        self.cabecera(surf, f"Mete {NECESITA} de {TIROS}: ESPACIO fija la dirección y luego la altura. Al ángulo no llega.")
+        self.cabecera(surf, f"Mete {NECESITA} de {TIROS}: ESPACIO fija la dirección y luego la altura. Bryan se tira arriba o abajo: engáñalo.")
         for i in range(TIROS):
             c = (90, 84, 96) if i >= self.n else VERDE if self.goles[i] else ROJO
             pygame.draw.circle(surf, c, (CX - 2 * 40 + i * 40, 112), 14)
@@ -323,7 +336,9 @@ class Penales(Minijuego):
 # ----------------------------------------------------------------------------
 # Encuesta de la tesis
 # ----------------------------------------------------------------------------
-TARJETAS, MAX_ERRORES = 12, 3
+TARJETAS, MAX_ERRORES = 7, 2
+BIEN = ("¡Eso!", "¡Bien ahí!", "¡Exacto!", "¡Esa es!")
+MAL = ("¡Nooo!", "Ay, no...", "¡Esa no era!", "¡Uy!")
 CARTA = pygame.Rect(0, 0, 440, 190)
 CARTA.center = (CX, 360)
 CAJONES = (pygame.Rect(60, 250, 300, 230), pygame.Rect(S.WIDTH - 360, 250, 300, 230))
@@ -335,13 +350,16 @@ class Encuesta(Minijuego):
     def __init__(self, play, al_terminar):
         super().__init__(play, al_terminar)
         rnd = play.rnd
-        reales = rnd.sample(C.ENCUESTA_REALES, TARJETAS // 2)
-        spam = rnd.sample(C.ENCUESTA_SPAM, TARJETAS // 2)
+        n_reales = rnd.choice((TARJETAS // 2, TARJETAS - TARJETAS // 2))
+        reales = rnd.sample(C.ENCUESTA_REALES, n_reales)
+        spam = rnd.sample(C.ENCUESTA_SPAM, TARJETAS - n_reales)
         self.cartas = [(t, True) for t in reales] + [(t, False) for t in spam]
         rnd.shuffle(self.cartas)
         self.i, self.errores, self.bien = 0, 0, 0
         self.ct = 0.0                   # tiempo de la carta actual
         self.vuela = None               # (lado, acertó, t, texto)
+        self.reaccion = None            # (acertó, t, frase)
+        self.chispas = []               # [x, y, vx, vy, vida]
 
     @property
     def limite(self):
@@ -353,12 +371,18 @@ class Encuesta(Minijuego):
         texto, es_real = self.cartas[self.i]
         ok = real == es_real
         self.vuela = (0 if real else 1, ok, 0.0, texto)
-        self._contar(ok)
+        self._contar(ok, 0 if real else 1)
 
-    def _contar(self, ok):
+    def _contar(self, ok, lado=None):
+        rnd = self.play.rnd
+        self.reaccion = (ok, 0.0, rnd.choice(BIEN if ok else MAL))
         if ok:
             self.bien += 1
             self.play.audio.play("cure")
+            cx, cy = CAJONES[lado].center if lado is not None else (CX, 360)
+            for _ in range(18):
+                a, v = rnd.uniform(0, 6.3), rnd.uniform(120, 260)
+                self.chispas.append([cx, cy, math.cos(a) * v, math.sin(a) * v, 0.6])
         else:
             self.errores += 1
             self.play.audio.play("hurt")
@@ -371,6 +395,15 @@ class Encuesta(Minijuego):
 
     def update(self, dt):
         super().update(dt)
+        if self.reaccion:
+            ok, t, frase = self.reaccion
+            self.reaccion = (ok, t + dt, frase) if t + dt < 1.0 else None
+        for c in self.chispas:
+            c[0] += c[2] * dt
+            c[1] += c[3] * dt
+            c[3] += 300 * dt
+            c[4] -= dt
+        self.chispas = [c for c in self.chispas if c[4] > 0]
         if self.vuela:
             lado, ok, t, texto = self.vuela
             self.vuela = (lado, ok, t + dt, texto) if t + dt < 0.6 else None
@@ -413,20 +446,40 @@ class Encuesta(Minijuego):
             ui.text(surf, f, nombre, (r.centerx, r.centery - 18), 48, col, True, "center")
             ui.text(surf, f, ("tecla A o izquierda" if k == 0 else "tecla D o derecha"), (r.centerx, r.centery + 34), 20,
                     (230, 224, 216), False, "center")
-        tes = a_alto(sp.tesista["frente"][0], 150)
-        surf.blit(tes, tes.get_rect(midbottom=(CX, S.HEIGHT - 20)))
+        reac = self.reaccion
+        img, dy = sp.tesista["frente"][0], math.sin(self.t * 2) * 2
+        if reac and reac[0]:
+            img = sp.tesista_pose["celebra"][(0, 1, 0, 2)[int(reac[1] * 8) % 4]]
+            dy = abs(math.sin(reac[1] * 10)) * 16
+        elif reac:
+            img = sp.tesista_pose["lamenta"][0]
+            dy = math.sin(reac[1] * 30) * 3
+        tes = a_alto(img, 190)
+        surf.blit(tes, tes.get_rect(midbottom=(CX, S.HEIGHT - 6 - dy)))
+        if reac:
+            ui.bubble(surf, self.play.fonts, reac[2], CX + 130, S.HEIGHT - 150, "curado" if reac[0] else "rumor", 18)
+        for x, y, _, _, vida in self.chispas:
+            pygame.draw.circle(surf, (255, 236, 140) if vida > 0.3 else VERDE, (int(x), int(y)), 4)
+        if reac and not reac[0] and reac[1] < 0.35:
+            borde = pygame.Surface((S.WIDTH, S.HEIGHT), pygame.SRCALPHA)
+            pygame.draw.rect(borde, (230, 50, 50, int(160 * (1 - reac[1] / 0.35))), borde.get_rect(), 14)
+            surf.blit(borde, (0, 0))
         if self.vuela:
             lado, ok, t, texto = self.vuela
             k = min(1.0, t / 0.3)
             r = CARTA.copy()
-            if lado is None:
-                r.y += int(300 * k)
-            else:
+            msg = "¡Bien!" if ok else ("¡Se acabó el tiempo!" if lado is None else "¡No era así!")
+            if ok:
                 r.center = (CX + (CAJONES[lado].centerx - CX) * k, CARTA.centery + 20 * k)
                 r.inflate_ip(-int(260 * k), -int(110 * k))
+            elif t < 0.25:                               # la equivocada tiembla y luego se cae
+                r.x += int(math.sin(t * 70) * 12)
+                k = 0
+            else:
+                k = min(1.0, (t - 0.25) / 0.3)
+                r.y += int(300 * k)
             if k < 1:
                 self._carta(surf, r, texto, self.i)
-            msg = "¡Bien!" if ok else ("¡Se acabó el tiempo!" if lado is None else "¡No era así!")
             ui.text(surf, f, msg, (CX, 220), 30, VERDE if ok else ROJO, True, "center")
         elif self.fin is None and self.i < TARJETAS:
             self._carta(surf, CARTA, self.cartas[self.i][0], self.i + 1)

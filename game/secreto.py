@@ -122,3 +122,7 @@ class Secreto:
                 ui.bubble(surf, self.play.fonts, s.speech[0], pr[0], pr[1] - 14, s.speech[1], 13)
             if cerca_nombres and s is self.alumnos[0]:       # solo Rydel, para no llamar la atención
                 ui.text(surf, self.play.fonts, s.nombre, (pr[0], pr[1] - 2), 12, (255, 255, 255), True, "midbottom")
+            if s is self.alumnos[0] and self.estado == "nervioso" and self.cerca(500) and not s.speech:
+                t = self.play.time
+                ui.signo(surf, self.play.fonts, pr[0], pr[1] - 40 - 6 * abs(math.sin(t * 4)), t, "?",
+                         (196, 150, 255), (50, 20, 80))
