@@ -487,7 +487,10 @@ def draw_hill(surf, cam, x0, y0, x1, y1, h, color):
     draw_poly(surf, cam, [(x0, y1, 0), (x1, y1, 0), ridge_b], shade(color, 0.9), line)
 
 
-def blit_billboard(surf, cam, image, x, y, z=0.0, world_h=None, anchor="bottom"):
+_ESCALADOS = {}          # sprites ya escalados: evita reescalar lo mismo cada cuadro
+
+
+def blit_billboard(surf, cam, image, x, y, z=0.0, world_h=None, anchor="bottom", cache=False):
     """Dibuja un sprite parado en (x, y, z) escalado por la perspectiva.
 
     world_h: alto del sprite en unidades del mundo.
@@ -502,7 +505,15 @@ def blit_billboard(surf, cam, image, x, y, z=0.0, world_h=None, anchor="bottom")
     wpx = max(2, int(image.get_width() * hpx / image.get_height()))
     if not cam.on_screen(sx, sy, max(wpx, hpx)):
         return None
-    img = pygame.transform.scale(image, (wpx, hpx))
+    if cache:                                # solo para sprites fijos (no imágenes temporales)
+        clave = (image, wpx, hpx)
+        img = _ESCALADOS.get(clave)
+        if img is None:
+            if len(_ESCALADOS) > 1500:
+                _ESCALADOS.clear()
+            img = _ESCALADOS[clave] = pygame.transform.scale(image, (wpx, hpx))
+    else:
+        img = pygame.transform.scale(image, (wpx, hpx))
     rect = img.get_rect()
     if anchor == "bottom":
         rect.midbottom = (int(sx), int(sy))

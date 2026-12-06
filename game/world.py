@@ -132,9 +132,68 @@ GRASS = [
     (160, 1580, 430, 1660), (845, 1410, 1060, 1820), (300, 2120, 680, 2230),
     (850, 2120, 990, 2420), (1010, 3420, 1240, 3480), (1360, 3420, 1590, 3480),
     (1010, 3590, 1590, 3680), (300, 3330, 880, 3480),
+    # parques
+    (160, 1170, 560, 1290), (300, 1895, 590, 1990), (1090, 1700, 1240, 1990), (160, 2450, 690, 2555),
+    (1080, 2770, 1235, 2930), (1390, 1450, 1530, 1900), (1390, 600, 1530, 1000),
 ]
 HILLS = [(1560, -200, 1950, 900, 300), (1540, 850, 1950, 2000, 360),
          (1560, 1950, 1950, 3100, 320), (1590, 3050, 1950, 4000, 260)]
+
+# alto en el mundo, radio y altura de la sombra, ¿crece en primera persona?
+DECO = {"arbol_0": (70, 22, 45, True), "arbol_1": (70, 20, 45, True), "arbol_2": (74, 27, 45, True),
+        "arbol_3": (76, 23, 50, True), "palmera": (85, 18, 80, True), "arbusto": (20, 11, 8, False),
+        "flores": (19, 11, 8, False)}
+
+
+def _parques(buildings):
+    """Árboles, arbustos y flores repartidos en jardines y veredas sin tapar pistas, canchas ni objetivos."""
+    from .canchas import CANCHAS
+    rnd = random.Random(21)
+    puestos = [(x, y) for x, y in TREE_POSITIONS + PALM_POSITIONS]
+    evitar = list(POI.values()) + HEYFIT_SPOTS + PLANCHA_SPOTS + BUS_STOP_POINTS + [GOAL, START]
+    cajas = [(b.x0 - 30, b.y0 - 30, b.x1 + 30, b.y1 + 45) for b in buildings]
+    cajas += [(x0 - 22, y0 - 22, x1 + 22, y1 + 22) for x0, y0, x1, y1 in ROADS]
+    cajas += [(x0 - 40, y0 - 40, x1 + 40, y1 + 40) for x0, y0, x1, y1, *_ in CANCHAS]
+    cajas += [(230, 560, 660, 1160), (990, 3400, 1610, 3600)]       # estadio y plaza del Rectorado
+
+    def libre(x, y, sep):
+        if not (160 < x < 1530 and 130 < y < 3670):
+            return False
+        if any(x0 < x < x1 and y0 < y < y1 for x0, y0, x1, y1 in cajas):
+            return False
+        if any(math.hypot(x - a, y - b) < 70 for a, b in evitar):
+            return False
+        return all(math.hypot(x - a, y - b) >= sep for a, b in puestos)
+
+    out = []
+
+    def poner(x, y, nombre, sep):
+        if libre(x, y, sep):
+            puestos.append((x, y))
+            out.append((x, y, nombre))
+
+    arboles = ("arbol_0", "arbol_0", "arbol_2", "arbol_2", "arbol_3", "arbol_1")
+    for g in GRASS:
+        x0, y0, x1, y1 = min(g[0], g[2]), min(g[1], g[3]), max(g[0], g[2]), max(g[1], g[3])
+        borde = [(x, y) for x in range(x0 + 22, x1 - 10, 62) for y in (y0 + 20, y1 - 16)]
+        borde += [(x, y) for y in range(y0 + 70, y1 - 50, 62) for x in (x0 + 18, x1 - 18)]
+        for x, y in borde:
+            if rnd.random() < 0.7:
+                poner(x + rnd.uniform(-8, 8), y + rnd.uniform(-6, 6), rnd.choice(arboles), 52)
+        for _ in range(int((x1 - x0) * (y1 - y0) / 9000)):
+            poner(rnd.uniform(x0 + 30, x1 - 30), rnd.uniform(y0 + 30, y1 - 30), rnd.choice(arboles), 60)
+        for _ in range(int((x1 - x0 + y1 - y0) / 45)):
+            lado = rnd.random()
+            x = rnd.uniform(x0 + 10, x1 - 10) if lado < 0.5 else rnd.choice((x0 + 9, x1 - 9))
+            y = rnd.choice((y0 + 9, y1 - 7)) if lado < 0.5 else rnd.uniform(y0 + 10, y1 - 10)
+            poner(x, y, rnd.choice(("arbusto", "arbusto", "flores")), 24)
+    for x in (688, 832, 1228, 1372):                       # alamedas a los costados de las pistas
+        for y in range(520, 3000, 95):
+            poner(x + rnd.uniform(-5, 5), y + rnd.uniform(-10, 10), rnd.choice(arboles[:4]), 60)
+    for _ in range(140):                                   # sueltos en los terrales
+        poner(rnd.uniform(170, 1520), rnd.uniform(140, 3660), rnd.choice(arboles + ("arbusto",)), 95)
+    return out
+
 
 LABEL_ZONES = [
     ("Estadio UNI", (445, 860)),
@@ -183,6 +242,9 @@ class World:
         for b in self.buildings:
             b.color = _vivo(b.color)
         self.solids = [b for b in self.buildings if b.solid]
+        self.jugador = None                # dónde está Chais: los árboles que lo tapan se aclaran
+        self.deco = [(x, y, ("arbol_0", "arbol_1")[(int(x) // 7) % 2]) for x, y in TREE_POSITIONS]
+        self.deco += [(x, y, "palmera") for x, y in PALM_POSITIONS] + _parques(self.buildings)
         self.fonts = fonts
         self._text_cache = {}
         rnd = random.Random(7)
@@ -265,7 +327,7 @@ class World:
                 cajas += [(x - r, y - r, x + r, y + r, b.h + z0, b.h + z0 + hh) for x, y, r, z0, hh in az["tanques"]]
         cajas += self.ciudad.sombras()
         cajas += [(x - 1.5, y - 1.5, x + 1.5, y + 1.5, 0, 92) for x, y, _, _ in self.postes]
-        copas = [(x, y, 22, 45) for x, y in TREE_POSITIONS] + [(x, y, 18, 80) for x, y in PALM_POSITIONS]
+        copas = [(x, y, DECO[n][1], DECO[n][2]) for x, y, n in self.deco]
         return cajas, copas
 
     def update(self, dt):
@@ -308,13 +370,14 @@ class World:
                 continue
             px, py = (min(max(cam.x, b.x0), b.x1), min(max(cam.y, b.y0), b.y1)) if cam.fp else (b.x0, b.y1)
             out.append((px, py, (b.x0, b.y0, b.x1, b.y1), lambda s, c, b=b: self.draw_building(s, c, b)))
-        for (x, y) in TREE_POSITIONS:
+        jx, jy = self.jugador or focus
+        for (x, y, nombre) in self.deco:
             if abs(x - fx) < R and -R < y - fy < R * 0.8:
-                img = sprites.trees[(int(x) // 7) % 2]
-                out.append((x, y, lambda s, c, x=x, y=y, img=img: self._billboard(s, c, img, x, y, 70)))
-        for (x, y) in PALM_POSITIONS:
-            if abs(x - fx) < R and -R < y - fy < R * 0.8:
-                out.append((x, y, lambda s, c, x=x, y=y: self._billboard(s, c, sprites.palm, x, y, 85)))
+                h, _, _, crece = DECO[nombre]
+                tapa = not cam.fp and crece and 0 < y - jy < 100 and abs(x - jx) < 48
+                img = self._translucido(sprites.deco[nombre]) if tapa else sprites.deco[nombre]
+                out.append((x, y, lambda s, c, x=x, y=y, img=img, h=h, k=crece:
+                            self._billboard(s, c, img, x, y, h * (c.zk if k else 1))))
         for poste in self.postes:
             x, y = poste[0], poste[1]
             if abs(x - fx) < R and -R < y - fy < R * 0.8:
@@ -365,9 +428,18 @@ class World:
         xs, ys = [p[0] for p in pts], [p[1] for p in pts]
         return max(xs) > -10 and min(xs) < cam.w + 10 and max(ys) > -10 and min(ys) < cam.h + 10
 
+    def _translucido(self, img):
+        """Versión semitransparente del árbol que tapa a Chais."""
+        cache = self.__dict__.setdefault("_trans", {})
+        if img not in cache:
+            t = img.copy()
+            t.fill((255, 255, 255, 110), special_flags=pygame.BLEND_RGBA_MULT)
+            cache[img] = t
+        return cache[img]
+
     def _billboard(self, surf, cam, img, x, y, h):
         from .engine3d import blit_billboard
-        blit_billboard(surf, cam, img, x, y, 0, h * cam.zk)
+        blit_billboard(surf, cam, img, x, y, 0, h, cache=True)
 
     def _draw_car(self, surf, cam, car):
         dibujar_auto(surf, cam, car["x"], car["y"], math.pi / 2 if car["v"] > 0 else -math.pi / 2, car["col"])

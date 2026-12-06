@@ -1006,6 +1006,7 @@ class PlayScene:
         self.eventos.draw_suelo(surf, cam)
 
         items = []
+        self.world.jugador = (self.player.x, self.player.y)
         self.world.collect_drawables(cam, focus, sp, items)
         if cam.fp:
             vis = lambda e: abs(e.x - cam.x) + abs(e.y - cam.y) < 1500
@@ -1085,17 +1086,17 @@ class PlayScene:
             self._draw_student(surf, cam, g)
             return
         draw_shadow(surf, cam, g.x, g.y, 11)
-        blit_billboard(surf, cam, g.img["frente"][0], g.x, g.y, 0, 56)
+        blit_billboard(surf, cam, g.img["frente"][0], g.x, g.y, 0, 56, cache=True)
 
     # --- piezas de dibujo --------------------------------------------------
     def _draw_npc(self, surf, cam, frames, x, y):
         draw_shadow(surf, cam, x, y, 12)
-        blit_billboard(surf, cam, frames["frente"][0], x, y, 0, 56)
+        blit_billboard(surf, cam, frames["frente"][0], x, y, 0, 56, cache=True)
 
     def _draw_student(self, surf, cam, st):
         draw_shadow(surf, cam, st.x, st.y, 10)
         img = self.sprites.students[st.variant][vista(cam, st.x, st.y, st.mira)][st.paso]
-        r = blit_billboard(surf, cam, img, st.x, st.y, 0, st.height)
+        r = blit_billboard(surf, cam, img, st.x, st.y, 0, st.height, cache=True)
         if r and st.state == BELIEVER and not st.speech:
             w = max(10, r.width)
             b = pygame.Rect(0, 0, w, int(w * 0.6))

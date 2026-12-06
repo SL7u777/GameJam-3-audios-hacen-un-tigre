@@ -217,6 +217,8 @@ class SpriteBank:
         self.sources = {k: source_doc(k) for k in SOURCE_COLORS}
         self.trees = [decoracion("arbol_0"), decoracion("arbol_1")]
         self.palm = decoracion("palmera")
+        self.deco = {n: decoracion(n) for n in ("arbol_0", "arbol_1", "arbol_2", "arbol_3", "palmera", "arbusto",
+                                                 "flores")}
 
     @staticmethod
     def flipped(img, flip):

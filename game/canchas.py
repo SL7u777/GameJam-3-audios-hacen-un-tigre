@@ -183,7 +183,7 @@ class Pichanga:
     def _draw_jugador(surf, cam, j, sprites):
         draw_shadow(surf, cam, j.x, j.y, 10)
         img = sprites.futbol[j.equipo][j.variant][vista(cam, j.x, j.y, j.mira)][j.paso]
-        blit_billboard(surf, cam, img, j.x, j.y, 0, j.height)
+        blit_billboard(surf, cam, img, j.x, j.y, 0, j.height, cache=True)
 
     def _draw_pelota(self, surf, cam):
         b = self.pelota

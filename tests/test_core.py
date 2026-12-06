@@ -933,3 +933,14 @@ def test_burrita_no_baja_contagiados_en_el_rectorado():
     play.bus.stop_i = 2
     play.eventos._burra(0.0)
     assert sum(s.state == BELIEVER for s in play.students) == 2
+
+
+def test_parques_no_tapan_pistas_canchas_ni_objetivos():
+    from game.canchas import CANCHAS
+    from game.world import HEYFIT_SPOTS, PLANCHA_SPOTS, ROADS
+    w = World(app().fonts)
+    assert len(w.deco) > 150
+    for x, y, nombre in w.deco[40:]:
+        assert not any(x0 < x < x1 and y0 < y < y1 for x0, y0, x1, y1 in ROADS)
+        assert not any(x0 < x < x1 and y0 < y < y1 for x0, y0, x1, y1, *_ in CANCHAS)
+        assert all(math.hypot(x - a, y - b) >= 70 for a, b in list(POI.values()) + HEYFIT_SPOTS + PLANCHA_SPOTS)

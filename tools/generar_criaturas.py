@@ -486,7 +486,23 @@ def copa(lz, bolas, c):
 
 
 def arbol(variante):
-    """0 = copa redonda en racimos; 1 = pino de tres pisos."""
+    """0 = copa redonda en racimos; 1 = pino de tres pisos; 2 = ficus de copa ancha; 3 = jacarandá lila."""
+    if variante == 2:
+        lz = lienzo(36, 34, 1)
+        lz.pintar(G.caja(16, 18, 20, 34, 1), (110, 80, 56), ("cil", 17, 3))
+        lz.pintar(G.caja(14, 31.5, 22, 34, 1), (110, 80, 56), ("cil", 17, 4))
+        copa(lz, ((18, 12, 10), (8, 15, 7), (28, 15, 7), (12, 7, 6.5), (24, 7, 6.5), (18, 18, 7)), (58, 138, 78))
+        return lz
+    if variante == 3:
+        lz = lienzo(30, 38, 1)
+        tronco = (104, 78, 66)
+        lz.pintar(G.caja(13, 22, 17, 38, 1), tronco, ("cil", 14, 3))
+        for x, y in G.trazo(15, 26, 8, 18):
+            lz.px(x, y, tronco)
+        copa(lz, ((15, 12, 9.5), (7, 16, 6), (23, 16, 6), (10, 7, 5.5), (20, 7, 5.5), (15, 18, 6)), (172, 132, 214))
+        for i in range(14):
+            lz.px(4 + (i * 7) % 22, 5 + (i * 5) % 15, (236, 214, 250))
+        return lz
     lz = lienzo(28, 36, 1)
     tronco = (122, 86, 58)
     lz.pintar(G.caja(12, 20, 16, 36, 1), tronco, ("cil", 13, 3))
@@ -497,6 +513,18 @@ def arbol(variante):
                       borde="abajo")
         return lz
     copa(lz, ((14, 13, 10.5), (6.5, 17, 6.2), (21.5, 17, 6.2), (9.5, 8, 6), (18.5, 8, 6), (14, 20, 6.5)), (92, 170, 84))
+    return lz
+
+
+def arbusto(flores=False):
+    lz = lienzo(24, 13, 1)
+    copa(lz, ((12, 7.5, 5.5), (6, 8.5, 4.2), (18, 8.5, 4.2), (9, 5, 3.8), (15, 5, 3.8)),
+         (76, 150, 70) if not flores else (70, 140, 66))
+    if flores:
+        for i, c in enumerate(((236, 80, 96), (250, 210, 70), (250, 250, 245), (236, 120, 190)) * 3):
+            x, y = 4 + (i * 7) % 16, 3 + (i * 3) % 8
+            lz.px(x, y, c)
+            lz.px(x + 1, y, G.tonos(c)[1])
     return lz
 
 
@@ -552,7 +580,9 @@ def main():
     pygame.image.save(hoja, os.path.join(SALIDA, "burrita.png"))
     deco = os.path.join(G.RAIZ, "assets", "decoracion")
     os.makedirs(deco, exist_ok=True)
-    for nombre, hacer in (("arbol_0", lambda: arbol(0)), ("arbol_1", lambda: arbol(1)), ("palmera", palmera)):
+    piezas = [(f"arbol_{v}", lambda v=v: arbol(v)) for v in range(4)]
+    piezas += [("palmera", palmera), ("arbusto", arbusto), ("flores", lambda: arbusto(True))]
+    for nombre, hacer in piezas:
         pygame.image.save(hacer().superficie(), os.path.join(deco, nombre + ".png"))
     print(f"{len(CRIATURAS)} hojas, la mano y la decoración en assets/")
 
