@@ -8,10 +8,9 @@ from . import content as C
 from . import settings as S
 from . import transiciones as TR
 from . import ui
-from .engine3d import Camera, ordenar_pintor
+from .guardado import clave_final
 from .secreto import VARIANTES
 from .sprites import a_alto, caminando
-from .world import World, point_on_route, route_length
 
 
 class Scene:
@@ -28,66 +27,6 @@ class Scene:
 
     def draw(self, surf):
         pass
-
-
-def draw_backdrop(surf, world, cam, t):
-    """Sobrevuelo 3D del campus a lo largo de la ruta (fondo de menús)."""
-    d = (t * 70) % route_length()
-    (x, y), _ = point_on_route(d)
-    cam.look_at(x, y)
-    surf.fill(S.SUELO)
-    world.draw_ground(surf, cam, (x, y))
-    items = []
-    world.collect_drawables(cam, (x, y), world.sprites, items)
-    ordenar_pintor(items, cam)
-    for *_, fn in items:
-        fn(surf, cam)
-    world.draw_labels(surf, cam, (x, y))
-    veil = pygame.Surface((S.WIDTH, S.HEIGHT), pygame.SRCALPHA)
-    veil.fill((25, 10, 15, 140))
-    surf.blit(veil, (0, 0))
-
-
-class TitleScene(Scene):
-    def __init__(self, app):
-        super().__init__(app)
-        self.world = World(app.fonts)
-        self.world.sprites = app.sprites
-        self.cam = Camera(S.WIDTH, S.HEIGHT)
-        self.cjk = ui.cjk_font(40)
-        app.musica.poner("titulo")
-
-    def handle_event(self, ev):
-        if ev.type == pygame.KEYDOWN:
-            if ev.key in (pygame.K_RETURN, pygame.K_SPACE, pygame.K_KP_ENTER):
-                self.app.audio.play("blip")
-                self.app.change(IntroScene(self.app))
-            elif ev.key == pygame.K_t:
-                self.app.change(TutorialScene(self.app))
-            elif ev.key == pygame.K_ESCAPE:
-                self.app.running = False
-
-    def update(self, dt):
-        super().update(dt)
-        self.world.update(dt)
-
-    def draw(self, surf):
-        draw_backdrop(surf, self.world, self.cam, self.t)
-        f = self.fonts
-        tiger = a_alto(self.app.sprites.tiger["derecha"][int(self.t * 3) % 2], 240)
-        surf.blit(tiger, tiger.get_rect(center=(S.WIDTH // 2, 210 + math.sin(self.t * 2) * 6)))
-        ui.text(surf, f, "TRES AUDIOS", (S.WIDTH // 2, 360), 64, (255, 255, 255), True, "center")
-        ui.text(surf, f, "HACEN UN TIGRE", (S.WIDTH // 2, 425), 64, (240, 140, 40), True, "center")
-        ui.text(surf, f, "Chais vs. el rumor del FEN  —  Ciudad Universitaria UNI, 2026",
-                (S.WIDTH // 2, 480), 22, (230, 220, 200), False, "center")
-        if int(self.t * 2) % 2 == 0:
-            ui.text(surf, f, "ENTER para jugar", (S.WIDTH // 2, 560), 30, S.AMARILLO, True, "center")
-        ui.text(surf, f, "T: controles     F11: pantalla completa     − / +: volumen     ESC: salir", (S.WIDTH // 2, 605), 18, (220, 220, 220), False, "center")
-        if self.cjk:
-            img = self.cjk.render("三人成虎", True, (255, 230, 200))
-            surf.blit(img, img.get_rect(bottomright=(S.WIDTH - 24, S.HEIGHT - 40)))
-        ui.text(surf, f, "Proverbio chino: «Tres personas hacen un tigre»", (S.WIDTH - 24, S.HEIGHT - 16), 15,
-                (220, 210, 200), False, "bottomright")
 
 
 class IntroScene(Scene):
@@ -315,10 +254,19 @@ class EndScene(Scene):
         "hora": "Dieron las 3:00 pm y nadie le mostró al rector las fuentes oficiales. Cerró por precaución.",
     }
 
-    def __init__(self, app, win, reason, stats, elapsed):
+    def __init__(self, app, win, reason, stats, elapsed, galeria=False):
         super().__init__(app)
         self.win, self.reason, self.stats, self.elapsed = win, reason, stats, elapsed
+        self.galeria = galeria
         app.musica.parar()
+        self.nuevo = None
+        if not galeria:
+            g = app.guardado
+            susti_antes = g.susti
+            if g.registrar_final(clave_final(win, reason, stats)):
+                self.nuevo = "¡Nuevo final desbloqueado!"
+            if g.susti and not susti_antes:
+                self.nuevo = "¡Desbloqueaste el Modo SUSTI sin piedad!"
         rnd = random.Random(int(elapsed * 1000))
         if not win and not stats.get("ayudo") and rnd.random() < 0.35:
             self.consejo = C.CONSEJO_SECRETO          # guiño al final secreto
@@ -340,7 +288,7 @@ class EndScene(Scene):
             return
         if ev.type != pygame.KEYDOWN or self.t < 0.8:
             return
-        if ev.key == pygame.K_r:
+        if ev.key == pygame.K_r and not self.galeria:
             self.salida = {"tipo": "rebobinar", "t": 0.0, "t0": min(self.t, 7.5 if self.win else 3.4)}
             self.app.audio.play("rebobinar")
         elif ev.key in (pygame.K_RETURN, pygame.K_ESCAPE, pygame.K_KP_ENTER):
@@ -366,7 +314,7 @@ class EndScene(Scene):
         if self.salida["tipo"] == "rebobinar":
             self.app.start_game(TR.Entrada("destello", 0.4))
         else:
-            self.app.go_title(TR.Entrada("iris", 0.6))
+            self.app.go_title(TR.Entrada("iris", 0.6), "finales" if self.galeria else "principal")
 
     def _retirada(self, x, lado):
         """Al rebobinar, los monstruos se van de espaldas por el costado."""
@@ -716,8 +664,10 @@ class EndScene(Scene):
         ui.text(surf, f, C.MORAL, (S.WIDTH // 2, S.HEIGHT - 95), 22, S.CHAT, True, "center")
         s = self.salida
         if not s and self.t > 0.8:
-            ui.text(surf, f, "R: jugar de nuevo     ENTER: menú", (S.WIDTH // 2, S.HEIGHT - 40), 18,
-                    (220, 220, 220), False, "center")
+            ui.text(surf, f, "ENTER: volver a Finales" if self.galeria else "R: jugar de nuevo     ENTER: menú",
+                    (S.WIDTH // 2, S.HEIGHT - 40), 18, (220, 220, 220), False, "center")
+        if self.nuevo and not s and self.t > 1.2:
+            ui.text(surf, f, self.nuevo, (S.WIDTH // 2, S.HEIGHT - 14), 16, S.AMARILLO, True, "midbottom")
         elif s and s["tipo"] == "rebobinar":
             TR.vhs(surf, f, s["t"], self.rew, TR.minutos_de(self.elapsed))
             TR.destello(surf, (s["t"] - TR.REBOBINAR) / TR.DESTELLO)

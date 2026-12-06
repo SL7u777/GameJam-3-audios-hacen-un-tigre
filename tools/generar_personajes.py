@@ -339,7 +339,7 @@ def cara(lz, p, d):
     if d == "frente":
         lz.pintar(elipse(4.6, 18.5, 1.4, 1.9), piel, capa="piel")
         lz.pintar(elipse(sim(4.6), 18.5, 1.4, 1.9), piel, capa="piel")
-        m = caja(5.6, 11, 20.4, 23, 5)
+        m = caja(4.9, 11, 21.1, 23.6, 6.5) if p.get("redonda") else caja(5.6, 11, 20.4, 23, 5)
         lz.pintar(m, piel, borde=False, capa="piel")
         der = np.zeros_like(m)
         der[:, :-1] = ~m[:, 1:]
@@ -513,9 +513,10 @@ def torso(lz, p, f, d):
             for y in range(24, 37):
                 lz.px(10, y, t[0])
         if p.get("terno"):
-            lz.pintar(poligono([(8.5, 23.5), (12, 23.5), (9.5, 30)]), BLANCO_ROPA, borde=False)
-            for y in range(25, 31):
-                lz.px(8, y, p.get("corbata", GUINDA))
+            lz.pintar(poligono([(8.5, 23.5), (12, 23.5), (9.5, 30)]), p.get("camisa", BLANCO_ROPA), borde=False)
+            if p.get("corbata", GUINDA):
+                for y in range(25, 31):
+                    lz.px(8, y, p.get("corbata", GUINDA))
         if p.get("mandil"):
             lz.pintar(caja(7.5, 27, 10.5, 45, 1), BLANCO_ROPA, borde=False)
         if p.get("mochila"):
@@ -568,7 +569,7 @@ def torso(lz, p, f, d):
         lz.px(8, 23, t[0]); lz.px(17, 23, t[0])
         if p.get("terno"):
             for x in range(10, 16):
-                lz.px(x, 22, BLANCO_ROPA)
+                lz.px(x, 22, p.get("camisa", BLANCO_ROPA))
         if p.get("capucha"):
             lz.pintar(caja(7.5, 22, 18.5, 29, 3), t[1], ("cil", 12, 7))
         if p.get("camiseta"):
@@ -597,9 +598,19 @@ def torso(lz, p, f, d):
         for x in (7, 8, 9, 16, 17, 18):
             lz.px(x, 33, t[0])
     elif p.get("terno"):
-        lz.pintar(poligono([(9.5, 23), (16.5, 23), (13, 31)]), BLANCO_ROPA, borde=False)
-        lz.pintar(poligono([(12.2, 24), (13.8, 24), (14.2, 30), (13, 32), (11.8, 30)]), p.get("corbata", GUINDA),
-                  borde=False)
+        lz.pintar(poligono([(9.5, 23), (16.5, 23), (13, 31)]), p.get("camisa", BLANCO_ROPA), borde=False)
+        if p.get("corbata", GUINDA):
+            lz.pintar(poligono([(12.2, 24), (13.8, 24), (14.2, 30), (13, 32), (11.8, 30)]),
+                      p.get("corbata", GUINDA), borde=False)
+        else:
+            lz.px(11, 23, tonos(p.get("camisa", BLANCO_ROPA))[1]); lz.px(14, 23, tonos(p.get("camisa", BLANCO_ROPA))[1])
+        if p.get("cruz"):
+            for i in range(5):
+                lz.px(11 + i // 3, 23 + i, (40, 34, 30)); lz.px(14 - i // 3, 23 + i, (40, 34, 30))
+            for y in range(27, 32):
+                lz.px(12, y, (132, 88, 52)); lz.px(13, y, (132, 88, 52))
+            for x in range(11, 15):
+                lz.px(x, 28, (132, 88, 52))
         for i in range(8):
             lz.px(9 + i // 2, 24 + i, t[0]); lz.px(16 - i // 2, 24 + i, t[0])
     elif p.get("camiseta"):
@@ -695,6 +706,12 @@ REPARTO = {
     "comedor_senora": comedor((210, 120, 135), (30, 24, 20), (214, 160, 120), "largo"),
     "comedor_senor_1": comedor((140, 165, 105), (110, 108, 114), (228, 180, 142), "corto"),
 }
+REPARTO["isaac"] = dict(piel=(238, 198, 168), pelo=(52, 48, 62), peinado="anime", lentes=True, ropa=(34, 42, 78),
+                       terno=True, camisa=(170, 206, 234), corbata=None, cruz=True, pantalon=(32, 40, 74),
+                       mochila=(30, 30, 36), zapato=(28, 24, 24))
+REPARTO["sebas"] = dict(piel=(240, 206, 178), pelo=(58, 44, 36), peinado="peinado", lentes=True, redonda=True,
+                       ropa=(40, 40, 50), terno=True, camisa=BLANCO_ROPA, corbata=GUINDA, pantalon=(36, 36, 46),
+                       zapato=(28, 24, 24))
 REPARTO["chais_planchas"] = dict(REPARTO["chais"], planchas=True)
 REPARTO.update({f"estudiante_{v:02d}": estudiante(v) for v in range(12)})
 REPARTO["celular_0"] = dict(estudiante(4), celular=True)

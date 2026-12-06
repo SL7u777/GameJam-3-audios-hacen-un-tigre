@@ -190,6 +190,7 @@ class SpriteBank:
     def __init__(self):
         self.chais = personaje("chais")
         self.chais_planchas = personaje("chais_planchas")
+        self.isaac, self.sebas = personaje("isaac"), personaje("sebas")
         self.mano_fp = pygame.image.load(os.path.join(ASSETS, "criaturas", "mano_fp.png"))
         self.students = [personaje(f"estudiante_{v:02d}") for v in range(12)]
         self.futbol = [[personaje(f"futbol_{e}_{v}") for v in range(5)] for e in (0, 1)]

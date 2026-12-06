@@ -11,7 +11,10 @@ from game import ui
 from game.audio import Audio
 from game.musica import Musica
 from game.play import PlayScene
-from game.scenes import EndScene, TitleScene, TutorialScene
+from game.guardado import RUTA, Guardado
+from game.menu import TitleScene
+from game.presentacion import PresentacionScene
+from game.scenes import EndScene, TutorialScene
 from game.sprites import SpriteBank
 from game.ui import Fonts
 
@@ -32,18 +35,22 @@ class App:
         self.audio = Audio()
         self.musica = Musica()
         self._flip_cache = {}
-        self.volumen, self.aviso_vol = 1.0, 0.0
+        self.guardado = Guardado(None if headless else RUTA)
+        self.volumen, self.aviso_vol = self.guardado.volumen, 0.0
+        self.musica.set_master(self.volumen)
+        self.audio.set_master(self.volumen)
+        self.pantalla_completa = False
+        self.dificultad, self.modo = "regular", "solo"
         self.running = True
         self.entrada = None
-        self.scene = TitleScene(self)
+        self.scene = TitleScene(self) if headless else PresentacionScene(self)
 
     # --- teclas que sirven en cualquier pantalla -----------------------------
     def tecla_global(self, ev):
         if ev.type != pygame.KEYDOWN:
             return False
         if ev.key == pygame.K_F11:
-            if not self.headless:
-                pygame.display.toggle_fullscreen()
+            self.alternar_pantalla()
             return True
         paso = 0
         if ev.key in (pygame.K_MINUS, pygame.K_KP_MINUS) or ev.unicode == "-":
@@ -52,11 +59,21 @@ class App:
             paso = 1
         if not paso:
             return False
+        self.cambiar_volumen(paso)
+        return True
+
+    def alternar_pantalla(self):
+        self.pantalla_completa = not self.pantalla_completa
+        if not self.headless:
+            pygame.display.toggle_fullscreen()
+
+    def cambiar_volumen(self, paso):
         self.volumen = round(min(1.0, max(0.0, self.volumen + 0.1 * paso)), 1)
         self.musica.set_master(self.volumen)
         self.audio.set_master(self.volumen)
         self.aviso_vol = 1.5
-        return True
+        self.guardado.volumen = self.volumen
+        self.guardado.guardar()
 
     def _draw_volumen(self, surf, dt):
         self.aviso_vol -= dt
@@ -75,8 +92,11 @@ class App:
         self.scene = scene
         self.entrada = entrada
 
-    def go_title(self, entrada=None):
-        self.change(TitleScene(self), entrada)
+    def go_title(self, entrada=None, pantalla="principal"):
+        t = TitleScene(self)
+        if pantalla != "principal":
+            t.pantalla = pantalla
+        self.change(t, entrada)
 
     def go_tutorial(self):
         self.change(TutorialScene(self))

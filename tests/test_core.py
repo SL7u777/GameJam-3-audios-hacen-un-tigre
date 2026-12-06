@@ -799,7 +799,8 @@ def test_reintentar_rebobina_cada_final_y_vuelve_al_aula():
 
 
 def test_cualquier_tecla_salta_la_transicion_y_enter_cierra_en_iris():
-    from game.scenes import EndScene, TitleScene
+    from game.menu import TitleScene
+    from game.scenes import EndScene
     a = app()
     stats = {"curados": 0, "monstruos": 0, "planchas": 0}
     sc = EndScene(a, False, "cierre", stats, 90)
@@ -841,7 +842,7 @@ def test_reiniciar_desde_la_pausa():
 
 
 def test_menu_desde_la_pausa_cierra_en_iris():
-    from game.scenes import TitleScene
+    from game.menu import TitleScene
     a = app()
     play = PlayScene(a, seed=4)
     a.change(play)
@@ -944,3 +945,55 @@ def test_parques_no_tapan_pistas_canchas_ni_objetivos():
         assert not any(x0 < x < x1 and y0 < y < y1 for x0, y0, x1, y1 in ROADS)
         assert not any(x0 < x < x1 and y0 < y < y1 for x0, y0, x1, y1, *_ in CANCHAS)
         assert all(math.hypot(x - a, y - b) >= 70 for a, b in list(POI.values()) + HEYFIT_SPOTS + PLANCHA_SPOTS)
+
+
+def test_guardado_recuerda_finales_y_desbloquea_susti(tmp_path):
+    from game.guardado import Guardado, clave_final
+    ruta = str(tmp_path / "g.json")
+    g = Guardado(ruta)
+    assert not g.susti
+    assert g.registrar_final(clave_final(False, "hora", {}))
+    assert not g.susti
+    assert g.registrar_final(clave_final(True, "rector", {"clase": True})) and g.susti
+    assert not g.registrar_final("secreto")
+    assert Guardado(ruta).finales == {"hora", "secreto"}
+
+
+def test_menu_lleva_de_salvar_el_ciclo_a_la_intro():
+    from game.menu import TitleScene
+    from game.scenes import IntroScene
+    a = app()
+    a.guardado.finales = set()
+    t = TitleScene(a)
+    a.scene = t
+    ops = t.opciones()
+    assert [o[0] for o in ops][:2] == ["ciclo", "susti"] and not ops[1][3]
+    t.elegir(ops[1])
+    assert t.aviso and t.pantalla == "principal"
+    t.elegir(ops[0])
+    assert t.pantalla == "modo"
+    t.elegir(t.opciones()[0])
+    assert t.pantalla == "dificultad" and t.opciones()[t.sel][0] == "regular"
+    t.elegir(t.opciones()[2])
+    assert a.dificultad == "apeligrado" and isinstance(a.scene, IntroScene)
+
+
+def test_galeria_de_finales_y_telon_inicial():
+    from game.menu import TitleScene
+    from game.presentacion import FIN, PresentacionScene
+    from game.scenes import EndScene
+    a = app()
+    a.guardado.finales = {"cierre"}
+    t = TitleScene(a)
+    t.ir("finales")
+    nombres = [o[1] for o in t.opciones()]
+    assert "La UNI cerró" in nombres and nombres.count("???") == 5
+    t.elegir(next(o for o in t.opciones() if o[0] == "cierre"))
+    assert isinstance(a.scene, EndScene) and a.scene.galeria and a.scene.nuevo is None
+    p = PresentacionScene(a)
+    a.scene = p
+    for _ in range(int(FIN * 30) + 5):
+        p.update(1 / 30)
+        p.draw(a.screen)
+    assert a.scene is p.menu
+    a.guardado.finales = set()
