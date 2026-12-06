@@ -14,6 +14,7 @@ from .entities import (BELIEVER, CURED, Burrita, Manchas, Monster, Pickup, Planc
                        Student)
 from .hud import MapRenderer, _clock_text, draw_hud, draw_objective_arrow
 from .avisos import Avisos
+from .canchas import CANCHAS, Pichanga
 from .eventos import Eventos
 from .interiores import PUERTAS, crear_cuartos
 from .rumor import RumorSystem
@@ -47,6 +48,7 @@ class PlayScene:
                          Pickup("INDECI", *POI["INDECI"], respawn=False)]
         self.manchas = Manchas(*POI["manchas"])
         self.bus = Burrita()
+        self.canchas = [Pichanga(c[:4], c[4], c[5], self.rnd) for c in CANCHAS]
         self.rumor = RumorSystem(self.rnd)
         self.time = 0.0
         self.meter = 0
@@ -446,6 +448,8 @@ class PlayScene:
         self._update_bus(dt)
         self.eventos.update(dt)
         self.secreto.update(dt)
+        for c in self.canchas:
+            c.update(dt)
         for s in self.students:
             s.update(dt, self.world)
         if p.dorado > 0:
@@ -1033,6 +1037,8 @@ class PlayScene:
             items.append((pl.x, pl.y, lambda s, c, pl=pl: self._draw_plancha(s, c, pl)))
         self.eventos.drawables(items)
         self.secreto.drawables(items, vis)
+        for c in self.canchas:
+            c.drawables(items, vis, sp)
         ordenar_pintor(items, cam)
         for *_, fn in items:
             fn(surf, cam)
@@ -1042,6 +1048,9 @@ class PlayScene:
         self._draw_goal_marker(surf)
         self._draw_bubbles(surf)
         self.secreto.draw_top(surf, cam)
+        cerca = lambda e: math.hypot(e.x - self.player.x, e.y - self.player.y) < 650
+        for c in self.canchas:
+            c.draw_top(surf, cam, self.fonts, cerca)
         self._draw_effects_top(surf)
         if cam.fp:
             self._draw_fp(surf)

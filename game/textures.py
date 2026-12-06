@@ -266,6 +266,7 @@ class Suelo:
 
     # ------------------------------------------------------------------
     def _hornear(self, world):
+        from . import canchas
         from .world import GOAL, GOAL_RADIUS, GRASS, ROADS
 
         k = self.ESC
@@ -333,6 +334,7 @@ class Suelo:
         pygame.draw.line(s, (240, 240, 235), P(345, 860), P(545, 860), 1)
         pygame.draw.circle(s, (240, 240, 235), P(445, 860), int(30 * k), 1)
 
+        canchas.pintar(s, R, P, k)
         self._sendas(s, world, R, pinta)
 
         # Pistas con sardinel, línea central y cruces peatonales

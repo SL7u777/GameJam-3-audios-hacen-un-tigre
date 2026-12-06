@@ -420,6 +420,12 @@ def piernas(lz, p, f, d):
             c = tuple(int(v * k) for v in pa)
             zc = tuple(int(v * k) for v in za)
             lz.pintar(poligono([(10, 38), (15.5, 38), (15.5 + dx, 46.5), (10 + dx, 46.5)]), c, ("cil", 12 + dx, 4))
+            if p.get("short"):
+                for y0, y1, col in ((41.5, 44.2, p["piel"]), (44.2, 46.5, p["medias"])):
+                    a, b = dx * (y0 - 38) / 8.5, dx * (y1 - 38) / 8.5
+                    col = tuple(int(v * k) for v in col)
+                    lz.pintar(poligono([(10 + a, y0), (15.5 + a, y0), (15.5 + b, y1), (10 + b, y1)]), col,
+                              ("cil", 12 + dx, 4), borde=False)
             lz.pintar(caja(6.8 + dx, 46, 15.2 + dx, 51.5, 1.8), zc, ("cil", 11 + dx, 6))
             for x in range(int(7.5 + dx), int(15 + dx)):
                 lz.px(x, 49, (236, 236, 236) if k == 1.0 else (180, 180, 184))
@@ -428,6 +434,10 @@ def piernas(lz, p, f, d):
     lz.pintar(caja(6.5, 37, 19.5, 41.5, 1.5), pa, ("cil", 12, 9))
     for (x0, x1), s in zip(((6.8, 11.8), (14.2, 19.2)), sube):
         lz.pintar(caja(x0, 40, x1, 46.5 - s, 1), pa, ("cil", (x0 + x1) / 2 - 0.5, 4))
+        if p.get("short"):
+            lz.pintar(caja(x0 + 0.3, 41.8, x1 - 0.3, 44.2 - s), p["piel"], ("cil", (x0 + x1) / 2 - 0.5, 4), borde=False)
+            lz.pintar(caja(x0 + 0.3, 44.2 - s, x1 - 0.3, 46.5 - s), p["medias"], ("cil", (x0 + x1) / 2 - 0.5, 4),
+                      borde=False)
         lz.pintar(caja(x0 - 2, 46 - s, x1 + 0.4 if x0 < 12 else x1 + 2, 51.5 - s, 1.8), za,
                   ("cil", (x0 + x1) / 2, 6))
         for x in range(int(x0 - 1), int(x1 + 1)):
@@ -521,6 +531,14 @@ def torso(lz, p, f, d):
         nx, ny = math.cos(ang) * 1.9, -math.sin(ang) * 1.9
         lz.pintar(poligono([(hx - nx, hy - ny), (hx + nx, hy + ny), (ex + nx, ey + ny), (ex - nx, ey - ny)]),
                   ropa, ("cil", 12, 3))
+        if p.get("camiseta"):
+            mx, my = hx + (ex - hx) * 0.4, hy + (ey - hy) * 0.4
+            lz.pintar(poligono([(mx - nx, my - ny), (mx + nx, my + ny), (ex + nx, ey + ny), (ex - nx, ey - ny)]),
+                      p["piel"], ("cil", 12, 3), borde=False)
+            lz.pintar(poligono([(hx - nx, hy - ny), (hx + nx, hy + ny), (mx + nx, my + ny), (mx - nx, my - ny)]),
+                      p["detalle"], borde=False)
+            for y in range(int(hy) - 1, int(hy) + 12):
+                lz.px(9, y, p["detalle"])
         lz.pintar(elipse(ex, ey + 1, 1.7, 1.6), p["piel"])
         if p.get("libro") or p.get("micro") or p.get("planchas"):
             en_mano(lz, p, ex, ey + 1)
@@ -532,6 +550,11 @@ def torso(lz, p, f, d):
             lz.pintar(caja(x0, 24.5, x1, 32, 1.6), ropa, ("cil", (x0 + x1) / 2 - 0.5, 3))
             continue
         lz.pintar(caja(x0, 24.5 + dy, x1, 37 + dy, 1.6), ropa, ("cil", (x0 + x1) / 2 - 0.5, 3))
+        if p.get("camiseta"):
+            lz.pintar(caja(x0 + 0.3, 29.5 + dy, x1 - 0.3, 37 + dy), p["piel"], ("cil", (x0 + x1) / 2 - 0.5, 3),
+                      borde=False)
+            for x in range(int(x0 + 0.5), int(x1)):
+                lz.px(x, int(29 + dy), p["detalle"])
         lz.pintar(caja(x0 + 0.4, 36.5 + dy, x1 - 0.4, 38.8 + dy, 0.8), p["piel"])
     if d == "espalda":
         tp = tonos(p["piel"])
@@ -548,6 +571,11 @@ def torso(lz, p, f, d):
                 lz.px(x, 22, BLANCO_ROPA)
         if p.get("capucha"):
             lz.pintar(caja(7.5, 22, 18.5, 29, 3), t[1], ("cil", 12, 7))
+        if p.get("camiseta"):
+            for x0 in (10, 14):
+                lz.pintar(caja(x0, 26, x0 + 2, 33), p["detalle"], borde=False)
+            for x in range(9, 17):
+                lz.px(x, 23, p["detalle"])
         if p.get("mochila"):
             m = p["mochila"]
             lz.pintar(caja(7.5, 28, 18.5, 37, 2), m, ("cil", 12, 7))
@@ -574,6 +602,15 @@ def torso(lz, p, f, d):
                   borde=False)
         for i in range(8):
             lz.px(9 + i // 2, 24 + i, t[0]); lz.px(16 - i // 2, 24 + i, t[0])
+    elif p.get("camiseta"):
+        dt = p["detalle"]
+        for i in range(4):
+            lz.px(10 + i // 2 + (i > 1), 23 + i, dt); lz.px(15 - i // 2 - (i > 1), 23 + i, dt)
+        lz.pintar(caja(15.2, 26.5, 18.6, 30.8, 1), BLANCO_ROPA, borde=False)
+        lz.pintar(caja(15.8, 27.2, 18, 30, 0.5), (196, 32, 44), borde=False)
+        lz.px(16, 28, BLANCO_ROPA); lz.px(17, 28, BLANCO_ROPA)
+        for y in range(25, 38):
+            lz.px(6, y, dt); lz.px(19, y, dt)
     elif p.get("botones"):
         for y in range(24, 37):
             lz.px(13, y, t[0])
@@ -664,6 +701,19 @@ REPARTO["celular_0"] = dict(estudiante(4), celular=True)
 REPARTO["celular_1"] = dict(estudiante(5), celular=True)
 REPARTO["copias"] = dict(piel=(214, 160, 120), pelo=(84, 80, 80), peinado="corto", lentes=True, ropa=(60, 96, 150),
                          pantalon=(50, 50, 60), botones=True, mandil=True)
+
+
+ROJO_UNI = (200, 36, 48)
+
+
+def futbolista(v, equipo):
+    rojo, blanco = ROJO_UNI, BLANCO_ROPA
+    camiseta, detalle, short, medias = (rojo, blanco, blanco, rojo) if equipo == 0 else (blanco, rojo, rojo, blanco)
+    return dict(piel=PIELES[(v + equipo * 2) % 4], pelo=PELOS[(v + equipo) % 4], peinado="corto", ropa=camiseta,
+                camiseta=True, detalle=detalle, short=True, pantalon=short, medias=medias, zapato=(28, 28, 32))
+
+
+REPARTO.update({f"futbol_{e}_{v}": futbolista(v, e) for e in (0, 1) for v in range(5)})
 
 
 def recorte(hojas):

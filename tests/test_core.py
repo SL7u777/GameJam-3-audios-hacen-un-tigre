@@ -904,3 +904,32 @@ if __name__ == "__main__":
             fn()
             print("OK ", name)
     pygame.quit()
+
+
+def test_pichanga_mete_goles_y_no_sale_de_la_cancha():
+    from game.canchas import CANCHAS, Pichanga
+    for x0, y0, x1, y1, tipo, eje in CANCHAS:
+        p = Pichanga((x0, y0, x1, y1), tipo, eje, random.Random(1))
+        goles = 0
+        for _ in range(60 * 90):
+            antes = p.pausa
+            p.update(1 / 60)
+            goles += antes <= 0 < p.pausa
+            b = p.pelota
+            m = 1 if p.pausa <= 0 else 20                # en un gol la pelota queda dentro del arco
+            assert x0 - m <= b[0] <= x1 + m and y0 - m <= b[1] <= y1 + m
+        assert goles >= 1
+
+
+def test_burrita_no_baja_contagiados_en_el_rectorado():
+    play = _empty_play()
+    play.eventos.fase = play.eventos.burra = 1
+    play.eventos.bus_parado = False
+    play.bus.wait = 1.0
+    play.bus.stop_i = 3
+    play.eventos._burra(0.0)
+    assert not play.students and play.eventos.burra == 1
+    play.eventos.bus_parado = False
+    play.bus.stop_i = 2
+    play.eventos._burra(0.0)
+    assert sum(s.state == BELIEVER for s in play.students) == 2

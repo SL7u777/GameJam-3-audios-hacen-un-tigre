@@ -100,8 +100,8 @@ class Eventos:
         bus = play.bus
         llego = bus.stopped and not self.bus_parado
         self.bus_parado = bus.stopped
-        if not (llego and self.burra):
-            return
+        if not (llego and self.burra) or bus.stop_name() == "Paradero Rectorado":
+            return             # junto al Rectorado no bajan: llegarían sin darte tiempo
         n_creen = self.burra + 1
         self.burra = 0
         ang = bus.ang + math.pi / 2
