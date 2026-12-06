@@ -143,7 +143,6 @@ HILLS = [(1560, -200, 1950, 900, 300), (1540, 850, 1950, 2000, 360),
 DECO = {"arbol_0": (70, 22, 45, True), "arbol_1": (70, 20, 45, True), "arbol_2": (74, 27, 45, True),
         "arbol_3": (76, 23, 50, True), "palmera": (85, 18, 80, True), "arbusto": (20, 11, 8, False),
         "flores": (19, 11, 8, False)}
-DECO.update({f"parque_echado_{i}": (20, 22, 3, False) for i in range(3)})
 DECO.update({f"parque_{t}_{i}": (40, 12, 4, False) for t in ("laptop", "libro") for i in range(3)})
 COLA_COMEDOR = (300, 2380, 730, 2600)      # sin árboles: ahí se forma la cola y caminan los de la cola
 
@@ -191,12 +190,14 @@ def _parques(buildings):
             x = rnd.uniform(x0 + 10, x1 - 10) if lado < 0.5 else rnd.choice((x0 + 9, x1 - 9))
             y = rnd.choice((y0 + 9, y1 - 7)) if lado < 0.5 else rnd.uniform(y0 + 10, y1 - 10)
             poner(x, y, rnd.choice(("arbusto", "arbusto", "flores")), 24)
-    gente = [f"parque_{t}_{i}" for t in ("echado", "laptop", "libro") for i in range(3)]
+    gente = [f"parque_{t}_{i}" for t in ("laptop", "libro") for i in range(3)]
     rnd.shuffle(gente)
-    for g in GRASS[11:]:                                   # en los parques: gente descansando
-        x0, y0, x1, y1 = g
-        for _ in range(rnd.choice((2, 3))):
-            for _ in range(15):
+    for g in GRASS:                                        # en los jardines: gente sentada con laptop o libro
+        x0, y0, x1, y1 = min(g[0], g[2]), min(g[1], g[3]), max(g[0], g[2]), max(g[1], g[3])
+        if x1 - x0 < 100 or y1 - y0 < 80:
+            continue
+        for _ in range(max(1, min(4, int((x1 - x0) * (y1 - y0) / 16000)))):
+            for _ in range(25):
                 n0 = len(out)
                 poner(rnd.uniform(x0 + 40, x1 - 40), rnd.uniform(y0 + 35, y1 - 25), gente[len(out) % len(gente)], 45)
                 if len(out) > n0:

@@ -92,7 +92,7 @@ PROB_VOZ = (0.0, 0.10, 0.20)
 PROB_CAPTURA = (0.0, 0.20, 0.30)
 ALTAVOZ_CADA = 6.0
 ALTAVOZ_RADIO = 140
-ENTREVISTA_TIEMPO = 7.0
+ENTREVISTA_TIEMPO = 5.0
 
 # --- Objetos --------------------------------------------------------------------
 HEYFIT_HEAL = 35

@@ -185,22 +185,12 @@ def decoracion(nombre):
 
 
 def gente_parque():
-    """Estudiantes en los parques: echados sobre una manta, con laptop o leyendo."""
+    """Estudiantes sentados en los parques con su laptop o leyendo."""
     out = {}
-    mantas = [(196, 70, 64), (70, 120, 170), (226, 184, 70)]
-    for t in ("echado", "laptop", "libro"):
+    for t in ("laptop", "libro"):
         for i in range(3):
             img = personaje(f"parque_{t}_{i}")["frente"][0]
             img = img.subsurface(img.get_bounding_rect()).copy()
-            if t == "echado":
-                img = pygame.transform.rotate(img, 90 if i % 2 else -90)
-                manta = pygame.Surface((img.get_width() + 8, img.get_height() + 6), pygame.SRCALPHA)
-                c = mantas[i]
-                pygame.draw.rect(manta, c, manta.get_rect(), border_radius=2)
-                for x in range(2, manta.get_width(), 6):
-                    pygame.draw.line(manta, tuple(int(v * 0.8) for v in c), (x, 0), (x, manta.get_height()), 2)
-                manta.blit(img, (4, 1))
-                img = manta
             out[f"parque_{t}_{i}"] = img
     return out
 

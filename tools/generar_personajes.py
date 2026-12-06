@@ -811,9 +811,7 @@ def futbolista(v, equipo):
 
 REPARTO.update({f"futbol_{e}_{v}": futbolista(v, e) for e in (0, 1) for v in range(5)})
 
-# en los parques: echados descansando, con laptop o leyendo (solo se usa la vista de frente)
-for _i, _v in enumerate((1, 6, 10)):
-    REPARTO[f"parque_echado_{_i}"] = dict(estudiante(_v), mochila=None, duerme=True)
+# en los parques: sentados con laptop o leyendo (solo se usa la vista de frente)
 for _i, _v in enumerate((2, 7, 11)):
     REPARTO[f"parque_laptop_{_i}"] = dict(estudiante(_v), mochila=None, capucha=False, sentado=True, laptop=True)
 for _i, (_v, _t) in enumerate(((3, (150, 40, 40)), (8, (40, 90, 150)), (5, (60, 120, 70)))):
