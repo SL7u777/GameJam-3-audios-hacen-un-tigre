@@ -3,6 +3,7 @@
 Cada sprite está a baja resolución y se escala sin suavizado,
 lo que da el look pixel-art que contrasta con los edificios 3D.
 """
+import math
 import os
 
 import pygame
@@ -80,58 +81,113 @@ def a_alto(img, h):
 # ----------------------------------------------------------------------------
 # Vaquita
 # ----------------------------------------------------------------------------
+def _estrella(s, x, y, r, col):
+    pygame.draw.line(s, col, (x - r, y), (x + r, y))
+    pygame.draw.line(s, col, (x, y - r), (x, y + r))
+    s.set_at((x, y), (255, 255, 255))
+
+
 def vaquita_ghost():
-    """Vaquita, con su chompita roja, como recuerdo luminoso."""
-    s = _canvas(21, 15)
-    oscuro, canas, chompa = (62, 56, 54), (228, 226, 220), (205, 40, 45)
-    for lx in (4, 8, 12, 15):
-        pygame.draw.rect(s, oscuro, (lx, 11, 2, 3))
-        s.set_at((lx, 13), canas)
-        s.set_at((lx + 1, 13), canas)
-    pygame.draw.rect(s, chompa, (3, 5, 13, 7))
-    pygame.draw.rect(s, (150, 25, 32), (3, 11, 13, 1))
-    pygame.draw.rect(s, (240, 200, 60), (6, 7, 5, 1))
-    pygame.draw.rect(s, oscuro, (14, 1, 6, 4))
-    pygame.draw.rect(s, canas, (15, 3, 6, 4))
-    pygame.draw.rect(s, canas, (16, 1, 2, 2))
-    pygame.draw.rect(s, oscuro, (13, 0, 2, 4))
-    pygame.draw.rect(s, oscuro, (19, 0, 2, 3))
-    s.set_at((16, 3), OUTLINE)
-    s.set_at((20, 5), OUTLINE)
-    pygame.draw.line(s, oscuro, (2, 6), (0, 3))
+    """Vaquita como espíritu chibi: cabezona, ojos brillantes, aureola y chompita roja; la cola es un hilo de luz."""
+    s = _canvas(52, 44)
+    canas, gris, oscuro = (236, 234, 228), (196, 192, 186), (70, 62, 60)
+    chompa, chompa_os, oro = (214, 44, 52), (150, 26, 36), (250, 206, 70)
+    # estela de fantasma en vez de patas traseras
+    for i in range(9):
+        pygame.draw.circle(s, (210, 232, 255), (14 - i, 30 + int(3 * math.sin(i * 0.9))), max(1, 5 - i // 2))
+    # cuerpo con chompa
+    pygame.draw.ellipse(s, gris, (10, 22, 24, 14))
+    pygame.draw.ellipse(s, chompa, (11, 21, 22, 12))
+    pygame.draw.line(s, chompa_os, (12, 30), (31, 30), 2)
+    for x in (16, 21, 26):
+        pygame.draw.line(s, oro, (x, 25), (x + 2, 25))
+    # patitas delanteras
+    for x in (25, 30):
+        pygame.draw.rect(s, canas, (x, 33, 4, 6), border_radius=2)
+        pygame.draw.line(s, gris, (x, 38), (x + 3, 38))
+    # cabeza grande (chibi)
+    pygame.draw.circle(s, canas, (35, 17), 12)
+    pygame.draw.ellipse(s, gris, (24, 18, 10, 9))
+    pygame.draw.ellipse(s, oscuro, (24, 9, 6, 11))          # oreja de atrás
+    pygame.draw.ellipse(s, oscuro, (37, 4, 9, 14))          # oreja de adelante, caída
+    pygame.draw.ellipse(s, (255, 255, 255), (38, 16, 13, 10))   # hocico
+    pygame.draw.ellipse(s, OUTLINE, (47, 17, 4, 3))          # nariz
+    s.set_at((48, 17), (150, 150, 160))
+    # ojo grande estilo anime
+    pygame.draw.ellipse(s, (40, 30, 44), (33, 11, 6, 8))
+    pygame.draw.ellipse(s, (96, 76, 140), (34, 15, 4, 3))
+    pygame.draw.rect(s, (255, 255, 255), (34, 12, 2, 2))
+    s.set_at((37, 17), (255, 255, 255))
+    pygame.draw.ellipse(s, (255, 150, 170), (39, 21, 5, 3))  # rubor
+    pygame.draw.arc(s, OUTLINE, (42, 20, 6, 5), math.pi, math.tau)   # sonrisa
+    # aureola
+    pygame.draw.ellipse(s, oro, (27, 0, 18, 6), 2)
+    pygame.draw.line(s, (255, 244, 190), (30, 1), (34, 1))
     _outline(s, (255, 255, 255))
-    s.set_alpha(200)
-    return s
+    for x, y in ((6, 8), (48, 34), (4, 22)):
+        _estrella(s, x, y, 2, (255, 236, 160))
+    brillo = _canvas(52, 44)
+    pygame.draw.ellipse(brillo, (190, 220, 255, 70), (0, 2, 52, 42))
+    brillo.blit(s, (0, 0))
+    brillo.set_alpha(225)
+    return brillo
 
 
 def tombstone():
-    """Lápida de Vaquita con flores."""
-    s = _canvas(22, 22)
-    stone, dark = (150, 150, 155), (110, 110, 118)
-    pygame.draw.rect(s, stone, (4, 6, 14, 14))
-    pygame.draw.circle(s, stone, (11, 7), 7)
-    pygame.draw.rect(s, dark, (4, 18, 14, 2))
-    # huellita
-    pygame.draw.circle(s, dark, (11, 12), 2)
-    for px, py in ((8, 9), (10, 8), (12, 8), (14, 9)):
-        s.set_at((px, py), dark)
+    """Tumba de Vaquita: lápida redondeada con su huellita, su chompita roja encima, velas, flores y su platito."""
+    s = _canvas(44, 42)
+    piedra, luz, sombra = (168, 170, 182), (206, 208, 218), (118, 120, 134)
+    pygame.draw.ellipse(s, (92, 150, 72), (1, 32, 42, 10))           # pasto
+    pygame.draw.rect(s, sombra, (10, 10, 24, 26), border_radius=10)
+    pygame.draw.rect(s, piedra, (10, 8, 22, 26), border_radius=10)
+    pygame.draw.rect(s, luz, (12, 10, 4, 18), border_radius=2)
+    pygame.draw.rect(s, (138, 140, 152), (8, 32, 28, 5), border_radius=2)   # base
+    # huellita grabada y corazón
+    pygame.draw.circle(s, sombra, (21, 21), 3)
+    for x, y in ((17, 17), (20, 15), (23, 15), (26, 17)):
+        pygame.draw.circle(s, sombra, (x, y), 1)
+    for x, y in ((19, 27), (23, 27)):
+        pygame.draw.circle(s, (230, 90, 110), (x, y), 2)
+    pygame.draw.polygon(s, (230, 90, 110), [(17, 28), (25, 28), (21, 32)])
+    # chompita roja sobre la esquina
+    pygame.draw.polygon(s, (214, 44, 52), [(22, 7), (33, 9), (34, 17), (29, 15), (24, 11)])
+    pygame.draw.line(s, (250, 206, 70), (25, 9), (31, 11))
+    # velas
+    for x in (4, 39):
+        pygame.draw.rect(s, (250, 244, 226), (x - 1, 30, 3, 6))
+        pygame.draw.ellipse(s, (255, 190, 60), (x - 1, 26, 3, 5))
+        s.set_at((x, 28), (255, 250, 200))
     # flores
-    for fx, col in ((2, (230, 60, 70)), (6, (250, 205, 50)), (16, (230, 60, 70)), (19, (250, 140, 180))):
-        pygame.draw.line(s, (60, 130, 60), (fx, 21), (fx, 18))
-        pygame.draw.rect(s, col, (fx - 1, 16, 3, 2))
+    for x, col in ((7, (240, 80, 100)), (11, (255, 210, 70)), (33, (250, 140, 190)), (36, (170, 120, 240))):
+        pygame.draw.line(s, (60, 130, 60), (x, 38), (x, 33))
+        pygame.draw.circle(s, col, (x, 33), 2)
+        s.set_at((x, 33), (255, 250, 220))
+    # platito de comida
+    pygame.draw.ellipse(s, (70, 120, 200), (16, 36, 12, 5))
+    pygame.draw.ellipse(s, (170, 110, 60), (18, 36, 8, 2))
     return _outline(s)
 
 
 # ----------------------------------------------------------------------------
 # Objetos y decoración
 # ----------------------------------------------------------------------------
-def heyfit():
-    s = _canvas(10, 16)
-    pygame.draw.rect(s, (200, 200, 205), (1, 0, 8, 2))
-    pygame.draw.rect(s, (40, 200, 120), (1, 2, 8, 13))
-    pygame.draw.rect(s, (20, 20, 25), (1, 6, 8, 4))
-    pygame.draw.line(s, (250, 220, 60), (2, 8), (7, 7))
-    pygame.draw.rect(s, (200, 200, 205), (1, 14, 8, 2))
+def heyfit(dorado=False):
+    """Botella de Hey Fit: tapa, cuello, etiqueta con rayo y el líquido que se ve."""
+    s = _canvas(14, 30)
+    if dorado:
+        liquido, tapa, etiqueta, raya = (250, 200, 60), (255, 236, 150), (190, 130, 20), (255, 250, 210)
+    else:
+        liquido, tapa, etiqueta, raya = (60, 210, 130), (240, 240, 244), (24, 28, 36), (250, 220, 60)
+    pygame.draw.rect(s, tapa, (4, 0, 6, 4), border_radius=1)
+    pygame.draw.line(s, tuple(int(v * 0.75) for v in tapa), (4, 3), (9, 3))
+    pygame.draw.rect(s, (214, 236, 240), (5, 4, 4, 3))                   # cuello transparente
+    pygame.draw.polygon(s, liquido, [(5, 7), (8, 7), (12, 11), (12, 27), (1, 27), (1, 11)])
+    pygame.draw.rect(s, liquido, (1, 11, 12, 17), border_radius=3)
+    pygame.draw.rect(s, etiqueta, (1, 14, 12, 8))
+    pygame.draw.polygon(s, raya, [(8, 15), (5, 18), (7, 18), (5, 21), (9, 17), (7, 17)])
+    pygame.draw.line(s, (255, 255, 255), (3, 11), (3, 13))               # brillo del plástico
+    pygame.draw.line(s, (255, 255, 255), (3, 23), (3, 25))
+    pygame.draw.line(s, tuple(int(v * 0.7) for v in liquido), (11, 23), (11, 26))
     return _outline(s)
 
 
@@ -232,6 +288,7 @@ class SpriteBank:
         self.burrita = [pygame.transform.scale(s, (s.get_width() * 3, s.get_height() * 3)) for s in burrita_lado()]
         self.tiger = criatura("tigre")
         self.heyfit = heyfit()
+        self.heyfit_dorado = heyfit(True)
         self.plancha_pack = plancha_pack()
         self.plancha = plancha_projectile()
         self.sources = {k: source_doc(k) for k in SOURCE_COLORS}

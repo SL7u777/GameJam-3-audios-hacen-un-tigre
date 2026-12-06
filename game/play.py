@@ -12,7 +12,7 @@ from . import ui
 from .engine3d import Camera, blit_billboard, draw_shadow, ordenar_pintor
 from .entities import (BELIEVER, CURED, Burrita, Manchas, Monster, Pickup, Plancha, Player,
                        Student)
-from .hud import MapRenderer, _clock_text, draw_hud, draw_objective_arrow
+from .hud import MapRenderer, _clock_text, brillo_dorado, draw_hud, draw_objective_arrow
 from .avisos import Avisos
 from .canchas import CANCHAS, Pichanga
 from .dialogo import Dialogo
@@ -74,6 +74,7 @@ class PlayScene:
         self.secreto = Secreto(self)
         self.misiones = Misiones(self)
         self.minijuego = None               # penales / encuesta: el mundo quieto, el reloj corre
+        self.premio = None                  # objeto especial recién conseguido, mostrado en grande
         self.tipos_vistos = set()
         self._musica = [None, False]       # (pista actual, ¿ya sonó el aviso de apuro?)
         self.cuartos = crear_cuartos(self)
@@ -326,7 +327,7 @@ class PlayScene:
                 p.vaquita_blessing = True
                 p.max_hp += 25
                 p.hp = p.max_hp
-                self.toast("Vaquita te cuida: +25 de vida máxima", 2.6, (255, 200, 200), nivel="personal")
+                self.mostrar_premio(self.sprites.vaquita, "Vaquita te cuida", "+25 de vida máxima", (255, 190, 205), False)
                 self.audio.play("source")
             self.effects.append({"type": "vaquita", "x": POI["lapida_vaquita"][0],
                                  "y": POI["lapida_vaquita"][1], "t": 0.0})
@@ -389,6 +390,35 @@ class PlayScene:
             self.toast("¡A bordo! Bajas en el siguiente paradero", 2.4, nivel="personal")
             self.audio.play("honk")
 
+    def mostrar_premio(self, img, texto, sub, color=(255, 220, 90), brillo=True):
+        self.premio = {"img": img, "texto": texto, "sub": sub, "t": 0.0, "color": color, "brillo": brillo}
+
+    def _draw_premio(self, surf):
+        pr = self.premio
+        if not pr:
+            return
+        t = pr["t"]
+        if t > 2.4:
+            self.premio = None
+            return
+        k = min(1.0, t / 0.25) * min(1.0, (2.4 - t) / 0.3)
+        cx, cy, R = S.WIDTH // 2, 345, 135
+        rayos = pygame.Surface((2 * R, 2 * R), pygame.SRCALPHA)
+        for i in range(12):
+            a = t * 0.9 + i * math.tau / 12
+            pts = [(R, R), (R + math.cos(a - 0.12) * R, R + math.sin(a - 0.12) * R),
+                   (R + math.cos(a + 0.12) * R, R + math.sin(a + 0.12) * R)]
+            pygame.draw.polygon(rayos, (*pr["color"], int(90 * k)), pts)
+        surf.blit(rayos, (cx - R, cy - R))
+        z = 150 / pr["img"].get_height() * k
+        img = pygame.transform.scale(pr["img"], (int(pr["img"].get_width() * z) or 1, int(pr["img"].get_height() * z) or 1))
+        if pr["brillo"]:
+            brillo_dorado(img, t + 1.0)
+        surf.blit(img, img.get_rect(center=(cx, cy - 10 + 4 * math.sin(t * 4))))
+        if k > 0.6:
+            ui.text(surf, self.app.fonts_menu, pr["texto"], (cx, cy + 100), 34, pr["color"], True, "center")
+            ui.text(surf, self.app.fonts_menu, pr["sub"], (cx, cy + 135), 20, (255, 255, 255), True, "center")
+
     def jugar(self, minijuego):
         self.minijuego = minijuego
 
@@ -420,6 +450,8 @@ class PlayScene:
         if self.paused:
             return
         self.avisos.update(dt)
+        if self.premio:
+            self.premio["t"] += dt
         self._update_effects(dt)
         if self.ending:
             self.ending["t"] += dt
@@ -1022,6 +1054,7 @@ class PlayScene:
         self._draw_flechas_borde(surf)
         self.avisos.draw(surf, self.cam, self.player)
         self.misiones.draw_hud(surf)
+        self._draw_premio(surf)
         if self.interact and not self.dialogo:
             w = max(380, self.fonts.get(19, True).size(f"[E] {self.interact[0]}")[0] + 40)
             ui.panel(surf, (S.WIDTH // 2 - w // 2, S.HEIGHT - 110, w, 40), border=S.AMARILLO)
@@ -1068,7 +1101,7 @@ class PlayScene:
             vis = lambda e: abs(e.x - focus[0]) < 1100 and -800 < e.y - focus[1] < 420
         # NPCs fijos
         lx, ly = POI["lapida_vaquita"]
-        items.append((lx, ly, lambda s, c: blit_billboard(s, c, sp.tombstone, lx, ly, 0, 34)))
+        items.append((lx, ly, lambda s, c: blit_billboard(s, c, sp.tombstone, lx, ly, 0, 40)))
         sx_, sy_ = POI["cientifico"]
         items.append((sx_, sy_, lambda s, c: self._draw_npc(s, c, sp.scientist, sx_, sy_)))
         wx, wy = POI["willy"]
@@ -1237,7 +1270,7 @@ class PlayScene:
         bob = 6 + math.sin(it.anim_t * 4) * 4
         draw_shadow(surf, cam, it.x, it.y, 8)
         if it.kind == "heyfit":
-            blit_billboard(surf, cam, self.sprites.heyfit, it.x, it.y, bob, 24)
+            blit_billboard(surf, cam, self.sprites.heyfit, it.x, it.y, bob, 30)
         elif it.kind == "planchas":
             blit_billboard(surf, cam, self.sprites.plancha_pack, it.x, it.y, bob, 18)
         else:
@@ -1288,7 +1321,8 @@ class PlayScene:
                 if p:
                     ui.text(surf, self.fonts, e["text"], (p[0], p[1]), 18, e["color"], True, "center")
             elif e["type"] == "vaquita":
-                r = blit_billboard(surf, cam, self.sprites.vaquita, e["x"], e["y"], 30 + e["t"] * 25, 30)
+                r = blit_billboard(surf, cam, self.sprites.vaquita, e["x"] + 6 * math.sin(e["t"] * 3), e["y"],
+                                   30 + e["t"] * 25, 38)
                 if r:
                     ui.text(surf, self.fonts, "♥", (r.centerx, r.top - 6), 18, (255, 120, 140), True, "midbottom")
 

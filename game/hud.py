@@ -232,17 +232,29 @@ def _barra_vida(surf, play, rect):
     pygame.draw.rect(surf, (255, 255, 255), rect, 2, border_radius=5)
 
 
+def brillo_dorado(img, t):
+    """Destello diagonal que recorre la botella dorada cada 2 s (sobre la imagen, respetando su silueta)."""
+    w, h = img.get_size()
+    k = (t % 2.0) / 1.2
+    if k > 1:
+        return
+    luz = pygame.Surface((w, h), pygame.SRCALPHA)
+    x = -h + (w + h) * k
+    pygame.draw.polygon(luz, (255, 255, 230, 170), [(x, h), (x + h * 0.6, 0), (x + h * 0.6 + w * 0.35, 0), (x + w * 0.35, h)])
+    mascara = img.copy()
+    mascara.fill((255, 255, 255, 0), special_flags=pygame.BLEND_RGBA_MAX)
+    luz.blit(mascara, (0, 0), special_flags=pygame.BLEND_RGBA_MIN)
+    img.blit(luz, (0, 0))
+
+
 def _insignia_dorada(surf, play, fonts):
     p = play.player
     oro = (255, 215, 70)
     caja = pygame.Rect(320, 12, 134, 46)
     ui.panel(surf, caja, border=oro)
-    icono = play.__dict__.get("_icono_dorado")
-    if icono is None:
-        icono = pygame.transform.scale(play.sprites.heyfit, (22, 34)).copy()
-        icono.fill((110, 80, 0), special_flags=pygame.BLEND_RGB_ADD)
-        play._icono_dorado = icono
-    surf.blit(icono, (caja.x + 8, caja.y + 6))
+    icono = pygame.transform.scale(play.sprites.heyfit_dorado, (17, 36))
+    brillo_dorado(icono, play.time)
+    surf.blit(icono, (caja.x + 10, caja.y + 5))
     if p.dorado > 0:
         ui.text(surf, fonts, "¡DORADO!", (caja.x + 38, caja.y + 5), 15, oro, True)
         ui.bar(surf, (caja.x + 38, caja.y + 26, 88, 12), p.dorado / S.DORADO_TIEMPO, oro)

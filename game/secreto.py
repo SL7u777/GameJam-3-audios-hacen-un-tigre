@@ -97,7 +97,7 @@ class Secreto:
 
         def regalo():
             p.dorados += 1
-            play.toast("+Hey Fit DORADO  [F] para usarlo", 3, (255, 220, 90), nivel="personal")
+            play.mostrar_premio(play.sprites.heyfit_dorado, "¡HEY FIT DORADO!", "[F] para usarlo cuando lo necesites")
             play.audio.play("win")
         play.hablar("Willy", ["willy"],
                     ["¿Te manda Rydel? ¡Ah, el de las fijas!", "Toma, invita la casa: un Hey Fit DORADO."],
