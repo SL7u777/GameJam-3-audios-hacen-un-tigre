@@ -214,6 +214,12 @@ class PlayScene:
                     self.ESQUIVE_PERMITIDO:
                 if self.player2.caido <= 0 and self.player2.esquivar():
                     self.audio.play("esquive")
+            elif self.coop and ev.key in (pygame.K_RETURN, pygame.K_KP_ENTER) and self.player2.caido <= 0:
+                with self._como(self.player2):
+                    self.wave()
+            elif self.coop and ev.key in (pygame.K_RALT, pygame.K_KP1) and self.player2.caido <= 0:
+                with self._como(self.player2):
+                    self.usar_dorado()
             elif ev.key == pygame.K_SPACE:
                 self.shoot()
             elif ev.key == pygame.K_e:
@@ -413,6 +419,7 @@ class PlayScene:
                                  "y": POI["lapida_vaquita"][1], "t": 0.0})
         elif kind == "manchas":
             self.manchas.following = True
+            self.manchas.dueno = p
             self.manchas.say("¡GUAU! ¡GUAU!", "normal", 1.5)
             self.toast("¡Manchas se une! Ladra y espanta el rumor cerca de ti.", 4, (255, 255, 255))
             self.audio.play("bark")
@@ -499,17 +506,31 @@ class PlayScene:
             ui.text(surf, self.app.fonts_menu, pr["texto"], (cx, cy + 100), 34, pr["color"], True, "center")
             ui.text(surf, self.app.fonts_menu, pr["sub"], (cx, cy + 135), 20, (255, 255, 255), True, "center")
 
+    def _en_nombre_de(self, fn):
+        """En cooperativo, lo que pasa después (al cerrar una charla o terminar un minijuego) es para quien empezó."""
+        actor = self.player
+        if fn is None or not self.coop or actor is self.jugadores[0]:
+            return fn
+
+        def hecho(*args):
+            with self._como(actor):
+                return fn(*args)
+        return hecho
+
     def jugar(self, minijuego):
+        minijuego.al_terminar = self._en_nombre_de(minijuego.al_terminar)
         self.minijuego = minijuego
 
     def hablar(self, nombre, retratos, lineas, opciones=None, al_cerrar=None, nombres=None):
         """retratos: nombres de personaje (assets/personajes/<n>_habla.png); nombres: quién es cada uno."""
-        self.dialogo = Dialogo(self, nombre, retratos, lineas, opciones, al_cerrar, nombres)
+        opciones = [(t, self._en_nombre_de(fn)) for t, fn in opciones] if opciones else opciones
+        self.dialogo = Dialogo(self, nombre, retratos, lineas, opciones, self._en_nombre_de(al_cerrar), nombres)
 
     def gain_source(self, name):
         p = self.player
         p.sources.add(name)
-        p.wave_charges += 1
+        for q in self.jugadores:                       # en cooperativo, la verdad se carga para los dos
+            q.wave_charges += 1
         self.toast(C.SOURCE_INFO[name], 4.5, (200, 230, 255))
         self.toast(f"+1 VERDAD [Q]  ({len(p.sources)}/3 fuentes)", 2.6, (150, 200, 255), nivel="personal")
         self.audio.play("source")
@@ -1230,6 +1251,8 @@ class PlayScene:
 
     def _update_manchas(self, dt, obj):
         m, p = self.manchas, self.player
+        if self.coop and m.following and getattr(m, "dueno", None) is not None:
+            p = obj = m.dueno
         if p.riding and m.following:
             m.x, m.y = p.x, p.y
         m.update(dt, self.world, obj)
@@ -1563,7 +1586,7 @@ class PlayScene:
             col = (130, 200, 255) if q.pj == "crackpi" else (255, 150, 160)
             ui.panel(surf, panel, border=col)
             ui.text(surf, f, q.nombre, (panel.x + 12, panel.y + 6), 18, col, True)
-            ui.text(surf, f, ("WASD · ESPACIO · E" if i == 0 else "Flechas · Ctrl der. · Shift der."),
+            ui.text(surf, f, ("WASD · ESP · E · Q · F" if i == 0 else "Flechas · Ctrl · Shift · Enter · Alt"),
                     (panel.right - 10, panel.y + 9), 12, (200, 190, 200), False, "topright")
             if q.caido > 0:
                 ui.text(surf, f, f"¡Dormido! Despierta en {int(q.caido) + 1} s", (panel.x + 12, panel.y + 32), 16,
@@ -1571,6 +1594,8 @@ class PlayScene:
             else:
                 ui.bar(surf, pygame.Rect(panel.x + 12, panel.y + 32, 236, 12), q.hp / q.max_hp, (90, 210, 110))
                 ui.text(surf, f, f"Planchas: {q.ammo}", (panel.x + 12, panel.y + 50), 15, (255, 255, 255), True)
+                ui.text(surf, f, f"Verdad: {q.wave_charges}" + (f"  Dorado: {q.dorados}" if q.dorados else ""),
+                        (panel.right - 12, panel.y + 50), 15, (150, 200, 255), True, "topright")
             it = self.interact if i == 0 else self.interact2
             if it and not self.dialogo:
                 tecla = "E" if i == 0 else "Shift"

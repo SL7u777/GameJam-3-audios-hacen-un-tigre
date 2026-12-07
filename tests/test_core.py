@@ -2171,3 +2171,28 @@ def test_menu_crackpi_se_queda_en_dificultad_y_en_susti_de_a_dos():
         t.update(1 / 30)
     assert t.susti_jugadores == 2 and t._p2_x < S.WIDTH
     t.draw(a.screen)
+
+
+def test_coop_crackpi_verdad_manchas_y_recompensas_para_quien_actua():
+    play = _coop()
+    p1, p2 = play.player, play.player2
+    play.gain_source("SENAMHI")
+    assert p1.wave_charges == p2.wave_charges == 1               # la verdad se carga para los dos
+    p2.x, p2.y = play.world.nearest_free(800, 1500, 20)
+    st = Student(p2.x + 40, p2.y, 0, play.rnd)
+    st.believe()
+    play.students.append(st)
+    play.handle_event(_tecla(pygame.K_RETURN))                   # Crackpi revela la verdad
+    assert p2.wave_charges == 0 and p1.wave_charges == 1 and st.state != BELIEVER
+    play.manchas.x, play.manchas.y = p2.x + 20, p2.y
+    play.handle_event(_tecla(pygame.K_RSHIFT))                   # Crackpi llama a Manchas
+    assert play.manchas.following and play.manchas.dueno is p2
+    for _ in range(90):
+        play.update(1 / 30)
+    assert math.hypot(play.manchas.x - p2.x, play.manchas.y - p2.y) < math.hypot(play.manchas.x - p1.x,
+                                                                                    play.manchas.y - p1.y)
+    regalo = lambda: setattr(play.player, "ammo", 99)
+    with play._como(p2):
+        play.hablar("Prueba", ["chais"], ["hola"], al_cerrar=regalo)
+    play.dialogo.cerrar()
+    assert p2.ammo == 99 and p1.ammo != 99                       # lo que se entrega al final es para Crackpi
