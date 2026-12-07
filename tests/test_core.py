@@ -1959,3 +1959,16 @@ def test_globos_no_forman_torres():
     from game import ui
     dibujados = [ui.bubble(surf, play.fonts, "¡Era fake!", 400, 400, "curado", ocupados=ocupados) for _ in range(10)]
     assert sum(1 for b in dibujados if b) <= 2            # en el mismo punto: como mucho 2, nunca una torre
+
+
+def test_menu_dibuja_iconos_animados_en_cada_pantalla():
+    from game.menu import TitleScene
+    a = app()
+    t = TitleScene(a)
+    a.scene = t
+    for pantalla in ("principal", "modo", "dificultad", "susti", "opciones"):
+        t.ir(pantalla)
+        for i in range(len(t.opciones())):
+            t.sel = i
+            t.update(0.1)
+            t.draw(a.screen)

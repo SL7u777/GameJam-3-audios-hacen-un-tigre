@@ -21,7 +21,7 @@ DIFICULTADES = [
 ]
 PRINCIPAL = [
     ("ciclo", "Salvar el ciclo", "Consigue las 3 fuentes oficiales y llévaselas al rector antes de las 3:00 pm."),
-    ("susti", "Modo SUSTI sin piedad", "Oleadas de monstruos por todo el campus. ¿Cuánto aguantas?"),
+    ("susti", "Modo SUSTI sin piedad", "De noche y contra reloj: monstruos sin parar, minijefes y mejoras. ¿Cuánto aguantas?"),
     ("finales", "Finales", "Los finales que ya viste y pistas de los que te faltan."),
     ("tutorial", "Cómo se juega", "Controles, reglas y los monstruos del rumor."),
     ("opciones", "Opciones", "Volumen y pantalla completa."),
@@ -313,6 +313,8 @@ class TitleScene:
                 self._candado(surf, tr.right + 14, r.centery)
             if self.pantalla == "finales" and libre and clave != "volver":
                 pygame.draw.circle(surf, (120, 220, 140), (r.right - 22, r.centery), 7)
+            elif libre:
+                self._icono(surf, clave, (r.right - 34, r.centery), elegido)
             y += alto
         desc = ops[self.sel][2]
         if self.pantalla == "finales" and not ops[self.sel][3] and ops[self.sel][0] != "volver":
@@ -325,6 +327,121 @@ class TitleScene:
         if self.pantalla == "finales":
             n = len(self.app.guardado.finales & {k for k, *_ in FINALES})
             ui.text(surf, f, f"{n}/{len(FINALES)}", (526, 226), 20, DORADO, True, "topright")
+
+    def _icono(self, surf, clave, c, elegido):
+        """Ícono de cada opción: quieto y apagado; animado cuando la eliges."""
+        sp, t = self.app.sprites, self.t
+        if elegido and getattr(self, "_sel_previo", None) != (self.pantalla, self.sel):
+            self._sel_previo, self._sel_t0 = (self.pantalla, self.sel), t
+        pop = 1 + 0.35 * max(0.0, 1 - (t - getattr(self, "_sel_t0", 0.0)) / 0.25) if elegido else 1.0
+        img, dy = None, 0
+        if clave in ("ciclo", "solo"):
+            if elegido:
+                img = a_alto(caminando(sp.chais["derecha"], t, 14), 40)
+                dy = -abs(math.sin(t * 14)) * 3
+                for i in range(3):
+                    k = (t * 2.5 + i / 3) % 1
+                    pygame.draw.circle(surf, (226, 210, 180), (int(c[0] - 14 - 18 * k), c[1] + 16),
+                                       max(1, int(5 * (1 - k))))
+            else:
+                img = a_alto(sp.chais["frente"][0], 40)
+        elif clave in ("susti", "apeligrado"):
+            if elegido:
+                img = a_alto(sp.tiger["derecha"][int(t * 8) % 2], 38)
+                dy = math.sin(t * 40) * 1.5
+            else:
+                img = a_alto(sp.tiger["frente"][0], 38)
+        elif clave == "regular":
+            img = a_alto(sp.monster["derecha" if elegido else "frente"][int(t * (6 if elegido else 0)) % 2], 38)
+            dy = -abs(math.sin(t * 8)) * 3 if elegido else 0
+        elif clave == "pacifista":
+            img = a_alto(sp.manchas["derecha" if elegido else "frente"][int(t * 8) % 3 if elegido else 0], 30)
+            dy = -abs(math.sin(t * 9)) * 2 if elegido else 0
+        elif clave == "tutorial":
+            img = pygame.transform.rotate(pygame.transform.scale(sp.plancha, (28, 22)), (t * 360) % 360 if elegido else 15)
+        elif clave == "finales":
+            self._icono_examen(surf, c, elegido, pop)
+        elif clave == "opciones":
+            self._icono_engranaje(surf, c, t * 2 if elegido else 0.3, pop, elegido)
+        elif clave == "salir":
+            self._icono_puerta(surf, c, elegido)
+        elif clave == "meta":
+            self._icono_bandera(surf, c, elegido)
+        elif clave == "infinito":
+            self._icono_infinito(surf, c, elegido)
+        if img is not None:
+            if pop != 1.0:
+                img = pygame.transform.scale(img, (int(img.get_width() * pop), int(img.get_height() * pop)))
+            if not elegido:
+                img = img.copy()
+                img.fill((150, 140, 150, 255), special_flags=pygame.BLEND_RGBA_MULT)
+            surf.blit(img, img.get_rect(center=(c[0], int(c[1] + dy))))
+
+    def _icono_examen(self, surf, c, elegido, pop):
+        t = self.t
+        hoja = pygame.Surface((26, 32), pygame.SRCALPHA)
+        hoja.fill((250, 248, 240) if elegido else (190, 186, 180))
+        for y in (8, 13, 18):
+            pygame.draw.line(hoja, (150, 150, 160), (4, y), (21, y), 1)
+        pygame.draw.circle(hoja, (210, 40, 50), (16, 24), 7, 2)
+        f = self.fonts.get(11, True).render("11", True, (210, 40, 50))
+        hoja.blit(f, f.get_rect(center=(16, 24)))
+        ang = math.sin(t * 5) * 10 if elegido else -6
+        img = pygame.transform.rotozoom(hoja, ang, pop)
+        dy = -abs(math.sin(t * 5)) * 4 if elegido else 0
+        surf.blit(img, img.get_rect(center=(c[0], int(c[1] + dy))))
+        if elegido:
+            for i in range(3):
+                k = (t * 1.6 + i / 3) % 1
+                x, y = c[0] + math.cos(i * 2.1 + t) * 22, c[1] - 10 - k * 14
+                pygame.draw.line(surf, DORADO, (x - 3, y), (x + 3, y), 2)
+                pygame.draw.line(surf, DORADO, (x, y - 3), (x, y + 3), 2)
+
+    def _icono_engranaje(self, surf, c, ang, pop, elegido):
+        col = (220, 214, 206) if elegido else (150, 144, 150)
+        r1, r2 = 15 * pop, 11 * pop
+        pts = []
+        for i in range(16):
+            a = ang + i * math.tau / 16
+            r = r1 if i % 2 == 0 else r2
+            pts.append((c[0] + math.cos(a) * r, c[1] + math.sin(a) * r))
+        pygame.draw.polygon(surf, col, pts)
+        pygame.draw.circle(surf, (40, 26, 34), c, int(5 * pop))
+
+    def _icono_puerta(self, surf, c, elegido):
+        marco = pygame.Rect(0, 0, 26, 36)
+        marco.center = c
+        pygame.draw.rect(surf, (30, 20, 26), marco)
+        abre = (0.5 + 0.5 * math.sin(self.t * 3)) if elegido else 0.0
+        ancho = int(24 * (1 - 0.75 * abre))
+        puerta = pygame.Rect(marco.x + 1, marco.y + 1, max(3, ancho), 34)
+        pygame.draw.rect(surf, (170, 110, 70) if elegido else (120, 96, 84), puerta)
+        pygame.draw.circle(surf, DORADO, (puerta.right - 4, c[1] + 2), 2)
+        pygame.draw.rect(surf, (90, 60, 40), marco, 2)
+
+    def _icono_bandera(self, surf, c, elegido):
+        x0, y0 = c[0] - 10, c[1] - 16
+        pygame.draw.line(surf, (220, 214, 206), (x0, y0), (x0, y0 + 32), 3)
+        pts = []
+        for i in range(9):
+            x = x0 + i * 3
+            ola = math.sin(self.t * 8 - i * 0.8) * 3 if elegido else 0
+            pts.append((x, y0 + 2 + ola))
+        pts += [(x, y + 14) for x, y in reversed(pts)]
+        pygame.draw.polygon(surf, (232, 58, 52) if elegido else (150, 74, 74), pts)
+
+    def _icono_infinito(self, surf, c, elegido):
+        pts = []
+        for i in range(40):
+            a = i / 40 * math.tau
+            d = 1 + math.sin(a) ** 2
+            pts.append((c[0] + 16 * math.cos(a) / d, c[1] + 16 * math.sin(a) * math.cos(a) / d))
+        col = (255, 120, 90) if elegido else (150, 110, 110)
+        pygame.draw.lines(surf, col, True, pts, 3)
+        if elegido:
+            k = (self.t * 0.8) % 1
+            x, y = pts[int(k * 39)]
+            pygame.draw.circle(surf, (255, 236, 160), (int(x), int(y)), 4)
 
     @staticmethod
     def _candado(surf, x, cy):
