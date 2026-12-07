@@ -25,13 +25,14 @@ def clave_final(win, reason, stats):
 class Guardado:
     def __init__(self, ruta=RUTA):
         self.ruta = ruta
-        self.finales, self.record_susti, self.volumen = set(), 0, 1.0
+        self.finales, self.record_susti, self.record_meta, self.volumen = set(), 0, 0, 1.0
         if ruta and os.path.exists(ruta):
             try:
                 with open(ruta, encoding="utf-8") as fh:
                     d = json.load(fh)
                 self.finales = set(d.get("finales", []))
                 self.record_susti = int(d.get("record_susti", 0))
+                self.record_meta = int(d.get("record_meta", 0))
                 self.volumen = float(d.get("volumen", 1.0))
             except (OSError, ValueError, TypeError):
                 pass
@@ -50,7 +51,8 @@ class Guardado:
     def guardar(self):
         if not self.ruta:
             return
-        d = {"finales": sorted(self.finales), "record_susti": self.record_susti, "volumen": self.volumen}
+        d = {"finales": sorted(self.finales), "record_susti": self.record_susti, "record_meta": self.record_meta,
+             "volumen": self.volumen}
         try:
             with open(self.ruta, "w", encoding="utf-8") as fh:
                 json.dump(d, fh, indent=1)

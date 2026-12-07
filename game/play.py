@@ -1155,8 +1155,9 @@ class PlayScene:
             self._draw_dentro(surf)
         else:
             self._draw_campus(surf)
+        self._post_mundo(surf)
         self._draw_vida_baja(surf)
-        draw_hud(surf, self, self.fonts)
+        self._hud(surf)
         self._draw_flechas_borde(surf)
         self.avisos.draw(surf, self.cam, self.player)
         self.misiones.draw_hud(surf)
@@ -1189,6 +1190,12 @@ class PlayScene:
             velo.set_alpha(int(255 * min(1.0, self.fundido / 0.45)))
             surf.blit(velo, (0, 0))
 
+    def _post_mundo(self, surf):
+        pass
+
+    def _hud(self, surf):
+        draw_hud(surf, self, self.fonts)
+
     def _draw_campus(self, surf):
         cam, sp = self.cam, self.sprites
         focus = (cam.tx, cam.ty)
@@ -1200,6 +1207,8 @@ class PlayScene:
         for m in self.monsters:
             if m.tiger and m.ataque:
                 self._draw_aviso_tigre(surf, m)
+            elif m.ataque and hasattr(m, "dibujar_aviso"):
+                m.dibujar_aviso(self, surf)
         self.eventos.draw_suelo(surf, cam)
 
         items = []
@@ -1313,8 +1322,7 @@ class PlayScene:
 
     def _draw_monster(self, surf, cam, m):
         draw_shadow(surf, cam, m.x, m.y, m.radius)
-        hoja = {"tigre": self.sprites.tiger, "captura": self.sprites.captura,
-                "voz": self.sprites.nota_voz}.get(m.tipo, self.sprites.monster)
+        hoja = getattr(self.sprites, m.hoja)
         img = hoja[vista(cam, m.x, m.y, m.mira)][m.frame]
         sx, sy, z = m.forma if m.tiger else (1, 1, 0)
         if (sx, sy) != (1, 1):
@@ -1327,14 +1335,12 @@ class PlayScene:
             return
         if m.flash > 0:
             pygame.draw.rect(surf, (255, 255, 255), r, 3)
-        bar = pygame.Rect(0, 0, max(40, r.width * 0.8), 7)
-        bar.midbottom = (r.centerx, r.top - 4)
-        ui.bar(surf, bar, m.hp / m.max_hp, S.NARANJA if m.tiger else S.CHAT, border=(0, 0, 0))
-        tag = "EL TIGRE" if m.tiger else f"x{m.members}"
-        if m.mediano:
-            tag = m.mediano.upper()
-        img = self.fonts.get(14, True).render(tag, True, (255, 255, 255))
-        surf.blit(img, img.get_rect(midbottom=(bar.centerx, bar.top - 1)))
+        if m.barra:
+            bar = pygame.Rect(0, 0, max(40, r.width * 0.8), 7)
+            bar.midbottom = (r.centerx, r.top - 4)
+            ui.bar(surf, bar, max(0.0, m.hp) / m.max_hp, m.color_barra, border=(0, 0, 0))
+            img = self.fonts.get(14, True).render(m.etiqueta, True, (255, 255, 255))
+            surf.blit(img, img.get_rect(midbottom=(bar.centerx, bar.top - 1)))
         if m.stun > 0:
             for i in range(3):
                 a = self.time * 6 + i * 2.1
@@ -1478,7 +1484,7 @@ class PlayScene:
         g = next((m.grupo for m in self.monsters if m.grupo), None)
         if not g:
             return
-        caja = pygame.Rect(12, 172, 230, 46)
+        caja = pygame.Rect(12, S.HEIGHT - 112, 230, 46)
         ui.panel(surf, caja, color=(60, 26, 10), alpha=220, border=S.NARANJA, radius=10)
         txt = f"Se juntan en {int(g['t']) + 1} s" if g["t"] > 0 else "¡Se están juntando!"
         ui.text(surf, self.fonts, txt, (caja.x + 14, caja.y + 4), 18, (255, 236, 210), True)
@@ -1533,12 +1539,16 @@ class PlayScene:
         else:
             ents = [s for s in self.students if s.speech] + [m for m in self.monsters if m.speech]
             ents += [e for e in (p, self.manchas, self.bus) if e.speech]
+        visibles = []
         for e in ents:
             if math.hypot(e.x - p.x, e.y - p.y) > 650:
                 continue
             pr = cam.project_sprite(e.x, e.y, getattr(e, "height", 50) + (34 if isinstance(e, Monster) else 6))
             if pr and cam.on_screen(pr[0], pr[1], 0):
-                ui.bubble(surf, self.fonts, e.speech[0], pr[0], pr[1], e.speech[1])
+                visibles.append((pr, e))
+        ocupados = []
+        for pr, e in sorted(visibles, key=lambda v: -v[0][1]):
+            ui.bubble(surf, self.fonts, e.speech[0], pr[0], pr[1], e.speech[1], ocupados=ocupados)
 
     def _draw_goal_marker(self, surf):
         p = self.cam.project(GOAL[0], GOAL[1], 70 + math.sin(self.time * 3) * 8)

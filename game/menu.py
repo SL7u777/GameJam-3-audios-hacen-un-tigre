@@ -91,6 +91,12 @@ class TitleScene:
             return [(k, n, d, k == "solo") for k, n, d in MODOS] + [("volver", "Volver", "", True)]
         if self.pantalla == "dificultad":
             return [(k, n, d, True) for k, n, d in DIFICULTADES] + [("volver", "Volver", "", True)]
+        if self.pantalla == "susti":
+            return [("meta", f"Meta: {S.SUSTI_META} desmentidos",
+                     f"Desmiente a {S.SUSTI_META} personas entre oleadas y minijefes, y vence al Tigre. "
+                     f"Récord: {g.record_meta} pts", True),
+                    ("infinito", "Infinito", f"Oleadas sin fin, cada vez más duras. Récord: {g.record_susti} pts", True),
+                    ("volver", "Volver", "", True)]
         if self.pantalla == "finales":
             return [(k, n if k in g.finales else "???", d, k in g.finales) for k, n, d in FINALES] + \
                 [("volver", "Volver", "", True)]
@@ -158,8 +164,7 @@ class TitleScene:
             if clave == "ciclo":
                 self.ir("modo")
             elif clave == "susti":
-                self.app.audio.play("blip")
-                self.aviso = ("¡Pronto! El modo SUSTI está en camino.", 2.6)
+                self.ir("susti")
             elif clave == "tutorial":
                 self.app.audio.play("blip")
                 self.app.change(TutorialScene(self.app, desde_menu=True))
@@ -170,6 +175,10 @@ class TitleScene:
         elif self.pantalla == "modo":
             self.modo = clave
             self.ir("dificultad", 1)
+        elif self.pantalla == "susti":
+            from .susti import SustiScene
+            self.app.audio.play("blip")
+            self.app.change(SustiScene(self.app, clave), TR.Entrada("iris", 0.6))
         elif self.pantalla == "dificultad":
             self.app.dificultad, self.app.modo = clave, self.modo
             self.app.audio.play("blip")
@@ -265,7 +274,7 @@ class TitleScene:
     def _menu(self, surf):
         f, ops = self.fonts, self.opciones()
         titulos = {"modo": "¿Cómo quieres jugar?", "dificultad": "Elige la dificultad", "finales": "Finales",
-                   "opciones": "Opciones"}
+                   "opciones": "Opciones", "susti": "Modo SUSTI sin piedad"}
         y = 222
         if self.pantalla in titulos:
             ui.text(surf, f, titulos[self.pantalla], (62, y), 24, DORADO, True)

@@ -243,6 +243,29 @@ class Monster(Entity):
         self.dividir = False
         self.grupo = None        # medianos: datos compartidos para volver a juntarse
         self.reunion = None
+        self.caza = False        # modo SUSTI: siempre va por Chais, no al Rectorado
+
+    HOJAS = {"tigre": "tiger", "captura": "captura", "voz": "nota_voz"}
+    barra = True
+
+    @property
+    def hoja(self):
+        return self.HOJAS.get(self.tipo, "monster")
+
+    @property
+    def etiqueta(self):
+        if self.mediano:
+            return self.mediano.upper()
+        return "EL TIGRE" if self.tiger else f"x{self.members}"
+
+    @property
+    def color_barra(self):
+        return S.NARANJA if self.tiger else S.CHAT
+
+    @property
+    def valor(self):
+        """Personas que vuelven a la verdad al desmentirlo (puntaje del modo SUSTI)."""
+        return (6 if self.mediano else 20) if self.tiger else self.members
 
     @property
     def radius(self):
@@ -521,7 +544,7 @@ class Monster(Entity):
         pd = math.hypot(player.x - self.x, player.y - self.y)
         chase_range = S.MONSTER_CHASE_RANGE * (1.3 if self.tiger else 1.0)
         self.ignore_t = max(0.0, self.ignore_t - dt)
-        if pd < chase_range and not player.riding and player.hp > 0 and self.ignore_t <= 0:
+        if (pd < chase_range or self.caza) and not player.riding and player.hp > 0 and self.ignore_t <= 0:
             tx, ty = player.x, player.y
             self.chasing = True
         else:
@@ -533,6 +556,9 @@ class Monster(Entity):
                 return
             if math.hypot(tx - self.x, ty - self.y) < 20:
                 if self.route_i >= len(ROUTE) - 1:
+                    if self.caza:
+                        self.ignore_t = 0.0
+                        return
                     self.reached = True
                     return
                 self.route_i += 1

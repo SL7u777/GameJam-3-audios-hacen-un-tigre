@@ -289,6 +289,9 @@ class SpriteBank:
         self.capibara = criatura("capibara", 3)
         self.burrita = [pygame.transform.scale(s, (s.get_width() * 3, s.get_height() * 3)) for s in burrita_lado()]
         self.tiger = criatura("tigre")
+        self.eslabon = criatura("eslabon")          # minijefes del modo SUSTI
+        self.cadena_cabeza = criatura("cadena_cabeza")
+        self.megafono = criatura("megafono")
         self.heyfit = heyfit()
         self.heyfit_dorado = heyfit(True)
         self.plancha_pack = plancha_pack()

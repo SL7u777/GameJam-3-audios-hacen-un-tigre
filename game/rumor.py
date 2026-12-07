@@ -22,6 +22,7 @@ class RumorSystem:
         self.seek_t = 0.0
         self.tiger_spawned = False
         self.foco = None
+        self.aura = True         # los monstruos contagian a los que pasan cerca (en SUSTI no)
         self.events = []         # (tipo, datos) para sonidos y mensajes
 
     @staticmethod
@@ -96,7 +97,7 @@ class RumorSystem:
                 continue
             for s in students:
                 d2 = (s.x - m.x) ** 2 + (s.y - m.y) ** 2
-                if s.state == NEUTRAL and s.immune <= 0 and d2 < 95 ** 2 and self.rnd.random() < 0.25:
+                if self.aura and s.state == NEUTRAL and s.immune <= 0 and d2 < 95 ** 2 and self.rnd.random() < 0.25:
                     s.believe()
                 elif s.state == BELIEVER and d2 < (m.radius + 30) ** 2 and m.members < S.MONSTER_MAX_MEMBERS:
                     s.alive = False

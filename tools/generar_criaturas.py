@@ -548,8 +548,90 @@ def palmera():
     return lz
 
 
+# ---------------------------------------------------------------- minijefes del modo SUSTI
+def flecha_reenvio(lz, x, y):
+    """La flechita curva de «Reenviado»."""
+    for px, py in ((0, 3), (1, 2), (2, 1), (3, 1), (4, 1), (5, 1), (6, 2), (6, 3), (6, 4)):
+        lz.px(x + px, y + py, (250, 250, 248))
+    for px, py in ((4, 0), (5, 0), (7, 0), (8, 1), (7, 2), (4, 2)):
+        lz.px(x + px + 1, y + py - 1 + (py > 0), (250, 250, 248))
+
+
+def eslabon(v, f, cabeza=False):
+    """Un globo de audio reenviado de la Cadena; la cabeza es más grande y tiene cara."""
+    c = PAL["cuerpo"]
+    w, h = (44, 38) if cabeza else (34, 30)
+    lz = lienzo(w, h)
+    bob = f
+    ancho = w - 4 if v != "lado" else w * 0.55
+    x0 = (w - ancho) / 2
+    lz.pintar(G.caja(x0, 3 + bob, x0 + ancho, h - 7 + bob, 8 if cabeza else 6), c, ("cil", w / 2 - 3, ancho / 2))
+    lz.pintar(G.poligono([(x0 + 4, h - 9 + bob), (x0 - 1, h - 1 + bob), (x0 + 11, h - 8 + bob)]), c, borde=False)
+    if v == "espalda":
+        checks(lz, w / 2 - 6, h / 2 - 5 + bob)
+        return lz
+    flecha_reenvio(lz, x0 + 3, 5 + bob)
+    alturas = (3, 6, 4, 7, 5, 8, 4) if f else (5, 3, 7, 4, 8, 4, 6)
+    if cabeza:
+        ojo(lz, w / 2 - 6, 15 + bob, 1, c)
+        if v != "lado":
+            ojo(lz, w / 2 + 6, 15 + bob, -1, c)
+        boca(lz, w / 2 - 7, w / 2 + 7, 22 + bob, 5)
+        return lz
+    if v == "lado":
+        for i, a in enumerate(alturas[:4]):
+            raya(lz, G.trazo(x0 + 3 + i * 2.4, 16 - a // 2 + bob, x0 + 3 + i * 2.4, 16 + a // 2 + bob), PAL["raya"])
+        return lz
+    lz.pintar(G.elipse(x0 + 7, 16 + bob, 4.2, 4.2), (250, 250, 248))
+    lz.pintar(G.poligono([(x0 + 5.5, 13.5 + bob), (x0 + 5.5, 18.5 + bob), (x0 + 9.5, 16 + bob)]), PAL["oscuro"],
+              borde=False)
+    for i, a in enumerate(alturas):
+        x = x0 + 14 + i * 2.3
+        raya(lz, G.trazo(x, 16 - a // 2 + bob, x, 16 + a // 2 + bob), PAL["raya"])
+    return lz
+
+
+def megafono(v, f):
+    rojo, blanco, boca_c = (206, 44, 52), (238, 236, 230), (36, 26, 34)
+    lz = lienzo(56, 60)
+    bob = f
+    patas(lz, (30, 38) if v == "lado" else (20, 36), 48, 60, (60, 60, 70), f, lado=v == "lado")
+    if v == "lado":
+        lz.pintar(G.caja(30, 34 + bob, 38, 50 + bob, 2), (60, 60, 70), ("cil", 33, 4))
+        lz.pintar(G.poligono([(48, 20 + bob), (48, 32 + bob), (6, 46 + bob), (6, 6 + bob)]), rojo,
+                  ("cil", 26, 24))
+        lz.pintar(G.caja(46, 18 + bob, 54, 34 + bob, 3), (70, 70, 80), ("cil", 50, 4))
+        lz.pintar(G.elipse(6, 26 + bob, 4, 20), blanco, ("esfera", 5, 22 + bob, 4, 20))
+        for i in range(4):
+            lz.px(18 + i * 7, 13 + bob + i * 2, G.tonos(rojo)[3])
+        ojo(lz, 30, 23 + bob, 1, rojo)
+        return lz
+    if v == "espalda":
+        lz.pintar(G.elipse(28, 26 + bob, 22, 21), G.tonos(rojo)[1], ("esfera", 24, 20 + bob, 22, 21))
+        lz.pintar(G.elipse(28, 26 + bob, 9, 9), (70, 70, 80), ("esfera", 26, 24 + bob, 9, 9))
+        lz.pintar(G.caja(24, 36 + bob, 32, 50 + bob, 2), (60, 60, 70), ("cil", 27, 4))
+        return lz
+    lz.pintar(G.caja(24, 36 + bob, 32, 50 + bob, 2), (60, 60, 70), ("cil", 27, 4))
+    lz.pintar(G.elipse(28, 25 + bob, 24, 23), rojo, ("esfera", 23, 18 + bob, 24, 23))
+    lz.pintar(G.elipse(28, 25 + bob, 18.5, 17.5), blanco, ("esfera", 25, 21 + bob, 18, 17), borde=False)
+    lz.pintar(G.elipse(28, 25 + bob, 13.5, 12.8), boca_c, borde=False)
+    for cx, lado in ((22, 1), (34, -1)):
+        m = G.elipse(cx, 22 + bob, 3.4, 3.2)
+        lz.rgb[m] = (255, 214, 60)
+        for x in range(int(cx - 3.5), int(cx + 4)):
+            lz.px(x, 19.5 + bob + lado * (x - cx) * 0.6, boca_c)
+            lz.px(x, 18.5 + bob + lado * (x - cx) * 0.6, boca_c)
+        lz.px(cx + lado, 22 + bob, (120, 60, 20))
+    for i, x in enumerate(range(21, 36)):
+        lz.px(x, 31 + bob + (i % 2 if f else (i + 1) % 2), (250, 250, 246))
+    for x in range(10, 47, 3):
+        lz.px(x, 6 + bob + abs(x - 28) * 0.18, G.tonos(rojo)[3])
+    return lz
+
+
 CRIATURAS = {"audio": (audio, 2), "captura": (captura, 2), "voz": (nota_voz, 2), "tigre": (tigre, 2),
-             "manchas": (manchas, 3), "capibara": (capibara, 3)}
+             "manchas": (manchas, 3), "capibara": (capibara, 3), "eslabon": (eslabon, 2),
+             "cadena_cabeza": (lambda v, f: eslabon(v, f, True), 2), "megafono": (megafono, 2)}
 
 
 def sprite(nombre, d, f):

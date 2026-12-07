@@ -115,6 +115,25 @@ ALTAVOZ_CADA = 6.0
 ALTAVOZ_RADIO = 140
 ENTREVISTA_TIEMPO = 5.0
 
+# --- Modo SUSTI sin piedad (siempre con las cifras de Apeligrado) ------------------
+SUSTI_META = 150             # personas desmentidas para que aparezca el Tigre final
+SUSTI_DESCANSO = 6.0
+SUSTI_APARECE_CADA = 1.0
+SUSTI_SUELTA_PLANCHAS = 0.35  # probabilidad de que un monstruo deje un paquete
+AMANECIDA_DUR = 8.0
+AMANECIDA_LLENA = 40         # personas desmentidas para llenar la barra
+AMANECIDA_CADENCIA = 0.35    # el disparo espera esto × lo normal
+ESLABONES = 7
+ESLABON_HP = 70
+CADENA_VEL = 115
+MEGAFONO_HP = 450
+MEGAFONO_GRITO_CADA = 3.4
+MEGAFONO_AVISO = 0.9
+MEGAFONO_ALCANCE = 400
+MEGAFONO_DANO = 18
+MEGAFONO_LLAMA_CADA = 10.0
+CAPTURA_VIRAL_HP = {3: 260, 2: 110, 1: 50}
+
 # --- Objetos --------------------------------------------------------------------
 HEYFIT_HEAL = 35
 HEYFIT_BOOST_TIME = 4.0

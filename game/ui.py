@@ -54,7 +54,7 @@ def panel(surf, rect, color=(30, 18, 24), alpha=215, border=S.GUINDA, radius=10)
         pygame.draw.rect(surf, border, rect, 2, border_radius=radius)
 
 
-def bubble(surf, fonts, text, x, y, kind="normal", size=15):
+def bubble(surf, fonts, text, x, y, kind="normal", size=15, ocupados=None):
     """Globo de diálogo encima de (x, y) en pantalla.
 
     kind: "normal" (blanco), "rumor" (verde chat), "monstruo" (verde fuerte,
@@ -76,8 +76,16 @@ def bubble(surf, fonts, text, x, y, kind="normal", size=15):
         box.left = 4
     if box.right > surf.get_width() - 4:
         box.right = surf.get_width() - 4
+    punta = box.bottom + 9
+    if ocupados is not None:
+        for _ in range(8):
+            o = next((o for o in ocupados if box.colliderect(o)), None)
+            if not o:
+                break
+            box.bottom = o.top - 3
+        ocupados.append(box)
     r.center = box.center
-    pygame.draw.polygon(surf, bg, [(x - 6, box.bottom - 1), (x + 6, box.bottom - 1), (x, box.bottom + 9)])
+    pygame.draw.polygon(surf, bg, [(x - 5, box.bottom - 1), (x + 5, box.bottom - 1), (x, punta)])
     pygame.draw.rect(surf, bg, box, border_radius=8)
     pygame.draw.rect(surf, fg, box, 1, border_radius=8)
     surf.blit(img, r)

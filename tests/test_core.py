@@ -1257,3 +1257,128 @@ def test_tigre_se_divide_a_media_vida_y_se_vuelve_a_juntar():
     assert abs(tig[0].hp - sum(m.hp for m in med[1:])) < 1e-6
     tig[0].hit(1)
     assert not tig[0].dividir                             # no se vuelve a partir
+
+
+def _susti(modo="meta"):
+    from game.susti import SustiScene
+    s = SustiScene(app(), modo, seed=3)
+    s.students, s.monsters = [], []
+    s.player.x, s.player.y = s.world.nearest_free(800, 1500, 60)
+    s.player.max_hp = s.player.hp = 1e6
+    return s
+
+
+def _fin_oleada(s):
+    s.cola, s.monsters = [], []
+    s._oleadas(0.01)
+
+
+def test_susti_meta_jefes_por_desmentidos_y_tigre_final():
+    s = _susti("meta")
+    s.descanso = 0
+    s._oleadas(0.01)
+    assert s.oleada == 1 and s.estado == "oleada" and not s.jefe and len(s.cola) == 4
+    _fin_oleada(s)
+    assert s.estado == "descanso" and s.puntos == 100
+    s._miembros = 40
+    s.descanso = 0
+    s._oleadas(0.01)
+    assert s.jefe == "cadena" and ("jefe", "cadena") in s.cola
+    _fin_oleada(s)
+    s.pendientes, s._miembros = [("tigre", S.SUSTI_META)], S.SUSTI_META
+    s.descanso = 0
+    s._oleadas(0.01)
+    assert s.jefe == "tigre"
+    _fin_oleada(s)
+    assert s.ending and s.ending["win"] and s.resultado["gano"]
+    assert app().guardado.record_meta == s.puntos
+    app().guardado.record_meta = 0
+
+
+def test_susti_infinito_jefes_cada_tres_y_sube_la_vida():
+    s = _susti("infinito")
+    jefes = []
+    for n in range(1, 12):
+        s.oleada = n - 1
+        s._empezar_oleada()
+        jefes.append(s.jefe)
+    assert jefes[2:4] == ["cadena", None] and jefes[5] == "megafono" and jefes[8] == "captura"
+    assert jefes[9] == "tigre" and s.mult == 1.35
+    s._terminar(False)
+    assert not s.resultado["gano"] and app().guardado.record_susti == s.puntos
+    app().guardado.record_susti = 0
+
+
+def test_cadena_solo_le_duele_la_cabeza():
+    s = _susti()
+    s._aparecer(("jefe", "cadena"))
+    cadena = s.monsters
+    assert len(cadena) == S.ESLABONES and cadena[0].cabeza and cadena[-1].inmune
+    cola = cadena[-1]
+    cola.hit(500)
+    assert cola.hp == cola.max_hp
+    cadena[0].hit(cadena[0].hp + 1)
+    assert not cadena[0].alive and cadena[1].cabeza and s.objetivo_auto() in (None, cadena[1])
+    for _ in range(60):
+        s.update(1 / 60)
+    assert math.hypot(cadena[2].x - cadena[1].x, cadena[2].y - cadena[1].y) <= 31
+
+
+def test_megafono_grita_en_cono_y_convierte():
+    s = _susti()
+    p = s.player
+    from game.susti import Megafono
+    m = Megafono(p.x - 250, p.y)
+    m.grito_t, m.llama_t = 0.0, 99
+    m.mira = (1, 0)
+    st = Student(p.x - 100, p.y, 0, s.rnd)
+    lejos = Student(p.x - 250, p.y - 200, 1, s.rnd)
+    s.students, s.monsters = [st, lejos], [m]
+    assert m.en_cono(p.x, p.y) and not m.en_cono(lejos.x, lejos.y)
+    hp = p.hp
+    for _ in range(int((S.MEGAFONO_AVISO + 0.3) * 60)):
+        s.update(1 / 60)
+    assert p.hp == hp - S.MEGAFONO_DANO and st.state == BELIEVER and lejos.state != BELIEVER
+
+
+def test_captura_viral_se_divide_hasta_nivel_uno():
+    s = _susti()
+    from game.susti import CapturaViral
+    c = CapturaViral(*s.world.nearest_free(800, 1200, 60), 3)
+    s.monsters = [c]
+    s._monster_defeated(c)
+    hijas = [m for m in s.monsters if m is not c]
+    assert len(hijas) == 2 and all(h.nivel == 2 and h.hp == S.CAPTURA_VIRAL_HP[2] for h in hijas)
+    nieta = CapturaViral(800, 1200, 1)
+    s.monsters = [nieta]
+    s._monster_defeated(nieta)
+    assert s.monsters == [nieta]
+
+
+def test_amanecida_con_q_planchas_infinitas_que_atraviesan():
+    s = _susti()
+    p = s.player
+    s.handle_event(_tecla(pygame.K_q))
+    assert s.amanece == 0
+    s.amanecida = 1.0
+    s.handle_event(_tecla(pygame.K_q))
+    assert s.amanece == S.AMANECIDA_DUR and s.amanecida == 0
+    p.ammo, p.shoot_cd = 0, 0
+    s.shoot(target=(p.x + 300, p.y))
+    assert s.planchas and s.planchas[-1].atraviesa == set() and p.ammo == 0
+    assert p.shoot_cd < S.SHOOT_COOLDOWN
+
+
+def test_menu_susti_elige_meta_o_infinito():
+    from game.menu import TitleScene
+    from game.susti import SustiScene
+    a = app()
+    a.guardado.finales = {"victoria"}
+    t = TitleScene(a)
+    a.scene = t
+    t.elegir(t.opciones()[1])
+    assert t.pantalla == "susti" and [o[0] for o in t.opciones()] == ["meta", "infinito", "volver"]
+    t.elegir(t.opciones()[1])
+    assert isinstance(a.scene, SustiScene) and a.scene.modo == "infinito"
+    a.scene.draw(a.screen)
+    a.guardado.finales = set()
