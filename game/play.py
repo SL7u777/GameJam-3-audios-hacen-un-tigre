@@ -14,6 +14,7 @@ from .engine3d import Camera, blit_billboard, draw_shadow, ordenar_pintor
 from .entities import (BELIEVER, CURED, Burrita, Manchas, Monster, Pickup, Plancha, Player,
                        Student)
 from .hud import MapRenderer, _clock_text, brillo_dorado, draw_hud, draw_objective_arrow
+from .rutas import Flujo
 from .avisos import Avisos
 from .canchas import CANCHAS, Pichanga
 from .dialogo import Dialogo
@@ -39,6 +40,8 @@ class PlayScene:
         self.world = World(self.fonts)
         self.cam = Camera(S.WIDTH, S.HEIGHT)
         self.map_renderer = MapRenderer(self.world, self.fonts)
+        self.world.flujo = Flujo(self.world)
+        self.caminos_t = 0.0
         self.player = Player(*START)
         self.students = []
         for i in range(S.N_STUDENTS):
@@ -526,6 +529,10 @@ class PlayScene:
         self.rumor.update(dt, frac, self.students, self.monsters, obj, self.world)
         self._handle_rumor_events()
         self.students = [s for s in self.students if s.alive]
+        self.caminos_t -= dt
+        if self.caminos_t <= 0 and any(m.chasing for m in self.monsters):
+            self.caminos_t = 0.35
+            self.world.flujo.actualizar(obj.x, obj.y)
         self._update_monsters(dt, obj)
         self._update_planchas(dt)
         self._update_pickups(dt)

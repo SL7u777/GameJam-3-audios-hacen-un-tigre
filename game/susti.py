@@ -115,7 +115,10 @@ class Eslabon(Monster):
             if self._habilidad(dt, world, player):
                 return
             self.ondula += dt
-            dx, dy = player.x - self.x, player.y - self.y
+            tx, ty = player.x, player.y
+            if world.flujo and math.hypot(tx - self.x, ty - self.y) > 120:
+                tx, ty = world.flujo.siguiente(self.x, self.y, tx, ty)
+            dx, dy = tx - self.x, ty - self.y
             d = math.hypot(dx, dy) or 1
             ux, uy = dx / d, dy / d
             w = math.sin(self.ondula * 2.4) * 0.9
@@ -150,6 +153,8 @@ class Eslabon(Monster):
                 return False
         e["t"] += dt
         if e["modo"] == "reenvio":
+            if not self.ataque:                       # la cabeza anterior cayó a mitad del aviso
+                self.ataque = {"tipo": "reenvio", "fase": "aviso", "t": 0.0, "u": (dx / d, dy / d)}
             self.ataque["t"] = e["t"]
             if e["t"] < S.REENVIO_AVISO * 0.6:
                 self.ataque["u"] = (dx / d, dy / d)
@@ -914,6 +919,7 @@ class SustiScene(PlayScene):
             return
         if self.monsters:
             self._acercar(dt)
+            self._caminos(dt)
         self.viral_t -= dt
         cada, tope = self._ritmo()
         self.aparece_t -= dt
@@ -952,24 +958,46 @@ class SustiScene(PlayScene):
             it.active = True
 
     def _acercar(self, dt):
-        """Los que se quedaron muy lejos (atascados) vuelven a aparecer cerca de Chais."""
+        """Último recurso: si un monstruo lleva rato sin acercarse (atascado) y no se ve en pantalla,
+        reaparece por otro lado, también fuera de la vista."""
         self.lejos_t -= dt
         if self.lejos_t > 0:
             return
         self.lejos_t = 2.0
         p = self.player
         for m in self.monsters:
-            d = math.hypot(m.x - p.x, m.y - p.y)
-            m.lejos = getattr(m, "lejos", 0.0) + 2.0 if d > 160 else 0.0
-            if isinstance(m, Eslabon) and not m.cabeza:
+            if isinstance(m, (Megafono,)) or (isinstance(m, Eslabon) and not m.cabeza):
                 continue
-            if d > 900 or m.lejos > 10:
-                x, y = self._punto_lejos(*S.SUSTI_APARECE)
+            d = math.hypot(m.x - p.x, m.y - p.y)
+            if d < getattr(m, "mejor_d", 1e9) - 40 or d < 200:
+                m.mejor_d, m.sin_avance = d, 0.0
+            else:
+                m.sin_avance = getattr(m, "sin_avance", 0.0) + 2.0
+            if (m.sin_avance >= S.SUSTI_ATASCO or d > 1100) and not self._en_vista(m.x, m.y):
+                x, y = self._punto_oculto()
+                if x is None:
+                    continue
                 if isinstance(m, Eslabon):
                     for e in m.cadena:
                         e.x, e.y = x, y
-                m.x, m.y, m.lejos = x, y, 0.0
-                self.effects.append({"type": "altavoz", "x": x, "y": y, "t": 0.0})
+                m.x, m.y, m.sin_avance, m.mejor_d = x, y, 0.0, 1e9
+
+    def _caminos(self, dt):
+        self.caminos_t = getattr(self, "caminos_t", 0.0) - dt
+        if self.caminos_t <= 0:
+            self.caminos_t = 0.35
+            self.world.flujo.actualizar(self.player.x, self.player.y)
+
+    def _en_vista(self, x, y):
+        q = self.cam.project(x, y, 30)
+        return bool(q) and -60 < q[0] < S.WIDTH + 60 and -60 < q[1] < S.HEIGHT + 60
+
+    def _punto_oculto(self):
+        for _ in range(12):
+            x, y = self._punto_lejos(*S.SUSTI_APARECE)
+            if not self._en_vista(x, y):
+                return x, y
+        return None, None
 
     def _miembros(self):
         t, r = self.time, self.rnd.random()

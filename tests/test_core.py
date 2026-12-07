@@ -1715,3 +1715,63 @@ def test_plancha_pesada_empuja_monstruos_normales():
     for _ in range(30):
         s._update_planchas(1 / 60)
     assert m.x > x0 + 20 and m.hp < m.max_hp
+
+
+def _detras_de_un_edificio(play):
+    """Chais al sur de un edificio grande y un monstruo al norte, con el edificio en medio."""
+    w = play.world
+    for b in sorted(w.solids, key=lambda b: -(b.x1 - b.x0) * (b.y1 - b.y0)):
+        cx = (b.x0 + b.x1) / 2
+        sur, norte = (cx, b.y1 + 40), (cx, b.y0 - 40)
+        if not w.blocked(*sur, 14) and not w.blocked(*norte, 14) and b.y1 - b.y0 > 80:
+            return sur, norte
+    raise AssertionError("no hay edificio")
+
+
+def test_monstruo_rodea_edificios_para_llegar():
+    play = _empty_play()
+    p = play.player
+    p.max_hp = p.hp = 1e6
+    (p.x, p.y), (mx, my) = _detras_de_un_edificio(play)
+    m = Monster(mx, my, 3)
+    m.caza = True
+    play.monsters.append(m)
+    for _ in range(30 * 25):
+        play.caminos_t = 0
+        play.world.flujo.actualizar(p.x, p.y)
+        m.update(1 / 30, play.world, p)
+        if math.hypot(m.x - p.x, m.y - p.y) < 60:
+            break
+    assert math.hypot(m.x - p.x, m.y - p.y) < 60
+
+
+def test_susti_no_teletransporta_a_la_vista():
+    s = _susti()
+    p = s.player
+    m = Monster(p.x + 120, p.y, 3)
+    s.monsters = [m]
+    m.sin_avance, m.mejor_d = 99, 0
+    s.lejos_t = 0
+    s._acercar(0.01)
+    assert (m.x, m.y) == (p.x + 120, p.y)                 # se ve en pantalla: no se mueve
+    m.x, m.y = s.world.nearest_free(p.x + 900, p.y + 900, 20)
+    m.sin_avance, m.mejor_d = 99, 0
+    s.lejos_t = 0
+    s._acercar(0.01)
+    assert not s._en_vista(m.x, m.y) and m.sin_avance == 0
+
+
+def test_cadena_no_se_cae_si_matas_la_cabeza_mientras_reenvia():
+    s = _susti()
+    p = s.player
+    s._aparecer(("jefe", "cadena"))
+    for e in s.monsters:
+        e.x, e.y = s.world.nearest_free(p.x + 420, p.y, 20)
+    cab = s.monsters[0]
+    cab.est["cd"] = 0
+    s.update(1 / 60)
+    assert cab.est["modo"] == "reenvio"
+    cab.hit(cab.hp + 1)
+    for _ in range(int(S.REENVIO_AVISO * 60) + 5):
+        s.update(1 / 60)
+    assert s.balas and s.monsters[0].est["modo"] is None

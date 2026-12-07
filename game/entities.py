@@ -570,6 +570,8 @@ class Monster(Entity):
         self.ignore_t = max(0.0, self.ignore_t - dt)
         if (pd < chase_range or self.caza) and not player.riding and player.hp > 0 and self.ignore_t <= 0:
             tx, ty = player.x, player.y
+            if world.flujo and pd > 70:
+                tx, ty = world.flujo.siguiente(self.x, self.y, tx, ty)
             self.chasing = True
         else:
             if self.chasing:

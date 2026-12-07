@@ -277,6 +277,7 @@ class World:
         self.ciudad = Ciudad()
         self.postes = self._postes()
         self._suelo = None
+        self.flujo = None            # mapa de caminos hacia Chais (lo actualiza la partida)
         self.t, self.copiando, self._sprites = 0.0, 0.0, None
 
     # ------------------------------------------------------------------
