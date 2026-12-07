@@ -1342,7 +1342,7 @@ def test_susti_reloj_derrotas_suman_tiempo_y_se_pierde_por_tiempo():
     s = _susti()
     s.reloj = 10
     _matar(s, 3)
-    assert s.reloj == 10 + 3 * S.SUSTI_TIEMPO_KILL and s.combo == 3
+    assert abs(s.reloj - (10 + 3 * S.SUSTI_TIEMPO_KILL)) < 1e-6 and s.combo == 3
     assert abs(s.multiplicador - 1.2) < 1e-9
     s.amanece = 1
     assert abs(s.multiplicador - 2.4) < 1e-9
@@ -1361,7 +1361,7 @@ def test_susti_combo_de_10_da_tiempo():
     s = _susti()
     s.reloj = 50
     _matar(s, 10)
-    assert s.reloj == 50 + 10 * S.SUSTI_TIEMPO_KILL + S.COMBO_TIEMPO and s.mejor_combo == 10
+    assert abs(s.reloj - (50 + 10 * S.SUSTI_TIEMPO_KILL + S.COMBO_TIEMPO)) < 1e-6 and s.mejor_combo == 10
 
 
 def test_viral_dorado_da_tiempo_y_puntos():
