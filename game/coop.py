@@ -29,7 +29,7 @@ class PruebaTecladoScene:
             from .play import PlayScene
             from . import transiciones as TR
             self.app.audio.play("blip")
-            self.app.change(PlayScene(self.app, coop=True), TR.Entrada("iris", 0.6))
+            self.app.change(PlayScene(self.app, coop=True, en_aula=True), TR.Entrada("iris", 0.6))
         elif ev.key == pygame.K_ESCAPE:
             self.app.go_title(None, "modo")
 

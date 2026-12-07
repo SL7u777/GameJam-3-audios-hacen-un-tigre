@@ -92,7 +92,10 @@ class TitleScene:
         if self.pantalla == "dificultad":
             return [(k, n, d, True) for k, n, d in DIFICULTADES] + [("volver", "Volver", "", True)]
         if self.pantalla == "susti":
-            return [("meta", "Clásico",
+            n = getattr(self, "susti_jugadores", 1)
+            return [("jugadores", f"Jugadores:  < {n} >",
+                     "1: solo.  2: con tu Capichais en pantalla dividida (el Clásico pide 300 enemigos).", True),
+                    ("meta", "Clásico",
                      f"{S.SUSTI_META} monstruos contados contra reloj; cada derrota suma tiempo. Al final, el Tigre. "
                      f"Récord: {g.record_meta} pts", True),
                     ("infinito", "Infinito", f"Monstruos sin fin contra reloj. ¿Hasta dónde llega tu combo? Récord: {g.record_susti} pts",
@@ -131,6 +134,9 @@ class TitleScene:
             self.app.audio.play("blip")
         elif k in (pygame.K_DOWN, pygame.K_s):
             self.sel = (self.sel + 1) % len(ops)
+            self.app.audio.play("blip")
+        elif k in (pygame.K_LEFT, pygame.K_RIGHT, pygame.K_a, pygame.K_d) and ops[self.sel][0] == "jugadores":
+            self.susti_jugadores = 3 - getattr(self, "susti_jugadores", 1)
             self.app.audio.play("blip")
         elif k in (pygame.K_LEFT, pygame.K_RIGHT, pygame.K_a, pygame.K_d) and ops[self.sel][0] == "destellos":
             self.elegir(ops[self.sel])
@@ -180,10 +186,14 @@ class TitleScene:
         elif self.pantalla == "modo":
             self.modo = clave
             self.ir("dificultad", 1)
+        elif self.pantalla == "susti" and clave == "jugadores":
+            self.susti_jugadores = 3 - getattr(self, "susti_jugadores", 1)
+            self.app.audio.play("blip")
         elif self.pantalla == "susti":
             from .susti import SustiScene
             self.app.audio.play("blip")
-            self.app.change(SustiScene(self.app, clave), TR.Entrada("iris", 0.6))
+            n = getattr(self, "susti_jugadores", 1)
+            self.app.change(SustiScene(self.app, clave, jugadores=n), TR.Entrada("iris", 0.6))
         elif self.pantalla == "dificultad":
             self.app.dificultad, self.app.modo = clave, self.modo
             self.app.audio.play("blip")
@@ -521,6 +531,7 @@ class TitleScene:
     def _personajes(self, surf):
         f = self.fonts
         img, globo, extra = self._chais_menu()
+        self._extra_chais = extra
         x, suelo, alto = S.WIDTH - 360, 612, 250
         chais = a_alto(img, alto)
         dy = dx = 0
@@ -552,7 +563,9 @@ class TitleScene:
 
     def _mover_jugador2(self, dt):
         """En «Con tu Capichais» llega el J2 a acompañar a Chais; si vuelves a «Solo», se va."""
-        quiere = self.pantalla == "modo" and self._clave_sel() == "pata"
+        quiere = ((self.pantalla == "modo" and self._clave_sel() == "pata")
+                  or (self.pantalla == "dificultad" and getattr(self, "modo", "solo") == "pata")
+                  or (self.pantalla == "susti" and getattr(self, "susti_jugadores", 1) == 2))
         objetivo = S.WIDTH - 210 if quiere else S.WIDTH + 80
         x = getattr(self, "_p2_x", S.WIDTH + 80)
         self._p2_anda = abs(objetivo - x) > 2
@@ -568,18 +581,26 @@ class TitleScene:
         if x > S.WIDTH + 60:
             return
         llego = getattr(self, "_p2_llego", None)
+        extra = getattr(self, "_extra_chais", None)
+        dx = dy = 0
         if getattr(self, "_p2_anda", False):
             img = caminando(sp.crackpi[self._p2_vista], self.t, 10)
         elif llego is not None and self.t - llego < 1.4:
             img = sp.crackpi_saluda[int(self.t * 5) % 3]
         else:
             img = sp.crackpi["frente"][0]
+            if extra and extra[0] == "salto":            # reacciona como Chais
+                dy = -extra[1]
+            elif extra and extra[0] == "tiembla":
+                dx = int(math.sin(self.t * 40 + 1) * 3)
+            elif extra and extra[0] == "zetas":
+                img = sp.crackpi_sueno[int(extra[1] * 1.5) % 2]
         img = a_alto(img, alto)
         sh = pygame.Surface((130, 24), pygame.SRCALPHA)
         pygame.draw.ellipse(sh, (0, 0, 0, 100), sh.get_rect())
         surf.blit(sh, sh.get_rect(center=(int(x), suelo - 2)))
         anda = getattr(self, "_p2_anda", False)
-        r = img.get_rect(midbottom=(int(x), suelo - (abs(math.sin(self.t * 12)) * 5 if anda else 0)))
+        r = img.get_rect(midbottom=(int(x) + dx, suelo + dy - (abs(math.sin(self.t * 12)) * 5 if anda else 0)))
         surf.blit(img, r)
         if llego is not None and self.t - llego < 1.6:
             ui.bubble(surf, self.fonts, "¡Vamos juntos!", r.centerx, r.y - 4, "normal", 18)

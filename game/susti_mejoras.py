@@ -42,13 +42,14 @@ class Mejoras:
 
     def aplicar(self, k, play):
         self.nivel[k] += 1
-        p = play.player
         if k == "mochila":
             S.PLAYER_MAX_AMMO += 10
-            p.ammo = min(S.PLAYER_MAX_AMMO, p.ammo + 10)
-        elif k == "taper":
-            p.max_hp += 25
-            p.heal(40)
+        for p in play.jugadores:                     # en cooperativo la mejora es del equipo
+            if k == "mochila":
+                p.ammo = min(S.PLAYER_MAX_AMMO, p.ammo + 10)
+            elif k == "taper":
+                p.max_hp += 25
+                p.heal(40)
 
     @property
     def tomadas(self):

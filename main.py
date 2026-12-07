@@ -108,7 +108,7 @@ class App:
     def start_game(self, entrada=None, prueba=True):
         if self.modo == "pata":                       # cooperativo: primero la prueba de teclado
             from game.coop import PruebaTecladoScene
-            self.change(PruebaTecladoScene(self) if prueba else PlayScene(self, coop=True), entrada)
+            self.change(PruebaTecladoScene(self) if prueba else PlayScene(self, coop=True, en_aula=True), entrada)
             return
         self.change(PlayScene(self, en_aula=True), entrada)
 

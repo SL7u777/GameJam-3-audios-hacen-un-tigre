@@ -1547,8 +1547,8 @@ def test_menu_susti_elige_meta_o_infinito():
     t = TitleScene(a)
     a.scene = t
     t.elegir(t.opciones()[1])
-    assert t.pantalla == "susti" and [o[0] for o in t.opciones()] == ["meta", "infinito", "volver"]
-    t.elegir(t.opciones()[1])
+    assert t.pantalla == "susti" and [o[0] for o in t.opciones()] == ["jugadores", "meta", "infinito", "volver"]
+    t.elegir(t.opciones()[2])
     assert isinstance(a.scene, SustiScene) and a.scene.modo == "infinito"
     a.scene.draw(a.screen)
     a.guardado.finales = set()
@@ -1996,7 +1996,7 @@ def test_menu_chais_reacciona_y_el_j2_llega_a_acompanar():
     img, globo, extra = t._chais_menu()
     assert extra and extra[0] == "tiembla"
     t.ir("susti")
-    assert t.opciones()[0][1] == "Clásico"
+    assert t.opciones()[1][1] == "Clásico"
 
 
 def test_tigres_medianos_atacan_al_toque_y_seguido():
@@ -2093,3 +2093,81 @@ def test_coop_empieza_con_la_prueba_de_teclado():
         assert isinstance(a.scene, PlayScene) and a.scene.coop
     finally:
         a.modo = "solo"
+
+
+def test_coop_aula_compartida_y_al_salir_se_divide():
+    play = PlayScene(app(), seed=3, coop=True, en_aula=True)
+    app().scene = play
+    p1, p2 = play.player, play.player2
+    assert play.dentro and play.dentro.nombre == "aula" and play.cam.w == S.WIDTH    # juntos: una sola pantalla
+    assert abs(p2.y - p1.y) < 5 and p2.x != p1.x
+    play.draw(app().screen)
+    play.salir()
+    assert play.dentro is None and play.cam.w == S.WIDTH // 2
+    assert math.hypot(p1.x - p2.x, p1.y - p2.y) < 120
+    play.draw(app().screen)
+
+
+def test_coop_crackpi_interactua_y_pasa_planchas():
+    play = _coop()
+    p1, p2 = play.player, play.player2
+    p2.x, p2.y = POI["copiadora"][0] + 10, POI["copiadora"][1]
+    p2.ammo = 0
+    play.handle_event(_tecla(pygame.K_RSHIFT))
+    assert p2.ammo == 12                                         # usó la fotocopiadora
+    p2.x, p2.y = play.world.nearest_free(800, 1500, 20)
+    p1.x, p1.y = p2.x + 30, p2.y
+    p1.ammo, p2.ammo = 12, 0
+    play.update(1 / 60)
+    assert play.interact and play.interact[1] == "pasar"
+    play.do_interact()
+    assert (p1.ammo, p2.ammo) == (7, 5)
+
+
+def test_susti_cooperativo_de_a_dos():
+    from game.susti import SustiScene
+    a = app()
+    s = SustiScene(a, "meta", seed=3, jugadores=2)
+    a.scene = s
+    s.listos, s.guia = S.SUSTI_LISTOS + 1, 0.0
+    p1, p2 = s.player, s.player2
+    assert s.coop and s.meta == 300 and s.mult_jefe == S.COOP_JEFES
+    for _ in range(60 * 6):
+        s.update(1 / 60)
+    s.draw(a.screen)
+    s.balas.append({"x": p2.x + 5, "y": p2.y, "vx": 0, "vy": 0, "t": 0.0})
+    hp = p2.hp
+    s._peligros(1 / 60)
+    assert p2.hp < hp                                            # los peligros también le pegan al J2
+    s.formularios.append({"x": p2.x, "y": p2.y, "t": 0.0})
+    s._formularios(0)
+    assert s.eleccion                                            # el J2 también recoge formularios
+    s.eleccion = None
+    p1.hp = p2.hp = 0
+    s.update(1 / 60)
+    s.update(1 / 60)
+    assert s.ending and s.resultado["causa"] == "sueño"
+    a.guardado.record_meta = 0
+
+
+def test_menu_crackpi_se_queda_en_dificultad_y_en_susti_de_a_dos():
+    from game.menu import TitleScene
+    a = app()
+    t = TitleScene(a)
+    a.scene = t
+    t.ir("modo")
+    t.elegir(t.opciones()[1])                                    # Con tu Capichais
+    assert t.pantalla == "dificultad"
+    for _ in range(60):
+        t.update(1 / 30)
+    assert t._p2_x < S.WIDTH                                     # sigue al lado de Chais
+    t.ir("susti")
+    for _ in range(60):
+        t.update(1 / 30)
+    assert t._p2_x > S.WIDTH                                     # en SUSTI de a uno, se va
+    t.sel = 0
+    t.elegir(t.opciones()[0])                                    # Jugadores: 2
+    for _ in range(60):
+        t.update(1 / 30)
+    assert t.susti_jugadores == 2 and t._p2_x < S.WIDTH
+    t.draw(a.screen)
