@@ -647,7 +647,7 @@ class PlayScene:
 
     def _update_j2(self, dt):
         p2 = self.player2
-        p2.update(dt, self.move_vector2() if p2.caido <= 0 else (0, 0), self.zona)
+        p2.update(dt, self.move_vector2() if p2.caido <= 0 and not self._quieto(p2) else (0, 0), self.zona)
         with self._como(p2):
             self._update_pickups(dt)
             self.interact2 = self.find_interaction()
@@ -981,7 +981,7 @@ class PlayScene:
         blit_billboard(surf, self.cam, img, e["x"], e["y"], 560 * (1 - k) ** 2, 120)
 
     def _objetivo(self, m):
-        en_pie = [q for q in self.jugadores if q.caido <= 0] or self.jugadores
+        en_pie = [q for q in self.jugadores if q.caido <= 0 and not self._quieto(q)] or self.jugadores
         return min(en_pie, key=lambda q: math.hypot(q.x - m.x, q.y - m.y))
 
     def _update_monsters(self, dt, obj):
@@ -1526,6 +1526,7 @@ class PlayScene:
                 self._draw_campus(lienzo)
                 self._post_mundo(lienzo)
                 self._flecha_pata(lienzo, q, cam, i)
+                self._sobre_mitad(lienzo, q)
                 if q.hp < q.max_hp * 0.3 and q.caido <= 0:
                     a = int(120 + 100 * math.sin(self.time * 6))
                     borde = pygame.Surface((mitad, S.HEIGHT), pygame.SRCALPHA)
@@ -1546,6 +1547,12 @@ class PlayScene:
             self._draw_pause(surf)
         if self.ending:
             self._draw_ending_banner(surf)
+
+    def _sobre_mitad(self, lienzo, q):
+        pass
+
+    def _quieto(self, q):
+        return False
 
     def _flecha_pata(self, surf, q, cam, i):
         """Si tu pata no está en tu mitad, una flecha en el borde te dice dónde anda."""

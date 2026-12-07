@@ -19,7 +19,12 @@ MEJORAS = {
     "reloj": ("Reloj adelantado", lambda n: "Cada derrota da 0.4 s más de tiempo."),
     "iman": ("Imán", lambda n: "Atraes paquetes y Hey Fit desde más lejos."),
     "pesada": ("Plancha pesada", lambda n: "Cada plancha empuja hacia atrás y frena un instante al monstruo."),
+    "amanecida_larga": ("Amanecida larga", lambda n: "La AMANECIDA dura 2 s más."),
+    "segundo_aire": ("Segundo aire", lambda n: "Al activar la AMANECIDA te curas 25."),
+    "capi_grande": ("Capibara grande", lambda n: "El pisotón del capibara llega más lejos."),
+    "capi_terco": ("Capibara terco", lambda n: "El modo capibara dura 2 s más."),
 }
+PROPIAS = {"amanecida_larga": "chais", "segundo_aire": "chais", "capi_grande": "crackpi", "capi_terco": "crackpi"}
 
 
 class Mejoras:
@@ -31,20 +36,21 @@ class Mejoras:
     def __getitem__(self, k):
         return self.nivel[k]
 
-    def ofrecer(self):
-        """3 mejoras distintas; si alcanza, ninguna de la oferta anterior."""
-        libres = [k for k in MEJORAS if self.nivel[k] < TOPE]
+    def ofrecer(self, pj="chais"):
+        """3 mejoras distintas; si alcanza, ninguna de la oferta anterior. Las propias, sólo a su dueño."""
+        libres = [k for k in MEJORAS if self.nivel[k] < TOPE and PROPIAS.get(k, pj) == pj]
         nuevas = [k for k in libres if k not in self.ultima]
         base = nuevas if len(nuevas) >= 3 else libres
         oferta = self.rnd.sample(base, min(3, len(base)))
         self.ultima = set(oferta)
         return oferta
 
-    def aplicar(self, k, play):
+    def aplicar(self, k, play, quien=None):
         self.nivel[k] += 1
+        play.mult += S.MEJORA_VIDA                   # los monstruos se adaptan a un equipo más fuerte
         if k == "mochila":
             S.PLAYER_MAX_AMMO += 10
-        for p in play.jugadores:                     # en cooperativo la mejora es del equipo
+        for p in play.jugadores if quien is None else [quien]:
             if k == "mochila":
                 p.ammo = min(S.PLAYER_MAX_AMMO, p.ammo + 10)
             elif k == "taper":
@@ -60,8 +66,59 @@ class Eleccion:
     """Pantalla de las 3 cartas (el juego queda en pausa)."""
     W, H, GAP = 300, 210, 30
 
-    def __init__(self, play, oferta):
+    TECLAS = {"chais": ((pygame.K_a,), (pygame.K_d,)), "crackpi": ((pygame.K_LEFT,), (pygame.K_RIGHT,))}
+
+    def __init__(self, play, oferta, mej=None, quien=None):
         self.play, self.oferta, self.sel, self.t = play, oferta, 0, 0.0
+        self.mej, self.quien = mej or play.mejoras, quien
+
+    def handle_mitad(self, ev):
+        """De a dos: cada uno elige con sus teclas. Devuelve la clave elegida o None."""
+        if self.t < 0.3 or ev.type != pygame.KEYDOWN:
+            return None
+        izq, der = self.TECLAS[self.quien.pj]
+        chais = self.quien.pj == "chais"
+        if ev.key in izq:
+            self.sel = (self.sel - 1) % len(self.oferta)
+        elif ev.key in der:
+            self.sel = (self.sel + 1) % len(self.oferta)
+        elif chais and pygame.K_1 <= ev.key < pygame.K_1 + len(self.oferta):
+            return self.oferta[ev.key - pygame.K_1]
+        elif ev.key in (pygame.K_e, pygame.K_SPACE) if chais else \
+                any(ev.key == pygame.key.key_code(n) for n in S.J2_LANZAR + S.J2_USAR):
+            return self.oferta[self.sel]
+        return None
+
+    def draw_mitad(self, surf):
+        """Las 3 cartas en la mitad de quien recogió el Formulario (el juego sigue)."""
+        f, w = self.play.app.fonts_menu, surf.get_width()
+        resta = max(0.0, S.ELECCION_TIEMPO - self.t)
+        ui.text(surf, f, f"¡FORMULARIO!  {int(resta) + 1} s", (w // 2, 362), 28, (140, 230, 255), True, "midtop")
+        ui.bar(surf, pygame.Rect(w // 2 - 120, 397, 240, 8), resta / S.ELECCION_TIEMPO, (140, 230, 255))
+        cw, gap = 186, 10
+        x0 = w // 2 - (3 * cw + 2 * gap) // 2
+        for i, k in enumerate(self.oferta):
+            elegida = i == self.sel
+            r = pygame.Rect(x0 + i * (cw + gap), 418 - (6 if elegida else 0), cw, 164)
+            ui.panel(surf, r, color=(20, 30, 52), alpha=240, border=(140, 230, 255) if elegida else (90, 110, 140),
+                     radius=12)
+            nombre, desc = MEJORAS[k]
+            n = self.mej[k]
+            ui.text(surf, f, "NUEVA" if n == 0 else f"Nivel {n + 1}", (r.right - 10, r.y + 8), 13, (255, 214, 120),
+                    True, "topright")
+            y = r.y + 30
+            for ln in ui.wrap(nombre, f.get(19, True), r.w - 16):
+                ui.text(surf, f, ln, (r.centerx, y), 19, (255, 255, 255), True, "midtop")
+                y += 22
+            y += 4
+            for ln in ui.wrap(desc(n), f.get(15), r.w - 20)[:4]:
+                ui.text(surf, f, ln, (r.centerx, y), 15, (232, 238, 248), False, "midtop")
+                y += 19
+            for j in range(TOPE):
+                c = (140, 230, 255) if j < n else (255, 214, 120) if j == n else (60, 70, 90)
+                pygame.draw.circle(surf, c, (r.centerx + (j - 1) * 18, r.bottom - 14), 5)
+        pista = "A / D elegir · E tomar" if self.quien.pj == "chais" else "flechas elegir · J / K tomar"
+        ui.text(surf, f, pista, (w // 2, 590), 15, (200, 210, 230), False, "midtop")
 
     def rects(self):
         total = len(self.oferta) * self.W + (len(self.oferta) - 1) * self.GAP
@@ -93,7 +150,7 @@ class Eleccion:
         return None
 
     def draw(self, surf):
-        play, f = self.play, self.play.app.fonts_menu
+        f = self.play.app.fonts_menu
         velo = pygame.Surface((S.WIDTH, S.HEIGHT), pygame.SRCALPHA)
         velo.fill((6, 10, 24, int(170 * min(1.0, self.t / 0.2))))
         surf.blit(velo, (0, 0))
@@ -105,7 +162,7 @@ class Eleccion:
             ui.panel(surf, r, color=(20, 30, 52), alpha=245, border=(140, 230, 255) if elegida else (90, 110, 140),
                      radius=14)
             nombre, desc = MEJORAS[k]
-            n = play.mejoras[k]
+            n = self.mej[k]
             ui.text(surf, f, f"[{i + 1}]", (r.x + 14, r.y + 12), 18, (170, 190, 220), True)
             ui.text(surf, f, "NUEVA" if n == 0 else f"Nivel {n + 1}", (r.right - 14, r.y + 14), 16,
                     (255, 214, 120), True, "topright")

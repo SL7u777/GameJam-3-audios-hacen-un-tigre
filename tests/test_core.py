@@ -2141,8 +2141,8 @@ def test_susti_cooperativo_de_a_dos():
     assert p2.hp < hp                                            # los peligros también le pegan al J2
     s.formularios.append({"x": p2.x, "y": p2.y, "t": 0.0})
     s._formularios(0)
-    assert s.eleccion                                            # el J2 también recoge formularios
-    s.eleccion = None
+    assert id(p2) in s.elecciones and not s.eleccion             # el J2 recoge y elige en su mitad
+    s.elecciones.clear()
     p1.hp = p2.hp = 0
     s.update(1 / 60)
     s.update(1 / 60)
@@ -2252,3 +2252,70 @@ def test_susti_crackpi_modo_capibara_y_barras_propias():
     s.amanece, p2.capi, p2.ammo, p2.shoot_cd = 5, 0, 0, 0
     s.handle_event(_tecla(pygame.K_j))
     assert not s.planchas                                       # la AMANECIDA es sólo de Chais
+
+
+def test_susti_de_a_dos_mejoras_individuales_en_su_mitad():
+    from game.susti import SustiScene
+    from game.susti_mejoras import PROPIAS
+    a = app()
+    s = SustiScene(a, "meta", seed=5, jugadores=2)
+    a.scene = s
+    s.guia, s.listos = 0, 9
+    p1, p2 = s.player, s.player2
+    p2.x, p2.y = p1.x + 300, p1.y
+    for _ in range(20):                                          # cada uno recibe sólo sus mejoras propias
+        assert not any(PROPIAS.get(k) == "chais" for k in p2.mejoras.ofrecer("crackpi"))
+        assert not any(PROPIAS.get(k) == "crackpi" for k in p1.mejoras.ofrecer("chais"))
+    s.formularios.append({"x": p2.x, "y": p2.y, "t": 0.0})
+    s._formularios(0)
+    e = s.elecciones[id(p2)]
+    assert s._quieto(p2) and not s._quieto(p1) and not s.eleccion
+    m = Monster(p2.x + 30, p2.y, 3)
+    s.monsters, s.aparece_t = [m], 1e9
+    assert s._objetivo(m) is p1                                  # nadie persigue al que está en su burbuja
+    x, mult = p2.x, s.mult
+    s.move_vector2 = lambda: (1, 0)
+    s.update(1 / 60)
+    hp = p2.hp
+    p2.damage(40)
+    assert p2.x == x and p2.hp == hp                             # quieto e intocable
+    s.draw(a.screen)
+    e.t = 1.0
+    s.handle_event(_tecla(pygame.K_RIGHT))
+    elegida = e.oferta[e.sel]
+    s.handle_event(_tecla(pygame.K_k))
+    assert not s._quieto(p2) and p2.mejoras[elegida] == 1 and p1.mejoras[elegida] == 0
+    assert abs(s.mult - (mult + S.MEJORA_VIDA)) < 1e-9           # los monstruos se adaptan
+    s.formularios.append({"x": p1.x, "y": p1.y, "t": 0.0})
+    s._formularios(0)
+    assert s._quieto(p1)
+    for _ in range(int(S.ELECCION_TIEMPO * 60) + 5):             # si no elige, se toma una sola
+        s.update(1 / 60)
+    assert not s._quieto(p1) and sum(p1.mejoras.nivel.values()) == 1
+
+
+def test_susti_mejoras_propias_de_chais_y_crackpi():
+    from game.susti import SustiScene
+    a = app()
+    s = SustiScene(a, "meta", seed=6, jugadores=2)
+    a.scene = s
+    s.guia, s.listos = 0, 9
+    p1, p2 = s.player, s.player2
+    p1.mejoras.nivel["amanecida_larga"] = 1
+    p1.mejoras.nivel["segundo_aire"] = 1
+    p1.hp = 30
+    s.amanecida = 1.0
+    s.handle_event(_tecla(pygame.K_q))
+    assert s.amanece == S.AMANECIDA_DUR + 2 and p1.hp == 55
+    p2.mejoras.nivel["capi_terco"] = 1
+    p2.mejoras.nivel["capi_grande"] = 1
+    p2.capi_barra = 1.0
+    s.handle_event(_tecla(pygame.K_l))
+    assert p2.capi == S.CAPI_DUR + 2 + S.CAPI_TRANS
+    p2.capi_trans = 0
+    borde = Monster(p2.x + S.CAPI_RADIO + 20, p2.y, 5)
+    s.monsters, s.aparece_t = [borde], 1e9
+    s.handle_event(_tecla(pygame.K_j))
+    for _ in range(int(S.CAPI_SALTO * 60) + 8):
+        s.update(1 / 60)
+    assert borde.hp < borde.max_hp                               # el capibara grande llega más lejos
