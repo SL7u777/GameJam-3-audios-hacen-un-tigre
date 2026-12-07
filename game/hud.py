@@ -209,6 +209,11 @@ def draw_hud(surf, play, fonts):
 
     # ---- medidor del rector (arriba al centro) ---------------------------
     cx = S.WIDTH // 2
+    final = getattr(play, "final", None)
+    if final and (final.pelea or final.estado == "fuente"):
+        final.draw_barra(surf, fonts, pygame.Rect(cx - 170, 12, 340, 58))
+        _objetivo_y_minimapa(surf, play, fonts)
+        return
     ui.panel(surf, (cx - 170, 12, 340, 58))
     ui.text(surf, fonts, "Monstruos que llegaron al rector", (cx, 16), 15, (255, 230, 200), True, "midtop")
     for i in range(S.RECTOR_METER_MAX):
@@ -224,7 +229,10 @@ def draw_hud(surf, play, fonts):
     ui.text(surf, fonts, f"Creen el rumor: {believers}   Monstruos: {len(play.monsters)}",
             (cx, 76), 15, S.CHAT, True, "midtop")
 
-    # ---- objetivo ---------------------------------------------------------
+    _objetivo_y_minimapa(surf, play, fonts)
+
+
+def _objetivo_y_minimapa(surf, play, fonts):
     obj, _ = play.objective()
     txt, tope = "Objetivo: " + obj, S.WIDTH - 185 - 36          # el panel crece con el texto sin tocar el minimapa
     size = next((t for t in (17, 15, 13) if fonts.get(t, True).size(txt)[0] + 24 <= tope), 13)

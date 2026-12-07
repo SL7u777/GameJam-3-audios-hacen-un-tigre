@@ -791,13 +791,13 @@ class EndScene(Scene):
                                  (paper.right - 30, paper.y + 150 + i * 30))
             self._sello(surf, f, (paper.centerx + 60, paper.bottom - 90))
             title, color = "¡CHAIS APROBÓ!", (150, 255, 180)
-            if self.stats.get("clase"):
-                title = "¡CHAIS Y SU CLASE APROBARON!"
-                self._clase(surf, f, sp)
-            elif self.stats.get("verdadero"):
+            if self.stats.get("verdadero"):
                 title = "¡EL RUMOR MURIÓ!"
                 self._multitud(surf, f, sp)
-            if self.stats.get("verdadero") and not self.stats.get("clase"):
+            elif self.stats.get("clase"):
+                title = "¡CHAIS Y SU CLASE APROBARON!"
+                self._clase(surf, f, sp)
+            if self.stats.get("verdadero"):
                 img = a_alto(sp.chais_celebra[(0, 1, 0, 2)[int(self.t * 6) % 4]], 155)
             else:
                 img = a_alto(caminando(sp.chais["frente"], self.t), 155)

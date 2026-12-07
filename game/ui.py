@@ -86,9 +86,13 @@ def bubble(surf, fonts, text, x, y, kind="normal", size=15, ocupados=None, max_s
             box.bottom = o.top - 3
         if base - box.bottom > max_sube or any(box.colliderect(o) for o in ocupados):
             return None                        # no hay sitio: mejor no dibujarlo que armar una torre
+        punta = box.bottom + 9
+        if any(o.colliderect((x - 5, box.bottom, 10, 9)) for o in ocupados):
+            punta = None                       # la punta caería sobre otro globo
         ocupados.append(box)
     r.center = box.center
-    pygame.draw.polygon(surf, bg, [(x - 5, box.bottom - 1), (x + 5, box.bottom - 1), (x, punta)])
+    if punta:
+        pygame.draw.polygon(surf, bg, [(x - 5, box.bottom - 1), (x + 5, box.bottom - 1), (x, punta)])
     pygame.draw.rect(surf, bg, box, border_radius=8)
     pygame.draw.rect(surf, fg, box, 1, border_radius=8)
     surf.blit(img, r)

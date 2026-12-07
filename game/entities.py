@@ -274,6 +274,8 @@ class Monster(Entity):
         self.reunion = None
         self.caza = False        # modo SUSTI: siempre va por Chais, no al Rectorado
         self.mordida_cd, self.muerde = 0.0, 0.0
+        self.piso, self.rendido = None, False          # batalla final: no baja de piso, queda de rodillas
+        self.escala, self.furia, self.viral_final = 1.0, False, False
 
     HOJAS = {"tigre": "tiger", "captura": "captura", "voz": "nota_voz"}
     barra = True
@@ -312,7 +314,7 @@ class Monster(Entity):
     @property
     def speed(self):
         if self.tiger:
-            return S.TIGER_SPEED * (1.5 if self.mediano else 1.0)
+            return S.TIGER_SPEED * (1.5 if self.mediano else 1.0) * (1.3 if self.furia else 1.0)
         return S.MONSTER_SPEED * (1.0 + 0.04 * (6 - min(6, self.members)))
 
     CUERPO_TIGRE = (36, 38)        # medio largo del lomo y grosor: el cuerpo es una cápsula, no un círculo
@@ -347,6 +349,8 @@ class Monster(Entity):
     @property
     def forma(self):
         """(ancho, alto, elevación) del sprite: se agacha antes de saltar, se estira en el aire y amortigua al caer."""
+        if self.rendido:
+            return 1.12, 0.72, 0.0
         a = self.ataque
         if a:
             return self._forma_ataque(a)
@@ -548,6 +552,9 @@ class Monster(Entity):
         self.hp -= dmg
         self.flash = 0.15
         self.stun = max(self.stun, stun)
+        if self.piso is not None and self.hp <= self.piso:
+            self.hp, self.rendido = self.piso, True
+            return
         if self.hp <= 0:
             self.alive = False
         elif self.tiger and not self.dividido and S.TIGRE_SE_DIVIDE and self.hp <= self.max_hp / 2:

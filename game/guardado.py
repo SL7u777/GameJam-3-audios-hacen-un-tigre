@@ -8,7 +8,7 @@ RUTA = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
 FINALES = [
     ("victoria", "¡Chais aprobó!", "Entrega las 3 fuentes al rector a tiempo."),
     ("secreto", "Aprobó toda la clase", "Alguien detrás de la Biblioteca necesita ayuda..."),
-    ("verdadero", "El rumor muere", "Ayuda a los que te piden una mano y gana."),
+    ("verdadero", "El rumor muere", "Ayuda a todos los que te piden una mano y gana."),
     ("cierre", "La UNI cerró", "Deja que 3 monstruos lleguen al rector."),
     ("desmayo", "Chais se desmayó", "Quédate sin vida."),
     ("hora", "Se acabó el tiempo", "Deja que den las 3:00 pm."),
@@ -19,7 +19,7 @@ BUENOS = ("victoria", "secreto", "verdadero")
 def clave_final(win, reason, stats):
     if not win:
         return reason
-    return "secreto" if stats.get("clase") else "verdadero" if stats.get("verdadero") else "victoria"
+    return "verdadero" if stats.get("verdadero") else "secreto" if stats.get("clase") else "victoria"
 
 
 class Guardado:

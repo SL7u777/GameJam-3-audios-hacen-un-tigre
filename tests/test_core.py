@@ -170,8 +170,9 @@ def test_losing_cancels_interview():
 
 
 def _ante_el_rector(play):
-    """Desde la puerta del Rectorado: entra y camina hasta el rector."""
+    """Desde la puerta del Rectorado (con el Tigre ya vencido): entra y camina hasta el rector."""
     p = play.player
+    play.final.estado = "fin"
     p.x, p.y = GOAL
     play.update(1 / 60)
     assert play.dentro and play.dentro.nombre == "rectorado" and not play.ending
@@ -1112,6 +1113,7 @@ def test_encuesta_de_la_tesista_baja_el_contador_y_final_verdadero():
     assert play.meter == 0 and play.misiones.tesista_estado == "camina"
     assert play.misiones.absorber(1) == 1                # sin escudo: el contador ya bajó
     play.misiones.bryan_estado = "ayuda"
+    play.secreto.estado = "ayudados"                      # el final verdadero también pide al grupo de Rydel
     play.ganar()
     assert clave_final(True, "rector", play.stats) == "verdadero"
 
@@ -1894,47 +1896,148 @@ def test_intro_cada_pagina_anima_desde_cero():
                 intro.draw(a.screen)
 
 
-def test_emboscada_del_tigre_al_llegar_con_las_3_fuentes():
-    play = _empty_play()
-    p = play.player
-    p.max_hp = p.hp = 1000
-    play.rumor.tiger_spawned = True                      # ya hay otro tigre por ahí: igual embosca
-    play.monsters.append(Monster(400, 600, 6, tiger=True))
-    p.x, p.y = play.world.nearest_free(GOAL[0] - 300, GOAL[1] - 250, 20)
-    play._emboscada(0.1)
-    assert play.emboscada is None                        # sin las 3 fuentes no pasa nada
-    p.sources = {"ENFEN", "SENAMHI", "INDECI"}
-    play._emboscada(0.1)
-    assert play.emboscada and play.emboscada_hecha
-    play.draw(app().screen)
-    hp = p.hp
-    for _ in range(int(S.EMBOSCADA_AVISO * 30) + 2):
-        play._emboscada(1 / 30)
-        if not play.emboscada:
-            break
-        if play.emboscada["t"] > S.EMBOSCADA_AVISO - S.EMBOSCADA_CAIDA:
+def _hasta(play, cond, seg=12.0, dibujar=False):
+    for i in range(int(seg * 30)):
+        if cond():
+            return True
+        play.update(1 / 30)
+        if dibujar and i % 20 == 0:
             play.draw(app().screen)
-    tigres = [m for m in play.monsters if m.tiger]
-    assert len(tigres) == 2 and tigres[-1].caza
-    assert p.hp == hp - S.EMBOSCADA_DANO                 # quieto: le cae encima
-    play._emboscada(0.1)
-    assert play.emboscada is None                        # sólo una vez
+    return cond()
 
 
-def test_emboscada_se_esquiva_si_te_mueves_a_tiempo():
+def _al_final(play):
+    p = play.player
+    p.sources.update({"ENFEN", "SENAMHI", "INDECI"})
+    p.x, p.y = play.world.nearest_free(GOAL[0] - 300, GOAL[1] - 250, 20)
+    play.update(1 / 30)
+    return play.final
+
+
+def _poner_fuente(play, q=None):
+    f = play.final
+    t = f.tigre
+    q = q or play.player
+    q.x, q.y = play.world.nearest_free(t.x, t.y + 110, q.radius)
+    assert _hasta(play, lambda: f.estado == "rendido", 2)
+    if q is play.player:
+        assert _hasta(play, lambda: play.interact and play.interact[1] == "fuente_final", 1)   # pasa el hitstop
+        play.handle_event(_tecla(pygame.K_e))
+    else:
+        play.handle_event(_tecla(pygame.K_k))
+    assert f.estado == "fuente"
+    assert _hasta(play, lambda: f.estado != "fuente", 3, dibujar=True)
+
+
+def test_batalla_final_cinematica_cerco_y_tres_fuentes():
+    from game.final import en_cerco
     play = _empty_play()
     p = play.player
-    p.sources = {"ENFEN", "SENAMHI", "INDECI"}
+    p.max_hp = p.hp = 1e6
+    play.monsters.append(Monster(1300, 3650, 3))             # cerca de la puerta: queda de público afuera
+    play.monsters.append(Monster(400, 600, 6, tiger=True))    # el Tigre suelto es el que cae
     p.x, p.y = play.world.nearest_free(GOAL[0] - 300, GOAL[1] - 250, 20)
-    play._emboscada(0.1)
-    for _ in range(int((S.EMBOSCADA_AVISO - S.EMBOSCADA_FIJA) * 30) + 1):
-        play._emboscada(1 / 30)
-    sombra = (play.emboscada["x"], play.emboscada["y"])
-    p.x, p.y = play.world.nearest_free(sombra[0] - 160, sombra[1], 20)    # se aparta cuando la sombra se fija
-    hp = p.hp
-    for _ in range(30):
-        play._emboscada(1 / 30)
-    assert p.hp == hp
+    play.update(1 / 30)
+    assert not play.final.activa                              # sin las 3 fuentes no pasa nada
+    f = _al_final(play)
+    assert f.estado == "bloqueo" and len(play.monsters) == 8 and len(f.publico) == 1
+    hora = play.time
+    assert _hasta(play, lambda: f.estado == "pelea", 10, dibujar=True)
+    t = f.tigre
+    assert t in play.monsters and t.escala > 1.1 and play.time == hora     # el reloj no corre
+    assert all(en_cerco(q.x, q.y) for q in play.jugadores) and p.ammo >= S.PLAYER_MAX_AMMO
+    play.draw(app().screen)
+    t.hit(t.max_hp)                                           # por más daño, queda de rodillas en 2/3
+    assert t.alive and t.rendido and abs(t.hp - t.max_hp * 2 / 3) < 1e-6
+    _poner_fuente(play)
+    assert f.usadas == ["ENFEN"] and f.fase == 2
+    assert _hasta(play, lambda: len([m for m in play.monsters if m.mediano]) == 3, 1)
+    play.draw(app().screen)
+    for m in [m for m in play.monsters if m.mediano]:
+        m.hit(m.hp + 1)
+    assert _hasta(play, lambda: f.tigre in play.monsters and f.tigre.rendido, 2)   # se juntan de rodillas
+    assert not play.students                                  # en la pelea nadie suelta estudiantes
+    _poner_fuente(play)
+    t = f.tigre
+    assert f.fase == 3 and t.furia
+    t.ataque = {"tipo": "embestida", "fase": "carga", "t": 0.0, "u": (1.0, 0.0), "pego": False}
+    t.x = 1300 + 400
+    f._contener()
+    assert t.stun > 0 and t.ataque is None and en_cerco(t.x, t.y)          # embestir el cerco lo aturde
+    t.stun = 0
+    t.hit(t.max_hp)
+    _poner_fuente(play)
+    assert f.estado == "revienta"
+    assert _hasta(play, lambda: f.estado == "fin", 6, dibujar=True)
+    assert play.dentro is play.cuartos["rectorado"] and not play.monsters and play.students
+
+
+def test_batalla_final_saltar_perder_y_reintentar():
+    play = _empty_play()
+    p = play.player
+    f = _al_final(play)
+    play.handle_event(_tecla(pygame.K_RETURN))               # la cinemática se salta
+    assert f.estado == "pelea" and f.tigre in play.monsters
+    play.update(1 / 30)
+    play.draw(app().screen)
+    f.tigre.hit(100)
+    p.hp = 0
+    play.update(1 / 30)
+    assert f.estado == "caido" and not play.ending
+    play.draw(app().screen)
+    play.handle_event(_tecla(pygame.K_RETURN))               # reintentar: de nuevo en el cerco, todo lleno
+    assert f.estado == "pelea" and p.hp == p.max_hp and f.tigre.hp == f.tigre.max_hp and not f.usadas
+    p.hp = 0
+    play.update(1 / 30)
+    play.handle_event(_tecla(pygame.K_ESCAPE))               # rendirse: derrota de verdad
+    play.update(1 / 30)
+    assert play.ending and play.ending["reason"] == "desmayo"
+
+
+def test_final_verdadero_tigre_viral_y_aliados():
+    from game.guardado import clave_final
+    play = _empty_play()
+    p = play.player
+    p.max_hp = p.hp = 1e6
+    play.misiones.bryan_estado, play.misiones.tesista_estado = "ayuda", "listo"
+    assert not play.misiones.completas                        # falta el grupo de Rydel
+    play.secreto.estado = "regalo"
+    assert play.misiones.completas
+    f = _al_final(play)
+    play.handle_event(_tecla(pygame.K_RETURN))
+    f.usadas, f.fase = ["ENFEN", "SENAMHI"], 3
+    t = f.tigre
+    t.piso = 1.0
+    t.hit(t.max_hp)
+    _poner_fuente(play)
+    assert f.estado == "viral"
+    assert _hasta(play, lambda: f.estado == "equipo", 7, dibujar=True)
+    assert len(f.aliados) == 6 and p.dorado > 0 and f.tigre.viral_final
+    assert _hasta(play, lambda: f.estado == "remate", 26, dibujar=True)  # los aliados también le pegan
+    assert _hasta(play, lambda: f.estado == "fin", 6, dibujar=True)
+    play.ganar()
+    assert clave_final(True, "rector", play.stats) == "verdadero"
+
+
+def test_batalla_final_de_a_dos_en_una_sola_pantalla():
+    play = PlayScene(app(), seed=3, coop=True)
+    play.students.clear()
+    play.rumor.seed_t = 1e9
+    p1, p2 = play.jugadores
+    p1.max_hp = p1.hp = p2.max_hp = p2.hp = 1e6
+    f = _al_final(play)
+    assert f.estado == "bloqueo" and play.cam is play.cam_total
+    play.draw(app().screen)
+    play.handle_event(_tecla(pygame.K_RETURN))
+    assert math.hypot(p2.x - 1340, p2.y - 3730) < 60          # Crackpi llegó corriendo
+    play.update(1 / 30)
+    play.draw(app().screen)
+    f.tigre.hit(f.tigre.max_hp)
+    _poner_fuente(play, p2)                                   # Crackpi también reproduce las fuentes
+    assert f.usadas == ["ENFEN"]
+    p1.caido = p2.caido = 5.0
+    play.update(1 / 30)
+    assert f.estado == "caido"
 
 
 def test_el_rumor_ya_no_pone_un_tigre_fijo_en_la_puerta():
@@ -2074,6 +2177,9 @@ def test_coop_el_j2_tambien_puede_entregar_las_fuentes():
     p2 = play.player2
     p2.sources.update({"ENFEN", "SENAMHI", "INDECI"})
     p2.x, p2.y = GOAL
+    play._check_goal()
+    assert not play.ending                                   # antes hay que vencer al Tigre
+    play.final.estado = "fin"
     play._check_goal()
     assert play.ending and play.ending["win"]
 

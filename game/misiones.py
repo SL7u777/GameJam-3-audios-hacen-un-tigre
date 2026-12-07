@@ -2,7 +2,7 @@
 
 Bryan, si le ganas, aparece cada cierto tiempo a patearle pelotazos a los monstruos.
 La tesista, si la ayudas, le baja un punto al rector y camina al Rectorado.
-Hacer las dos y ganar da el final verdadero.
+Hacer las dos, ayudar al grupo de Rydel y ganar da el final verdadero.
 """
 import math
 
@@ -51,7 +51,8 @@ class Misiones:
 
     @property
     def completas(self):
-        return self.bryan_estado == "ayuda" and self.tesista_estado in ("camina", "listo")
+        return (self.bryan_estado == "ayuda" and self.tesista_estado in ("camina", "listo")
+                and self.play.secreto.ayudo)
 
     def _cerca(self, e, r=S.INTERACT_RANGE):
         p = self.play.player
@@ -120,7 +121,8 @@ class Misiones:
 
     def _aviso_verdadero(self):
         if self.completas:
-            self.play.toast("Ayudaste a Bryan y a Lucía... si ganas, algo especial pasará.", 4.5, (255, 230, 150))
+            self.play.toast("Ayudaste a Bryan, a Lucía y al grupo de Rydel... en el Rectorado pasará algo especial.",
+                            4.5, (255, 230, 150))
 
     def absorber(self, puntos):
         """El rector descuenta lo que la tesis ya le explicó."""

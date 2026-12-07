@@ -87,6 +87,7 @@ class Secreto:
                    (255, 200, 150), nivel="personal")
         play.toast(C.RYDEL_PISTA, 5.5, (255, 235, 150))
         play.audio.play("source")
+        play.misiones._aviso_verdadero()
 
     def willy(self):
         """Willy entrega el Hey Fit dorado si vas de parte de Rydel."""

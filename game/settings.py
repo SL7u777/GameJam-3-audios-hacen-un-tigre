@@ -110,8 +110,12 @@ TIGRE_GOLPE_CD = 0.8
 TIGRE_ATAQUES = ("zarpazo", "embestida", "rugido")
 TIGRE_PAUSA = 1.15
 # con las 3 fuentes, al acercarse al Rectorado el Tigre embosca: su sombra te sigue, se fija y cae
-EMBOSCADA_RADIO, EMBOSCADA_AVISO, EMBOSCADA_FIJA, EMBOSCADA_CAIDA = 650, 1.2, 0.4, 0.45
-EMBOSCADA_DANO, EMBOSCADA_GOLPE_R = 25, 75
+FINAL_RADIO = 650            # con las 3 fuentes, a esta distancia del Rectorado empieza la batalla final
+FINAL_VIDA = 3.5             # el Tigre de la batalla final: vida × esto, peleada por tercios
+COOP_FINAL_VIDA = 1.4        # de a dos aguanta un poco más
+FINAL_REPONER = 4.0          # cada cuánto el público tira un paquete de planchas si a alguien le faltan
+VIRAL_FINAL_VIDA = 1.5       # final verdadero: el Tigre Viral
+EQUIPO_DORADO = 16.0         # segundos de Hey Fit dorado que regala Willy en el final verdadero
 ZARPAZO_ALCANCE = 62       # desde la cabeza
 ZARPAZO_AVISO = 0.4
 ZARPAZO_DANO = 18
