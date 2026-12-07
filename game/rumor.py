@@ -47,12 +47,7 @@ class RumorSystem:
             self._assign_seek(students)
         self._fuse(dt, students, monsters, ph)
         self._altavoz(dt, students, monsters)
-        if not self.tiger_spawned and len(player.sources) == 3:
-            # el rumor se defiende: el Tigre bloquea la bajada al Rectorado
-            self.tiger_spawned = True
-            monsters.append(Monster(950, 3330, 6, tiger=True, guard=(950, 3330)))
-            self.emit("tiger_guard")
-        elif not self.tiger_spawned and frac >= 2 / 3:
+        if not self.tiger_spawned and frac >= 2 / 3:
             self.tiger_spawned = True
             monsters.append(Monster(760, max(600, min(2200, player.y - 900)), 6, tiger=True))
             self.emit("tiger")

@@ -468,6 +468,7 @@ class Atrayente(Monster):
 
 # ---------------------------------------------------------------------- la partida
 class SustiScene(PlayScene):
+    ESQUIVE_PERMITIDO = True
     def __init__(self, app, modo="meta", seed=None, jugadores=1):
         super().__init__(app, seed=seed)
         dificultad.aplicar("susti")

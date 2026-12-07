@@ -98,6 +98,9 @@ TIGRE_GOLPE_CD = 0.8
 # repertorio del Tigre además del salto; entre un ataque y otro descansa TIGRE_PAUSA
 TIGRE_ATAQUES = ("zarpazo", "embestida", "rugido")
 TIGRE_PAUSA = 1.15
+# con las 3 fuentes, al acercarse al Rectorado el Tigre embosca: su sombra te sigue, se fija y cae
+EMBOSCADA_RADIO, EMBOSCADA_AVISO, EMBOSCADA_FIJA, EMBOSCADA_CAIDA = 650, 1.2, 0.4, 0.45
+EMBOSCADA_DANO, EMBOSCADA_GOLPE_R = 25, 75
 ZARPAZO_ALCANCE = 62       # desde la cabeza
 ZARPAZO_AVISO = 0.4
 ZARPAZO_DANO = 18

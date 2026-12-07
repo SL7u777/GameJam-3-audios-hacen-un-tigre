@@ -32,6 +32,7 @@ APURO = 150 / 180            # 2:30 pm: suena la versión rápida
 
 
 class PlayScene:
+    ESQUIVE_PERMITIDO = False          # la voltereta es sólo del modo SUSTI
     def __init__(self, app, seed=None, en_aula=False):
         self.app = app
         dificultad.aplicar(getattr(app, "dificultad", "regular"))
@@ -71,6 +72,7 @@ class PlayScene:
         self.cd = {"willy": 0.0, "copier": 0.0, "rector": 0.0, "ammo_msg": 0.0, "hurt_snd": 0.0, "lleno": 0.0,
                    "tigre": 0.0, "puerta": 0.0, "ay": 0.0}
         self.hitstop, self.golpes_dir = 0.0, []
+        self.emboscada, self.emboscada_hecha = None, False
         self.hint = None             # (fuente, tiempo) parpadea en el minimapa
         self.board_stop = None
         self.interact = None
@@ -197,7 +199,8 @@ class PlayScene:
                 self.big_map = not self.big_map
             elif ev.key == pygame.K_v:
                 self.alternar_fp()
-            elif ev.key in (pygame.K_LSHIFT, pygame.K_RSHIFT) and S.ESQUIVE and not self.dentro:
+            elif (ev.key in (pygame.K_LSHIFT, pygame.K_RSHIFT) and S.ESQUIVE and self.ESQUIVE_PERMITIDO
+                  and not self.dentro):
                 if self.player.esquivar():
                     self.audio.play("esquive")
                     self.effects.append({"type": "polvo", "x": self.player.x, "y": self.player.y, "t": 0.0})
@@ -528,6 +531,7 @@ class PlayScene:
             self._toque_dorado()
         self.rumor.update(dt, frac, self.students, self.monsters, obj, self.world)
         self._handle_rumor_events()
+        self._emboscada(dt)
         self.students = [s for s in self.students if s.alive]
         self.caminos_t -= dt
         if self.caminos_t <= 0 and any(m.chasing for m in self.monsters):
@@ -781,16 +785,67 @@ class PlayScene:
                 self.effects.append({"type": "altavoz", "x": data.x, "y": data.y, "t": 0.0})
                 if abs(data.y - self.player.y) < 600:
                     self.sonar("seed", data.x, data.y)
-            elif kind == "tiger_guard":
-                self.audio.play("tiger")
-                self.shake = 0.8
-                self.toast("¡Los audios se juntaron en EL TIGRE y bloquea la entrada al Rectorado! "
-                           "Derrótalo o esquívalo.", 5, (255, 180, 80))
             elif kind == "tiger":
                 self.audio.play("tiger")
                 self.shake = 0.8
                 self.toast("2:00 pm — El audio se hizo viral... ¡apareció EL TIGRE!", 5, (255, 180, 80))
         self.rumor.events.clear()
+
+    def _emboscada(self, dt):
+        """Con las 3 fuentes, cerca del Rectorado el Tigre cae del cielo: su sombra te persigue,
+        se fija un instante antes de caer y, si sigues ahí, te aplasta."""
+        p = self.player
+        e = self.emboscada
+        if e is None:
+            if (not self.emboscada_hecha and len(p.sources) == 3 and not self.dentro and not p.riding
+                    and math.hypot(p.x - GOAL[0], p.y - GOAL[1]) < S.EMBOSCADA_RADIO):
+                self.emboscada_hecha = True
+                self.emboscada = {"t": 0.0, "x": p.x, "y": p.y}
+                self.audio.play("tiger")
+                self.shake = 0.4
+                self.toast("¡GRRR! Algo te cae encima... ¡muévete!", 2.0, (255, 160, 90), nivel="personal")
+            return
+        e["t"] += dt
+        if e["t"] < S.EMBOSCADA_AVISO - S.EMBOSCADA_FIJA:
+            rx, ry = p.rumbo
+            k = min(1.0, dt * 7)
+            e["x"] += (p.x + rx * 45 - e["x"]) * k
+            e["y"] += (p.y + ry * 45 - e["y"]) * k
+        if e["t"] < S.EMBOSCADA_AVISO:
+            return
+        x, y = self.world.nearest_free(e["x"], e["y"], 30)
+        t = Monster(x, y, 6, tiger=True)
+        t.caza = t.warned = True
+        t.stun = 0.6
+        self.monsters.append(t)
+        self.emboscada = None
+        self.effects.append({"type": "polvo", "x": x, "y": y, "t": 0.0})
+        self.shake = 0.9
+        self.audio.play("tiger")
+        d = math.hypot(p.x - x, p.y - y) or 1
+        if d < S.EMBOSCADA_GOLPE_R + p.radius and not p.riding and p.dorado <= 0:
+            p.damage(S.EMBOSCADA_DANO)
+            self._golpe_desde(x, y)
+            self._empujar((p.x - x) / d, (p.y - y) / d, 120)
+            self.float_text(p.x, p.y, 70, f"-{S.EMBOSCADA_DANO}", (255, 130, 80))
+        self.toast("¡EMBOSCADA! EL TIGRE te cayó encima: derrótalo o métete al Rectorado.", 4, (255, 180, 80))
+
+    def _sombra_emboscada(self, surf):
+        e = self.emboscada
+        k = min(1.0, e["t"] / S.EMBOSCADA_AVISO)
+        draw_shadow(surf, self.cam, e["x"], e["y"], 18 + 52 * k)
+        fija = e["t"] >= S.EMBOSCADA_AVISO - S.EMBOSCADA_FIJA
+        col = (255, 40, 30) if fija and int(e["t"] * 14) % 2 else (255, 150, 60)
+        self._circulo(e["x"], e["y"], S.EMBOSCADA_GOLPE_R, col, 4 if fija else 2, surf)
+
+    def _tigre_cayendo(self, surf):
+        e = self.emboscada
+        cae = e["t"] - (S.EMBOSCADA_AVISO - S.EMBOSCADA_CAIDA)
+        if cae < 0:
+            return
+        k = min(1.0, cae / S.EMBOSCADA_CAIDA)
+        img = self.sprites.tiger["frente"][1]
+        blit_billboard(surf, self.cam, img, e["x"], e["y"], 560 * (1 - k) ** 2, 120)
 
     def _update_monsters(self, dt, obj):
         p = self.player
@@ -1259,7 +1314,8 @@ class PlayScene:
             surf.blit(velo, (0, 0))
 
     def _post_mundo(self, surf):
-        pass
+        if self.emboscada and not self.dentro:
+            self._tigre_cayendo(surf)
 
     def _hud(self, surf):
         draw_hud(surf, self, self.fonts)
@@ -1272,6 +1328,8 @@ class PlayScene:
         for e in self.effects:
             if e["type"] in ("wave", "bark", "altavoz", "rugido", "polvo"):
                 self._draw_ring(surf, e)
+        if self.emboscada:
+            self._sombra_emboscada(surf)
         for m in self.monsters:
             if m.tiger and m.ataque:
                 self._draw_aviso_tigre(surf, m)

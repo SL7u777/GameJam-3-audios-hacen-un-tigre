@@ -1684,9 +1684,13 @@ def test_monstruo_muerde_cada_medio_segundo_y_chais_se_queja():
 
 
 def test_esquive_con_shift_mueve_y_da_invulnerabilidad():
-    play = _empty_play()
+    campana = _empty_play()
+    campana.player.rumbo = (1.0, 0.0)
+    campana.handle_event(_tecla(pygame.K_LSHIFT))
+    assert campana.player.esquive == 0                  # en la campaña no hay voltereta
+    play = _susti()
     p = play.player
-    p.x, p.y = play.world.nearest_free(800, 1500, 60)
+    p.x, p.y = 1050, 750
     x0 = p.x
     p.rumbo = (1.0, 0.0)
     play.handle_event(_tecla(pygame.K_LSHIFT))
@@ -1881,3 +1885,53 @@ def test_intro_cada_pagina_anima_desde_cero():
             intro.update(1 / 30)
             if _ % 20 == 0:
                 intro.draw(a.screen)
+
+
+def test_emboscada_del_tigre_al_llegar_con_las_3_fuentes():
+    play = _empty_play()
+    p = play.player
+    p.max_hp = p.hp = 1000
+    play.rumor.tiger_spawned = True                      # ya hay otro tigre por ahí: igual embosca
+    play.monsters.append(Monster(400, 600, 6, tiger=True))
+    p.x, p.y = play.world.nearest_free(GOAL[0] - 300, GOAL[1] - 250, 20)
+    play._emboscada(0.1)
+    assert play.emboscada is None                        # sin las 3 fuentes no pasa nada
+    p.sources = {"ENFEN", "SENAMHI", "INDECI"}
+    play._emboscada(0.1)
+    assert play.emboscada and play.emboscada_hecha
+    play.draw(app().screen)
+    hp = p.hp
+    for _ in range(int(S.EMBOSCADA_AVISO * 30) + 2):
+        play._emboscada(1 / 30)
+        if not play.emboscada:
+            break
+        if play.emboscada["t"] > S.EMBOSCADA_AVISO - S.EMBOSCADA_CAIDA:
+            play.draw(app().screen)
+    tigres = [m for m in play.monsters if m.tiger]
+    assert len(tigres) == 2 and tigres[-1].caza
+    assert p.hp == hp - S.EMBOSCADA_DANO                 # quieto: le cae encima
+    play._emboscada(0.1)
+    assert play.emboscada is None                        # sólo una vez
+
+
+def test_emboscada_se_esquiva_si_te_mueves_a_tiempo():
+    play = _empty_play()
+    p = play.player
+    p.sources = {"ENFEN", "SENAMHI", "INDECI"}
+    p.x, p.y = play.world.nearest_free(GOAL[0] - 300, GOAL[1] - 250, 20)
+    play._emboscada(0.1)
+    for _ in range(int((S.EMBOSCADA_AVISO - S.EMBOSCADA_FIJA) * 30) + 1):
+        play._emboscada(1 / 30)
+    sombra = (play.emboscada["x"], play.emboscada["y"])
+    p.x, p.y = play.world.nearest_free(sombra[0] - 160, sombra[1], 20)    # se aparta cuando la sombra se fija
+    hp = p.hp
+    for _ in range(30):
+        play._emboscada(1 / 30)
+    assert p.hp == hp
+
+
+def test_el_rumor_ya_no_pone_un_tigre_fijo_en_la_puerta():
+    play = _empty_play()
+    play.player.sources = {"ENFEN", "SENAMHI", "INDECI"}
+    play.rumor.update(0.1, 0.3, play.students, play.monsters, play.player, play.world)
+    assert not any(m.tiger for m in play.monsters)
