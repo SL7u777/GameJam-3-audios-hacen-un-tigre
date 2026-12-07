@@ -502,7 +502,7 @@ class SustiScene(PlayScene):
             self.pendientes = [(k, round(f * self.meta)) for k, f in S.SUSTI_JEFES_META]
         else:
             self.bolsa = self.por_salir = None
-            self.pendientes = [("cadena", S.SUSTI_JEFE_CADA)]
+            self.pendientes = [("cadena", S.SUSTI_JEFE_CADA * self.n_jugadores)]
         self.lejos_t = 2.0
         self._mascara = pygame.Surface((S.WIDTH, S.HEIGHT))
         self._halo = _halo(440, 320, 225)
@@ -878,7 +878,7 @@ class SustiScene(PlayScene):
 
     def _reloj(self, dt):
         antes = self.reloj
-        self.reloj -= dt
+        self.reloj -= dt * S.SUSTI_RELOJ_VEL
         if self.mas_tiempo:
             self.mas_tiempo[1] -= dt
             if self.mas_tiempo[1] <= 0:
@@ -1110,7 +1110,7 @@ class SustiScene(PlayScene):
             nuevo = orden[(orden.index(self.jefe) + 1) % 4]
             if self.jefe == "tigre":
                 self.mult += S.SUSTI_SUBE_VIDA
-            self.pendientes.append((nuevo, self.derrotados + S.SUSTI_JEFE_CADA))
+            self.pendientes.append((nuevo, self.derrotados + S.SUSTI_JEFE_CADA * self.n_jugadores))
         self.jefe, self.desde = None, self.derrotados
         for it in self.pickups:
             it.active = True
@@ -1358,7 +1358,7 @@ class SustiScene(PlayScene):
             self.mejor_combo = max(self.mejor_combo, self.combo)
             pts = int((S.VIRAL_PUNTOS if viral else m.valor * 10) * self.multiplicador)
             self.puntos += pts
-            gana = S.SUSTI_TIEMPO_KILL + 0.4 * self._equipo("reloj")
+            gana = S.SUSTI_TIEMPO_KILL * (S.COOP_TIEMPO_KILL if self.coop else 1) + 0.3 * self._equipo("reloj")
             if self.modo == "infinito":
                 gana *= max(0.3, 1 - self.derrotados / 500)
             self.sumar_tiempo(S.VIRAL_TIEMPO if viral else round(gana, 1))

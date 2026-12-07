@@ -16,7 +16,7 @@ MEJORAS = {
     "taper": ("Taper del comedor", lambda n: "+25 de vida máxima y te cura 40."),
     "cafe": ("Café cargado", lambda n: "La AMANECIDA se llena 30 % más rápido."),
     "racha": ("Racha", lambda n: "El combo aguanta 1.5 s más."),
-    "reloj": ("Reloj adelantado", lambda n: "Cada derrota da 0.4 s más de tiempo."),
+    "reloj": ("Reloj adelantado", lambda n: "Cada derrota da 0.3 s más de tiempo."),
     "iman": ("Imán", lambda n: "Atraes paquetes y Hey Fit desde más lejos."),
     "pesada": ("Plancha pesada", lambda n: "Cada plancha empuja hacia atrás y frena un instante al monstruo."),
     "amanecida_larga": ("Amanecida larga", lambda n: "La AMANECIDA dura 2 s más."),

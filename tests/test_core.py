@@ -2327,3 +2327,20 @@ def test_susti_mejoras_propias_de_chais_y_crackpi():
     for _ in range(int(S.CAPI_SALTO * 60) + 8):
         s.update(1 / 60)
     assert borde.hp < borde.max_hp                               # el capibara grande llega más lejos
+
+
+def test_susti_reloj_mas_apretado_y_jefes_segun_jugadores():
+    from game.susti import SustiScene
+    s = _susti()
+    s.reloj = 50
+    s._reloj(1.0)
+    assert abs(s.reloj - (50 - S.SUSTI_RELOJ_VEL)) < 1e-6           # el reloj corre un poco más rápido
+    assert S.TIGER_HP == 1000                                         # el Tigre es el más duro
+    d = SustiScene(app(), "meta", seed=3, jugadores=2)
+    d.students, d.monsters = [], []
+    d.listos, d.guia = S.SUSTI_LISTOS + 1, 0.0
+    d.reloj = 10
+    _matar(d, 1)
+    assert abs(d.reloj - (10 + round(S.SUSTI_TIEMPO_KILL * S.COOP_TIEMPO_KILL, 1))) < 1e-6
+    i = SustiScene(app(), "infinito", seed=3, jugadores=2)
+    assert i.pendientes[0][1] == 2 * S.SUSTI_JEFE_CADA               # de a dos, jefes cada 70

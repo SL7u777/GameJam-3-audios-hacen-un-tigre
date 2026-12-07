@@ -141,11 +141,13 @@ ENTREVISTA_TIEMPO = 5.0
 # --- Modo SUSTI sin piedad (siempre con las cifras de Apeligrado) ------------------
 SUSTI_META = 150             # enemigos derrotados para que llegue el Tigre (×2 en cooperativo)
 SUSTI_JEFES_META = (("cadena", 0.2), ("megafono", 0.43), ("captura", 0.7))   # fracción de la meta
-SUSTI_JEFE_CADA = 35         # en Infinito, derrotados entre jefe y jefe
+SUSTI_JEFE_CADA = 35         # en Infinito, derrotados entre jefe y jefe (×2 de a dos)
 SUSTI_GUIA = 2.8             # guía rápida de lo nuevo antes de empezar (se salta con cualquier tecla)
 SUSTI_LISTOS = 1.4           # «¿LISTOS?» antes de empezar
 SUSTI_TIEMPO = 80            # el reloj empieza en 1:20
-SUSTI_TIEMPO_KILL = 1.2      # segundos que da cada derrota
+SUSTI_TIEMPO_KILL = 0.8      # segundos que da cada derrota
+SUSTI_RELOJ_VEL = 1.15       # el reloj corre un poco más rápido que el tiempo real
+COOP_TIEMPO_KILL = 0.7       # de a dos se derrota más seguido: cada derrota da menos tiempo
 SUSTI_TIEMPO_JEFE = 10
 SUSTI_RELOJ_TOPE = 120       # el reloj no guarda más de 2:00
 SUSTI_BONO_TIEMPO = 20       # puntos por cada segundo que sobra al ganar
