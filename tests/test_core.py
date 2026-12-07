@@ -2232,15 +2232,22 @@ def test_susti_crackpi_modo_capibara_y_barras_propias():
     assert p2.capi_barra > 0 and s.amanecida == 0             # la derrota llena la barra de quien la hizo
     p2.capi_barra = 1.0
     s.handle_event(_tecla(pygame.K_l))
-    assert p2.capi == S.CAPI_DUR and p2.capi_barra == 0
+    assert p2.capi_trans > 0 and p2.capi_barra == 0 and p2.speech[0] == "¡OÑOOO!"
+    s.draw(a.screen)
+    p2.capi_trans = 0
     hp = p2.hp
     p2.damage(50)
     assert p2.hp == hp                                         # el capibara es intocable
     cerca = Monster(p2.x + 60, p2.y, 5)
     lejos = Monster(p2.x + 400, p2.y, 5)
     s.monsters = [cerca, lejos]
-    s.handle_event(_tecla(pygame.K_j))                         # pisotón
-    assert cerca.hp < cerca.max_hp and lejos.hp == lejos.max_hp and s.pisotones
+    s.aparece_t = 1e9
+    s.handle_event(_tecla(pygame.K_j))                         # pisotón: salta...
+    assert p2.capi_salto > 0 and cerca.hp == cerca.max_hp
+    s.draw(a.screen)
+    for _ in range(int(S.CAPI_SALTO * 60) + 8):
+        s.update(1 / 60)
+    assert cerca.hp < cerca.max_hp and lejos.hp == lejos.max_hp and s.pisotones   # ...y aplasta al caer
     s.draw(a.screen)
     s.amanece, p2.capi, p2.ammo, p2.shoot_cd = 5, 0, 0, 0
     s.handle_event(_tecla(pygame.K_j))

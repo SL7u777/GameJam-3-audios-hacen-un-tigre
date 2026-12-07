@@ -2041,7 +2041,8 @@ class PlayScene:
         for e in ents:
             if math.hypot(e.x - p.x, e.y - p.y) > 650:
                 continue
-            pr = cam.project_sprite(e.x, e.y, getattr(e, "height", 50) + (34 if isinstance(e, Monster) else 6))
+            alto = 104 if getattr(e, "capi", 0) > 0 else getattr(e, "height", 50)
+            pr = cam.project_sprite(e.x, e.y, alto + (34 if isinstance(e, Monster) else 6))
             if pr and cam.on_screen(pr[0], pr[1], 0):
                 visibles.append((pr, e))
         ocupados = []

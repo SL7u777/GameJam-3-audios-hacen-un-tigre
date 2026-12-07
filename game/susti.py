@@ -624,16 +624,21 @@ class SustiScene(PlayScene):
                 self.toast(f"CAPIBARA al {int(p.capi_barra * 100)}%: derrota más monstruos", 2.0, (130, 200, 255),
                            nivel="personal")
             return
-        p.capi, p.capi_barra = S.CAPI_DUR, 0.0
+        p.capi, p.capi_barra, p.capi_trans = S.CAPI_DUR + S.CAPI_TRANS, 0.0, S.CAPI_TRANS
+        p.say("¡OÑOOO!", "tigre", 1.8)
         self.effects.append({"type": "polvo", "x": p.x, "y": p.y, "t": 0.0})
         self.cartel = ("¡MODO CAPIBARA!", "Crackpi aplasta en área con J y nada le hace daño", (130, 200, 255), 0.0)
         self.shake = 0.4
-        self.audio.play("tiger")
+        self.audio.play("monster")
 
     def _pisoton(self, p):
-        if p.capi_cd > 0:
+        if p.capi_cd > 0 or p.capi_trans > 0 or p.capi_salto > 0:
             return
-        p.capi_cd = S.CAPI_CD
+        p.capi_cd, p.capi_salto = S.CAPI_CD, S.CAPI_SALTO
+
+    def _aterriza(self, p):
+        p.capi_aplasta = 0.14
+        self.effects.append({"type": "polvo", "x": p.x, "y": p.y, "t": 0.0})
         self.pisotones.append({"x": p.x, "y": p.y, "t": 0.0})
         self.shake = max(self.shake, 0.25)
         self.sonar("wave", p.x, p.y)
@@ -911,6 +916,18 @@ class SustiScene(PlayScene):
         self.pisotones = [o for o in self.pisotones if o["t"] < 0.4]
         for q in self.jugadores:
             q.capi_cd = max(0.0, q.capi_cd - dt)
+            q.capi_aplasta = max(0.0, q.capi_aplasta - dt)
+            if q.capi_trans > 0:
+                antes = q.capi_trans
+                q.capi_trans = max(0.0, q.capi_trans - dt)
+                if antes > S.CAPI_TRANS / 2 >= q.capi_trans:       # ¡puf!: aparece el capibara
+                    self.effects.append({"type": "polvo", "x": q.x, "y": q.y, "t": 0.0})
+                    self.shake = max(self.shake, 0.5)
+                    self.audio.play("tiger")
+            if q.capi_salto > 0:
+                q.capi_salto = max(0.0, q.capi_salto - dt)
+                if q.capi_salto == 0:
+                    self._aterriza(q)
             if q.capi > 0:
                 q.capi = max(0.0, q.capi - dt)
                 if q.capi == 0:
@@ -1393,10 +1410,32 @@ class SustiScene(PlayScene):
         e = self.ending
         p = self.player
         if p.capi > 0 and not e:
+            k_trans = 1 - p.capi_trans / S.CAPI_TRANS if p.capi_trans > 0 else 1.0
+            if k_trans < 0.5:                                  # Crackpi gira y se infla antes del ¡puf!
+                k = k_trans / 0.5
+                base = self.sprites.crackpi["frente"][0]
+                img = pygame.transform.rotate(base, math.sin(k * 18) * 25 * k)
+                img = img.copy()
+                img.fill((int(140 * k), int(140 * k), int(160 * k)), special_flags=pygame.BLEND_RGB_ADD)
+                draw_shadow(surf, cam, p.x, p.y, 14 + 16 * k)
+                blit_billboard(surf, cam, img, p.x, p.y, 0, p.height * (1 + 0.6 * k))
+                return
             draw_shadow(surf, cam, p.x, p.y, 30)
             hoja = self.sprites.capibara[vista(cam, p.x, p.y, p.mira)]
-            img = hoja[1 + int(p.anim_t * 8) % 2] if p.moving else hoja[0]
-            r = blit_billboard(surf, cam, img, p.x, p.y, 0, 100)
+            if p.capi_salto > 0:
+                img = hoja[1 + int(p.capi_salto * 40) % 2]         # pataleando en el aire
+            elif p.moving:
+                img = hoja[1 + int(p.anim_t * 8) % 2]
+            else:
+                img = hoja[int(self.time * 3) % 3 if p.capi_cd > 0 else 0]
+            alto = 100
+            if k_trans < 1:                                    # aparece pasándose de tamaño
+                alto *= 1 + 0.35 * math.sin((k_trans - 0.5) / 0.5 * math.pi)
+            if p.capi_aplasta > 0:
+                img = pygame.transform.scale(img, (int(img.get_width() * 1.25), int(img.get_height() * 0.8)))
+                alto *= 0.8
+            z = math.sin(math.pi * (1 - p.capi_salto / S.CAPI_SALTO)) * 46 if p.capi_salto > 0 else 0
+            r = blit_billboard(surf, cam, img, p.x, p.y, z, alto)
             if r:
                 t = self.fonts.get(13, True).render("¡CAPIBARA!", True, (255, 255, 255))
                 bg = t.get_rect(midbottom=(r.centerx, r.top - 2)).inflate(6, 2)
@@ -1578,6 +1617,8 @@ class SustiScene(PlayScene):
         if self.combo >= 2:
             ui.text(surf, f, f"COMBO x{self.combo}  ×{self.multiplicador:.1f}", (cx, caja.y + 8), 16, (255, 214, 120),
                     True, "midtop")
+            ui.bar(surf, pygame.Rect(cx - 100, caja.y + 32, 200, 8), max(0.0, self.combo_t) / self.ventana,
+                   (255, 170, 60))
         partes = self.partes_jefe()
         if partes:
             vida = sum(max(0.0, m.hp) for m in partes)

@@ -58,6 +58,7 @@ J2_LANZAR = ("j", "right ctrl", "[0]")       # J2: flechas + J K L I (se adaptan
 J2_USAR = ("k", "right shift", "[.]")
 J2_PODER = ("l", "return", "enter")          # verdad en la campaña, AMANECIDA en SUSTI
 J2_EXTRA = ("i", "right alt", "[1]")          # Hey Fit dorado en la campaña, voltereta en SUSTI
+CAPI_TRANS, CAPI_SALTO = 0.7, 0.24     # transformación y salto del pisotón (el daño cae al aterrizar)
 CAPI_DUR, CAPI_CD, CAPI_RADIO, CAPI_DANO = 7.0, 0.55, 150, 55    # SUSTI: Crackpi se vuelve capibara gigante
 COOP_JEFES = 1.5               # con 2 jugadores: jefes con más vida y monstruos más seguido
 COOP_HORDA = 1.5

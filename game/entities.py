@@ -74,6 +74,7 @@ class Player(Entity):
         self.esquive, self.esquive_cd, self.invul = 0.0, 0.0, 0.0
         self.caido, self.pj, self.nombre = 0.0, "chais", "CHAIS"     # cooperativo: rendido hasta que lo despierten
         self.capi = self.capi_barra = self.capi_cd = 0.0             # SUSTI: modo capibara de Crackpi
+        self.capi_trans = self.capi_salto = self.capi_aplasta = 0.0
         self.esquive_dir, self.estela, self.esquive_listo = (0.0, 1.0), [], 0.0
 
     def update(self, dt, move, world):
