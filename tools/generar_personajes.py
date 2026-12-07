@@ -1000,9 +1000,9 @@ def _al_suelo(s, fondo):
     return t
 
 
-def sueno():
-    """Chais quedándose dormido: de pie con los ojos cerrados, cabecea, se sienta y se duerme sentado."""
-    base = dict(REPARTO["chais"], duerme=True)
+def sueno(nombre="chais"):
+    """Quedándose dormido: de pie con los ojos cerrados, cabecea, se sienta y se duerme sentado."""
+    base = dict(REPARTO[nombre], duerme=True)
     sentado = dict(base, sentado=True)
     de_pie = sprite(base, "frente")
     cuadros = [de_pie, _mover_cabeza(de_pie, 0, 2), sprite(sentado, "frente"),
@@ -1032,10 +1032,11 @@ def main():
         else:
             hojas[n] = [sprite(p, d, f) for d in VISTAS for f in range(3)]
     hojas["chais_sueno"] = sueno()   # 6 cuadros: los 3 de «frente» y los 3 de «izquierda»
+    hojas["crackpi_sueno"] = sueno("crackpi")
 
     def grupo(n):                    # cada grupo con su recorte para no cambiar el tamaño de los demás
-        if n == "chais_sueno":
-            return "sueno"
+        if n in ("chais_sueno", "crackpi_sueno"):
+            return n
         if n in MENU:
             return "menu"
         return ("pose" if n.endswith(("_saluda", "_jala")) else "habla" if n.endswith("_habla")

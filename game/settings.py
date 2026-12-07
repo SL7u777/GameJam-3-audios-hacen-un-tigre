@@ -54,6 +54,7 @@ PLANCHA_RANGE = 520
 PLANCHA_DAMAGE = 25
 SHOOT_COOLDOWN = 0.28
 DESTELLOS = True               # Opciones: «Destellos» (accesibilidad)
+COOP_REVIVIR = 8.0             # cooperativo: segundos dormido (x4 más rápido si tu pata está al lado)
 HURT_DUR = 0.3                 # animación de dolor de Chais
 MORDIDA_CADA = 0.5             # los monstruos muerden cada medio segundo (mismo daño por segundo que antes)
 MORDIDA_DUR = 0.28

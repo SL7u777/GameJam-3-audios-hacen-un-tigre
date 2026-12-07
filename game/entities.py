@@ -72,6 +72,7 @@ class Player(Entity):
         self.perdida = 0             # vida máxima sacrificada (se ve gris en la barra)
         self.sacrificio_t = 0.0      # animación del sacrificio
         self.esquive, self.esquive_cd, self.invul = 0.0, 0.0, 0.0
+        self.caido, self.pj, self.nombre = 0.0, "chais", "CHAIS"     # cooperativo: rendido hasta que lo despierten
         self.esquive_dir, self.estela, self.esquive_listo = (0.0, 1.0), [], 0.0
 
     def update(self, dt, move, world):
@@ -123,7 +124,7 @@ class Player(Entity):
         return True
 
     def damage(self, amount):
-        if self.riding or self.dorado > 0 or self.invul > 0:
+        if self.riding or self.dorado > 0 or self.invul > 0 or self.caido > 0:
             return
         self.hp = max(0.0, self.hp - amount)
         self.hurt_t = S.HURT_DUR

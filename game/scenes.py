@@ -418,7 +418,7 @@ class EndScene(Scene):
 
     def _terminar(self):
         if self.salida["tipo"] == "rebobinar":
-            self.app.start_game(TR.Entrada("destello", 0.4))
+            self.app.start_game(TR.Entrada("destello", 0.4), prueba=False)
         else:
             self.app.go_title(TR.Entrada("iris", 0.6), "finales" if self.galeria else "principal")
 

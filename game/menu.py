@@ -29,7 +29,7 @@ PRINCIPAL = [
 ]
 MODOS = [
     ("solo", "Solo", "Chais contra el rumor."),
-    ("pata", "Con tu Capichais", "Dos jugadores en la misma computadora (pantalla dividida)."),
+    ("pata", "Con tu Capichais", "Dos jugadores en la misma computadora, pantalla dividida: J1 con WASD, J2 con las flechas."),
 ]
 GUINDA_CLARO = (176, 44, 66)
 DORADO = (236, 190, 70)
@@ -88,7 +88,7 @@ class TitleScene:
         if self.pantalla == "principal":
             return [(k, n, d, k != "susti" or g.susti) for k, n, d in PRINCIPAL]
         if self.pantalla == "modo":
-            return [(k, n, d, k == "solo") for k, n, d in MODOS] + [("volver", "Volver", "", True)]
+            return [(k, n, d, True) for k, n, d in MODOS] + [("volver", "Volver", "", True)]
         if self.pantalla == "dificultad":
             return [(k, n, d, True) for k, n, d in DIFICULTADES] + [("volver", "Volver", "", True)]
         if self.pantalla == "susti":

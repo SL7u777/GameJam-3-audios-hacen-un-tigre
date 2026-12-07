@@ -262,6 +262,8 @@ class SpriteBank:
         self.chais_saluda = personaje("chais_saluda")["frente"]
         self.crackpi = personaje("crackpi")
         self.crackpi_saluda = personaje("crackpi_saluda")["frente"]
+        _s = personaje("crackpi_sueno")
+        self.crackpi_sueno = _s["frente"] + _s["izquierda"]
         self.avatares = {n: {pose: personaje(n + suf) for pose, suf in (("base", ""), ("saluda", "_saluda"), ("jala", "_jala"))}
                          for n in ("sebas", "isaac")}
         self.mano_fp = pygame.image.load(os.path.join(ASSETS, "criaturas", "mano_fp.png"))

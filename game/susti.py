@@ -472,7 +472,7 @@ class SustiScene(PlayScene):
     def __init__(self, app, modo="meta", seed=None, jugadores=1):
         super().__init__(app, seed=seed)
         dificultad.aplicar("susti")
-        self.modo, self.jugadores = modo, jugadores
+        self.modo, self.n_jugadores = modo, jugadores
         self.meta = S.SUSTI_META * jugadores
         self.world.noche = True
         self.world.deco = [d for d in self.world.deco if not d[2].startswith("parque_")]
@@ -1253,7 +1253,7 @@ class SustiScene(PlayScene):
             g.guardar()
         self.resultado = {"modo": self.modo, "gano": gano, "derrotados": self.derrotados, "meta": self.meta,
                           "puntos": self.puntos, "tiempo": self.time, "record": self.record, "nuevo": nuevo,
-                          "jugadores": self.jugadores, "causa": causa, "combo": self.mejor_combo, "bono": bono}
+                          "jugadores": self.n_jugadores, "causa": causa, "combo": self.mejor_combo, "bono": bono}
         self.ending = {"win": gano, "reason": "susti", "t": 0.0, "causa": causa, "fin": "meta" if gano else causa}
         self.shake = 0.6
         self.fp, self.eleccion = False, None
@@ -1271,7 +1271,7 @@ class SustiScene(PlayScene):
 
     def _terminar_salida(self):
         if self.salida["tipo"] == "rebobinar":
-            self.app.change(SustiScene(self.app, self.modo, jugadores=self.jugadores), TR.Entrada("destello", 0.4))
+            self.app.change(SustiScene(self.app, self.modo, jugadores=self.n_jugadores), TR.Entrada("destello", 0.4))
         else:
             self.app.go_title(TR.Entrada("iris", 0.6), "susti")
 

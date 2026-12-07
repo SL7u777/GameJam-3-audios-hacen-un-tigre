@@ -1,6 +1,7 @@
 """Escena principal de juego: une mundo, entidades, rumor, HUD y reglas."""
 import math
 import random
+from contextlib import contextmanager
 from types import SimpleNamespace
 
 import pygame
@@ -33,17 +34,31 @@ APURO = 150 / 180            # 2:30 pm: suena la versión rápida
 
 class PlayScene:
     ESQUIVE_PERMITIDO = False          # la voltereta es sólo del modo SUSTI
-    def __init__(self, app, seed=None, en_aula=False):
+    def __init__(self, app, seed=None, en_aula=False, coop=False):
         self.app = app
+        self.coop = coop
+        en_aula = en_aula and not coop
         dificultad.aplicar(getattr(app, "dificultad", "regular"))
         self.fonts, self.sprites, self.audio = app.fonts, app.sprites, app.audio
         self.rnd = random.Random(seed)
         self.world = World(self.fonts)
-        self.cam = Camera(S.WIDTH, S.HEIGHT)
+        self.cam = Camera(S.WIDTH // 2 if coop else S.WIDTH, S.HEIGHT)
         self.map_renderer = MapRenderer(self.world, self.fonts)
         self.world.flujo = Flujo(self.world)
         self.caminos_t = 0.0
         self.player = Player(*START)
+        self.jugadores = [self.player]
+        if coop:
+            p2 = Player(*self.world.nearest_free(START[0] + 50, START[1], 14))
+            p2.pj, p2.nombre = "crackpi", "CRACKPI"
+            p2.sources = self.player.sources                 # las fuentes son del equipo
+            self.player2 = p2
+            self.jugadores.append(p2)
+            self.cam2 = Camera(S.WIDTH // 2, S.HEIGHT)
+            self.look2 = [0.0, 40.0]
+            self.flujos = {id(self.player): self.world.flujo, id(p2): Flujo(self.world)}
+            self.interact2 = None
+            self._mitades = [pygame.Surface((S.WIDTH // 2, S.HEIGHT)) for _ in range(2)]
         self.students = []
         for i in range(S.N_STUDENTS):
             x, y = self.world.random_free_point(self.rnd)
@@ -187,6 +202,11 @@ class PlayScene:
                 self.app.audio.play(tipo)
             elif self.paused:
                 return
+            elif self.coop and ev.key in (pygame.K_RCTRL, pygame.K_KP0):
+                with self._como(self.player2):
+                    self.shoot()
+            elif self.coop and ev.key in (pygame.K_RSHIFT, pygame.K_KP_PERIOD):
+                self._interactuar_j2()
             elif ev.key == pygame.K_SPACE:
                 self.shoot()
             elif ev.key == pygame.K_e:
@@ -216,8 +236,31 @@ class PlayScene:
             if g:
                 self.shoot(target=g)
 
+    @contextmanager
+    def _como(self, jugador, camara=None, look=None):
+        """Mientras dura, el juego trata a `jugador` como «el jugador» (cooperativo)."""
+        antes = (self.player, self.cam, self.look, self.world.flujo)
+        self.player = jugador
+        if camara is not None:
+            self.cam, self.look = camara, look
+        if self.coop:
+            self.world.flujo = self.flujos[id(jugador)]
+        try:
+            yield
+        finally:
+            self.player, self.cam, self.look, self.world.flujo = antes
+
+    def otro(self, q):
+        return self.jugadores[1] if q is self.jugadores[0] else self.jugadores[0]
+
+    def move_vector2(self):
+        k = pygame.key.get_pressed()
+        return k[pygame.K_RIGHT] - k[pygame.K_LEFT], k[pygame.K_DOWN] - k[pygame.K_UP]
+
     def move_vector(self):
         k = pygame.key.get_pressed()
+        if self.coop:                                     # J1 sólo WASD: las flechas son del J2
+            return k[pygame.K_d] - k[pygame.K_a], k[pygame.K_s] - k[pygame.K_w]
         fp = self.fp and not self.dentro          # en primera persona las flechas giran
         mx = (k[pygame.K_d] or (k[pygame.K_RIGHT] and not fp)) - (k[pygame.K_a] or (k[pygame.K_LEFT] and not fp))
         my = (k[pygame.K_s] or k[pygame.K_DOWN]) - (k[pygame.K_w] or k[pygame.K_UP])
@@ -228,7 +271,7 @@ class PlayScene:
     # ------------------------------------------------------------------
     def shoot(self, target=None):
         p = self.player
-        if p.riding or p.shoot_cd > 0:
+        if p.riding or p.shoot_cd > 0 or p.caido > 0:
             return
         if p.ammo <= 0:
             if self.cd["ammo_msg"] <= 0:
@@ -296,9 +339,15 @@ class PlayScene:
     def float_text(self, x, y, z, text, color):
         self.effects.append({"type": "text", "x": x, "y": y, "z": z, "text": text, "color": color, "t": 0.0})
 
+    def _interactuar_j2(self):
+        with self._como(self.player2):
+            it = self.find_interaction()
+            if it and it[1] in ("copier", "vaquita"):
+                self.do_interact()
+
     def find_interaction(self):
         p = self.player
-        if p.riding:
+        if p.riding or p.caido > 0:
             return None
         if self.dentro:
             return self.dentro.interaccion()
@@ -313,13 +362,13 @@ class PlayScene:
             return secreto
         if near(POI["cientifico"]):
             return ("Hablar con el profe del sombrero", "cientifico")
-        if near(POI["willy"]):
+        if near(POI["willy"]) and not self.coop:
             return ("Entrar Donde Willy", "willy")
         if near(POI["copiadora"]):
             return ("Sacar copias de planchas", "copier")
         if self.bus.stopped and near((self.bus.x, self.bus.y), 100):
             return ("Subir a la Burrita", "bus")
-        for clave, (pos, texto) in PUERTAS.items():
+        for clave, (pos, texto) in ([] if self.coop else PUERTAS.items()):
             if near(pos, 70):
                 return (texto, "puerta", clave)
         return None
@@ -503,13 +552,15 @@ class PlayScene:
         frac = self._reloj(dt)
 
         p = self.player
-        mv = self.move_vector()
+        mv = self.move_vector() if p.caido <= 0 else (0, 0)
         fp = self.fp and not self.dentro
         if fp:
             mv = self._mover_fp(dt, mv)
         p.update(dt, mv, self.zona)
         if fp:
             p.facing = (math.sin(self.yaw), -math.cos(self.yaw))
+        if self.coop:
+            self._update_j2(dt)
         if self.dentro:
             self.dentro.update(dt)
             if self.dentro.debe_salir():
@@ -537,7 +588,11 @@ class PlayScene:
         if self.caminos_t <= 0 and any(m.chasing for m in self.monsters):
             self.caminos_t = 0.35
             self.world.flujo.actualizar(obj.x, obj.y)
+            if self.coop:
+                self.flujos[id(self.player2)].actualizar(self.player2.x, self.player2.y)
         self._update_monsters(dt, obj)
+        if self.coop:
+            self._coop_caidos(dt)
         self._update_planchas(dt)
         self._update_pickups(dt)
         self._update_manchas(dt, obj)
@@ -547,6 +602,31 @@ class PlayScene:
         if self.ending:
             self.eventos.entrevista = None
         self.update_camera(dt)
+
+    def _update_j2(self, dt):
+        p2 = self.player2
+        p2.update(dt, self.move_vector2() if p2.caido <= 0 else (0, 0), self.zona)
+        with self._como(p2):
+            self._update_pickups(dt)
+            it = self.find_interaction()
+            self.interact2 = it if it and it[1] in ("copier", "vaquita") else None
+
+    def _coop_caidos(self, dt):
+        """Rendido no es perder: despierta solo, o mucho antes si su pata se le para al lado."""
+        for q in self.jugadores:
+            o = self.otro(q)
+            if q.caido <= 0 and q.hp <= 0:
+                q.caido, q.hp = S.COOP_REVIVIR, 0.0
+                self.audio.play("lose")
+                self.toast(f"¡{q.nombre.title()} cayó rendido! {o.nombre.title()}: párate a su lado para despertarlo.",
+                           3.5, (255, 170, 120))
+            elif q.caido > 0:
+                cerca = o.caido <= 0 and math.hypot(o.x - q.x, o.y - q.y) < 75
+                q.caido -= dt * (4 if cerca else 1)
+                if q.caido <= 0:
+                    q.caido, q.hp, q.invul = 0.0, q.max_hp * 0.5, 1.5
+                    self.audio.play("source")
+                    self.toast(f"¡{q.nombre.title()} se despertó!", 2.2, (170, 255, 190), nivel="personal")
 
     def _reloj(self, dt):
         """Avanza la hora del examen con sus avisos. Devuelve la fracción del día."""
@@ -574,6 +654,9 @@ class PlayScene:
     # Primera persona
     # ------------------------------------------------------------------
     def alternar_fp(self):
+        if self.coop:
+            self.toast("En cooperativo no hay primera persona", 2.0, nivel="personal")
+            return
         self.fp = not self.fp
         p = self.player
         if self.fp:
@@ -714,6 +797,9 @@ class PlayScene:
         self.app.musica.poner(n)
 
     def update_camera(self, dt):
+        if self.coop and self.cam is not getattr(self, "cam2", None):
+            with self._como(self.player2, self.cam2, self.look2):
+                self.update_camera(dt)
         p = self.player
         self.fundido = max(0.0, self.fundido - dt)
         if self.dentro:
@@ -847,52 +933,69 @@ class PlayScene:
         img = self.sprites.tiger["frente"][1]
         blit_billboard(surf, self.cam, img, e["x"], e["y"], 560 * (1 - k) ** 2, 120)
 
+    def _objetivo(self, m):
+        en_pie = [q for q in self.jugadores if q.caido <= 0] or self.jugadores
+        return min(en_pie, key=lambda q: math.hypot(q.x - m.x, q.y - m.y))
+
     def _update_monsters(self, dt, obj):
-        p = self.player
         self._tigres_medianos(dt)
         for m in self.monsters:
             if not m.alive:
                 self._monster_defeated(m)
                 continue
-            m.update(dt, self.world, obj)
-            if m.rugido:
-                m.rugido = False
-                self.sonar("tiger", m.x, m.y)
-            for tipo, dato in m.golpes:
-                self._golpe_tigre(m, tipo, dato)
-            m.golpes.clear()
-            m.mordida_cd = max(0.0, m.mordida_cd - dt)
-            m.muerde = max(0.0, m.muerde - dt)
-            d, eje = (1e9, None) if self.dentro else m.contacto(p.x, p.y)
-            toca = d < m.alcance(p.radius)
-            if toca and p.dorado > 0 and not p.riding:
-                m.hit(S.DORADO_DANO_TIGRE * dt if m.tiger else m.hp + 1)
-            elif m.tiger and toca and not p.riding:
-                self._empujon_tigre(m, d, eje)
-            elif toca and m.stun <= 0 and m.mordida_cd <= 0:
-                m.mordida_cd, m.muerde = S.MORDIDA_CADA, S.MORDIDA_DUR
-                p.damage(S.MONSTER_DAMAGE_PER_SEC * S.MORDIDA_CADA)
-                self.audio.play("mordida")
-                self._golpe_desde(m.x, m.y)
-            if not m.warned and not m.guard and math.hypot(m.x - GOAL[0], m.y - GOAL[1]) < 700:
-                m.warned = True
-                self.toast("¡Un monstruo del rumor se acerca al Rectorado! ¡Detenlo!", 3.5, (255, 140, 120))
-            if m.reached and self.reunido:
-                m.reached = False                    # se queda en la puerta: el rector está reunido
-                if not m.toco:
-                    m.toco = True
-                    self.audio.play("toc")
-                    self.toast("¡Toc, toc! Un monstruo golpea la puerta, pero el rector está reunido con Chais.", 3.5,
-                               (255, 200, 150))
-            elif m.reached:
-                m.alive = False
-                self.meter += self.misiones.absorber(2 if m.tiger and not m.mediano else 1)
-                self.shake = 0.6
-                self.audio.play("gong")
-                who = "¡EL TIGRE" if m.tiger else "¡Un monstruo"
-                self.toast(f"{who} le contó el rumor al rector! ({min(self.meter, 3)}/3)", 4, (255, 120, 120))
+            if self.coop:
+                q = self._objetivo(m)
+                with self._como(q):
+                    self._procesar_monstruo(m, dt, q)
+            else:
+                self._procesar_monstruo(m, dt, obj)
         self.monsters = [m for m in self.monsters if m.alive]
-        self._ondas_rugido()
+        if self.coop:
+            for q in self.jugadores:
+                with self._como(q):
+                    self._ondas_rugido()
+        else:
+            self._ondas_rugido()
+
+    def _procesar_monstruo(self, m, dt, obj):
+        p = self.player
+        m.update(dt, self.world, obj)
+        if m.rugido:
+            m.rugido = False
+            self.sonar("tiger", m.x, m.y)
+        for tipo, dato in m.golpes:
+            self._golpe_tigre(m, tipo, dato)
+        m.golpes.clear()
+        m.mordida_cd = max(0.0, m.mordida_cd - dt)
+        m.muerde = max(0.0, m.muerde - dt)
+        d, eje = (1e9, None) if self.dentro else m.contacto(p.x, p.y)
+        toca = d < m.alcance(p.radius)
+        if toca and p.dorado > 0 and not p.riding:
+            m.hit(S.DORADO_DANO_TIGRE * dt if m.tiger else m.hp + 1)
+        elif m.tiger and toca and not p.riding:
+            self._empujon_tigre(m, d, eje)
+        elif toca and m.stun <= 0 and m.mordida_cd <= 0:
+            m.mordida_cd, m.muerde = S.MORDIDA_CADA, S.MORDIDA_DUR
+            p.damage(S.MONSTER_DAMAGE_PER_SEC * S.MORDIDA_CADA)
+            self.audio.play("mordida")
+            self._golpe_desde(m.x, m.y)
+        if not m.warned and not m.guard and math.hypot(m.x - GOAL[0], m.y - GOAL[1]) < 700:
+            m.warned = True
+            self.toast("¡Un monstruo del rumor se acerca al Rectorado! ¡Detenlo!", 3.5, (255, 140, 120))
+        if m.reached and self.reunido:
+            m.reached = False                    # se queda en la puerta: el rector está reunido
+            if not m.toco:
+                m.toco = True
+                self.audio.play("toc")
+                self.toast("¡Toc, toc! Un monstruo golpea la puerta, pero el rector está reunido con Chais.", 3.5,
+                           (255, 200, 150))
+        elif m.reached:
+            m.alive = False
+            self.meter += self.misiones.absorber(2 if m.tiger and not m.mediano else 1)
+            self.shake = 0.6
+            self.audio.play("gong")
+            who = "¡EL TIGRE" if m.tiger else "¡Un monstruo"
+            self.toast(f"{who} le contó el rumor al rector! ({min(self.meter, 3)}/3)", 4, (255, 120, 120))
 
     def _empujar(self, ux, uy, dist):
         p = self.player
@@ -1126,6 +1229,19 @@ class PlayScene:
             self.float_text(mo.x, mo.y, mo.height, "¡Guau!", (255, 255, 255))
 
     def _check_goal(self):
+        if self.coop:
+            for q in self.jugadores:
+                if q.caido <= 0 and math.hypot(q.x - GOAL[0], q.y - GOAL[1]) < GOAL_RADIUS:
+                    if len(q.sources) == 3:
+                        self.toast("¡El rector recibió las 3 fuentes del equipo!", 4, (255, 240, 150))
+                        self.ganar()
+                    elif self.cd["rector"] <= 0:
+                        self.cd["rector"] = 4.0
+                        faltan = ", ".join(n for n in ("ENFEN", "SENAMHI", "INDECI") if n not in q.sources)
+                        self.toast(f"Rector: «Sin fuentes oficiales no puedo decidir. Tráiganme: {faltan}»", 4,
+                                   (255, 220, 180))
+                    return
+            return
         p = self.player
         if self.dentro or math.hypot(p.x - GOAL[0], p.y - GOAL[1]) > GOAL_RADIUS:
             return
@@ -1140,6 +1256,8 @@ class PlayScene:
             self.toast(f"Rector: «Sin fuentes oficiales no puedo decidir. Tráeme: {faltan}»", 4, (255, 220, 180))
 
     def ganar(self):
+        if self.ending:
+            return
         self.ending = {"win": True, "reason": "rector", "t": 0.0}
         self.stats["clase"] = self.secreto.ayudo
         self.stats["verdadero"] = self.misiones.completas
@@ -1214,7 +1332,7 @@ class PlayScene:
         reason = None
         if self.meter >= S.RECTOR_METER_MAX:
             reason = "cierre"
-        elif self.player.hp <= 0:
+        elif (all(q.caido > 0 for q in self.jugadores) if self.coop else self.player.hp <= 0):
             reason = "desmayo"
         elif self.time >= S.PLAY_SECONDS:
             reason = "hora"
@@ -1254,7 +1372,7 @@ class PlayScene:
     # ------------------------------------------------------------------
     def _terminar_salida(self):
         if self.salida["tipo"] == "rebobinar":
-            self.app.start_game(TR.Entrada("destello", 0.4))
+            self.app.start_game(TR.Entrada("destello", 0.4), prueba=False)
         else:
             self.app.go_title(TR.Entrada("iris", 0.6))
 
@@ -1276,6 +1394,9 @@ class PlayScene:
             TR.iris(surf, self._foco, TR.radio_cierre(s["t"], TR.radio_max(surf, self._foco)))
 
     def _draw_juego(self, surf):
+        if self.coop:
+            self._draw_coop(surf)
+            return
         if self.dentro:
             self._draw_dentro(surf)
         else:
@@ -1316,6 +1437,78 @@ class PlayScene:
             velo = pygame.Surface((S.WIDTH, S.HEIGHT))
             velo.set_alpha(int(255 * min(1.0, self.fundido / 0.45)))
             surf.blit(velo, (0, 0))
+
+    def _draw_coop(self, surf):
+        """Pantalla partida: Chais a la izquierda y Crackpi a la derecha, cada uno con su cámara."""
+        mitad = S.WIDTH // 2
+        for i, (q, cam, look) in enumerate(((self.player, self.cam, self.look), (self.player2, self.cam2, self.look2))):
+            lienzo = self._mitades[i]
+            with self._como(q, cam, look):
+                self._draw_campus(lienzo)
+                self._post_mundo(lienzo)
+                if q.hp < q.max_hp * 0.3 and q.caido <= 0:
+                    a = int(120 + 100 * math.sin(self.time * 6))
+                    borde = pygame.Surface((mitad, S.HEIGHT), pygame.SRCALPHA)
+                    pygame.draw.rect(borde, (220, 20, 30, max(0, a)), borde.get_rect(), 14)
+                    lienzo.blit(borde, (0, 0))
+            surf.blit(lienzo, (i * mitad, 0))
+        pygame.draw.rect(surf, (20, 10, 16), (mitad - 3, 0, 6, S.HEIGHT))
+        pygame.draw.line(surf, (236, 190, 70), (mitad, 0), (mitad, S.HEIGHT), 2)
+        self._hud_coop(surf)
+        self.avisos.draw(surf, self.cam, self.player)
+        self._draw_premio(surf)
+        self.eventos.draw_overlay(surf)
+        if self.dialogo:
+            self.dialogo.draw(surf)
+        if self.minijuego:
+            self.minijuego.draw(surf)
+        if self.paused and not self.salida:
+            self._draw_pause(surf)
+        if self.ending:
+            self._draw_ending_banner(surf)
+
+    def _hud_coop(self, surf):
+        f, mitad = self.fonts, S.WIDTH // 2
+        hora, _ = _clock_text(self)
+        caja = pygame.Rect(mitad - 170, 8, 340, 62)
+        ui.panel(surf, caja)
+        ui.text(surf, f, hora, (caja.x + 14, caja.y + 6), 26, (255, 255, 255), True)
+        ui.text(surf, f, "Examen 3:00 pm", (caja.x + 14, caja.y + 38), 13, (230, 210, 160))
+        for i in range(3):
+            c = (220, 60, 60) if i < self.meter else (80, 70, 76)
+            pygame.draw.circle(surf, c, (caja.right - 110 + i * 20, caja.y + 18), 7)
+        ui.text(surf, f, "rector", (caja.right - 90, caja.y + 28), 12, (220, 200, 200), False, "midtop")
+        for i, n in enumerate(("ENFEN", "SENAMHI", "INDECI")):
+            ok = n in self.player.sources
+            r = pygame.Rect(caja.right - 50, caja.y + 6 + i * 17, 40, 14)
+            pygame.draw.rect(surf, (70, 160, 90) if ok else (70, 60, 66), r, border_radius=4)
+            ui.text(surf, f, n[:3], r.center, 11, (255, 255, 255), True, "center")
+        for i, q in enumerate(self.jugadores):
+            x = 12 if i == 0 else S.WIDTH - 272
+            panel = pygame.Rect(x, S.HEIGHT - 84, 260, 72)
+            ui.panel(surf, panel)
+            ui.text(surf, f, q.nombre, (panel.x + 12, panel.y + 6), 18, (255, 236, 160), True)
+            ui.text(surf, f, ("WASD · ESPACIO · E" if i == 0 else "Flechas · Ctrl der. · Shift der."),
+                    (panel.right - 10, panel.y + 9), 12, (200, 190, 200), False, "topright")
+            if q.caido > 0:
+                ui.text(surf, f, f"¡Dormido! Despierta en {int(q.caido) + 1} s", (panel.x + 12, panel.y + 32), 16,
+                        (255, 170, 120), True)
+            else:
+                ui.bar(surf, pygame.Rect(panel.x + 12, panel.y + 32, 236, 12), q.hp / q.max_hp, (90, 210, 110))
+                ui.text(surf, f, f"Planchas: {q.ammo}", (panel.x + 12, panel.y + 50), 15, (255, 255, 255), True)
+            it = self.interact if i == 0 else self.interact2
+            if it and not self.dialogo:
+                tecla = "E" if i == 0 else "Shift"
+                txt = f"[{tecla}] {it[0]}"
+                w = f.get(16, True).size(txt)[0] + 24
+                r = pygame.Rect(x if i == 0 else S.WIDTH - 12 - w, S.HEIGHT - 120, w, 30)
+                ui.panel(surf, r, border=S.AMARILLO)
+                ui.text(surf, f, txt, r.center, 16, S.AMARILLO, True, "center")
+        obj, _ = self.objective()
+        w = min(680, f.get(16, True).size(obj)[0] + 30)
+        r = pygame.Rect(S.WIDTH // 2 - w // 2, S.HEIGHT - 46, w, 34)
+        ui.panel(surf, r)
+        ui.text(surf, f, obj, r.center, 16, (255, 240, 200), True, "center")
 
     def _post_mundo(self, surf):
         if self.emboscada and not self.dentro:
@@ -1370,6 +1563,9 @@ class PlayScene:
             items.append((self.bus.x, self.bus.y + 30, lambda s, c: self._draw_bus(s, c)))
         if not self.player.riding and not cam.fp:
             items.append((self.player.x, self.player.y, lambda s, c: self._draw_player(s, c)))
+        for q in self.jugadores:
+            if q is not self.player and not q.riding:
+                items.append((q.x, q.y, lambda s, c, q=q: self._dibujar_otro(s, c, q)))
         for pl in self.planchas:
             items.append((pl.x, pl.y, lambda s, c, pl=pl: self._draw_plancha(s, c, pl)))
         self.eventos.drawables(items)
@@ -1489,11 +1685,35 @@ class PlayScene:
                 a = self.time * 6 + i * 2.1
                 pygame.draw.circle(surf, S.AMARILLO, (int(r.centerx + math.cos(a) * 14), int(r.top + 8 + math.sin(a) * 4)), 3)
 
+    def _dibujar_otro(self, surf, cam, q):
+        with self._como(q):
+            self._draw_player(surf, cam)
+
+    def _draw_rendido(self, surf, cam, p):
+        cuadros = self.sprites.crackpi_sueno if p.pj == "crackpi" else self.sprites.chais_sueno
+        img = cuadros[4 + int(self.time * 1.8) % 2]
+        r = blit_billboard(surf, cam, img, p.x, p.y, 0, p.height)
+        k = 1 - p.caido / S.COOP_REVIVIR
+        pts = [cam.project(p.x + math.cos(-math.pi / 2 + a / 24 * math.tau) * 26,
+                           p.y + math.sin(-math.pi / 2 + a / 24 * math.tau) * 26, 1) for a in range(int(24 * k) + 1)]
+        pts = [q[:2] for q in pts if q]
+        if len(pts) > 1:
+            pygame.draw.lines(surf, (140, 230, 160), False, pts, 4)
+        if r:
+            z = self.fonts.get(16, True).render("z z", True, (220, 220, 255))
+            surf.blit(z, (r.right - 6, r.y - 6 - int(math.sin(self.time * 3) * 4)))
+
     def _draw_player(self, surf, cam):
         p = self.player
         draw_shadow(surf, cam, p.x, p.y, 12)
+        if p.caido > 0:
+            self._draw_rendido(surf, cam, p)
+            return
         self._anillo_esquive(surf, cam, p)
-        hoja = self.sprites.chais_planchas if p.ammo > 0 and not p.riding else self.sprites.chais
+        if p.pj == "crackpi":
+            hoja = self.sprites.crackpi
+        else:
+            hoja = self.sprites.chais_planchas if p.ammo > 0 and not p.riding else self.sprites.chais
         img = hoja[vista(cam, p.x, p.y, p.mira)][p.paso]
         if p.dorado > 0 and (p.dorado > 2 or int(p.dorado * 8) % 2):
             img = self._dorada(img)
@@ -1513,7 +1733,7 @@ class PlayScene:
                 pygame.draw.circle(surf, (255, 225, 90), (int(r.centerx + math.cos(a) * r.width * 0.8),
                                                          int(r.centery + math.sin(a) * r.height * 0.5)), 3)
         if r:
-            t = self.fonts.get(13, True).render("CHAIS", True, (255, 255, 255))
+            t = self.fonts.get(13, True).render(p.nombre, True, (255, 255, 255))
             bg = t.get_rect(midbottom=(r.centerx, r.top - 2)).inflate(6, 2)
             pygame.draw.rect(surf, S.GUINDA, bg, border_radius=4)
             surf.blit(t, t.get_rect(center=bg.center))
@@ -1710,6 +1930,7 @@ class PlayScene:
         else:
             ents = [s for s in self.students if s.speech] + [m for m in self.monsters if m.speech]
             ents += [e for e in (p, self.manchas, self.bus) if e.speech]
+            ents += [q for q in self.jugadores if q is not p and q.speech]
         visibles = []
         for e in ents:
             if math.hypot(e.x - p.x, e.y - p.y) > 650:

@@ -2020,3 +2020,76 @@ def test_tigres_medianos_atacan_al_toque_y_seguido():
                     atacaron.add(m.mediano)
             antes[id(m)] = m.ataque
     assert len(atacaron) >= 2 and cuenta >= 5             # en el primer segundo ya atacan, y no paran
+
+
+def _coop():
+    play = PlayScene(app(), seed=3, coop=True)
+    app().scene = play
+    return play
+
+
+def test_coop_pantalla_dividida_y_fuentes_compartidas():
+    play = _coop()
+    p1, p2 = play.player, play.player2
+    assert play.cam.w == play.cam2.w == S.WIDTH // 2 and play.dentro is None   # sin aula: directo al campus
+    assert p2.sources is p1.sources and p2.pj == "crackpi"
+    p1.sources.add("ENFEN")
+    assert "ENFEN" in p2.sources
+    p2.x, p2.y = play.world.nearest_free(p1.x + 400, p1.y, 20)
+    play.monsters.append(Monster(p2.x + 120, p2.y, 3))
+    p2.ammo = 5
+    play.handle_event(_tecla(pygame.K_RCTRL))                  # dispara el J2
+    assert p2.ammo == 4 and math.hypot(play.planchas[-1].x - p2.x, play.planchas[-1].y - p2.y) < 30
+    assert play._objetivo(play.monsters[0]) is p2
+    for _ in range(30):
+        play.update(1 / 30)
+    play.draw(app().screen)
+
+
+def test_coop_caido_se_despierta_y_solo_pierden_si_caen_los_dos():
+    play = _coop()
+    p1, p2 = play.player, play.player2
+    p2.x, p2.y = play.world.nearest_free(p1.x + 500, p1.y, 20)
+    p2.hp = 0
+    play.update(1 / 30)
+    assert p2.caido > 0 and not play.ending
+    m = Monster(p2.x + 20, p2.y, 3)
+    play.monsters.append(m)
+    assert play._objetivo(m) is p1                              # al rendido no lo persiguen
+    p1.x, p1.y = p2.x - 40, p2.y
+    for _ in range(int(S.COOP_REVIVIR / 4 * 30) + 10):
+        play.update(1 / 30)
+        if p2.caido <= 0:
+            break
+    assert p2.caido <= 0 and p2.hp > 0                          # con su pata al lado despierta rápido
+    p1.hp = p2.hp = 0
+    play.update(1 / 30)
+    play.update(1 / 30)
+    assert play.ending and play.ending["reason"] == "desmayo"
+
+
+def test_coop_el_j2_tambien_puede_entregar_las_fuentes():
+    from game.world import GOAL
+    play = _coop()
+    p2 = play.player2
+    p2.sources.update({"ENFEN", "SENAMHI", "INDECI"})
+    p2.x, p2.y = GOAL
+    play._check_goal()
+    assert play.ending and play.ending["win"]
+
+
+def test_coop_empieza_con_la_prueba_de_teclado():
+    from game.coop import PruebaTecladoScene
+    a = app()
+    a.modo = "pata"
+    try:
+        a.start_game()
+        assert isinstance(a.scene, PruebaTecladoScene)
+        a.scene.update(0.1)
+        a.scene.draw(a.screen)
+        a.scene.handle_event(_tecla(pygame.K_RETURN))
+        assert isinstance(a.scene, PlayScene) and a.scene.coop
+        a.start_game(prueba=False)
+        assert isinstance(a.scene, PlayScene) and a.scene.coop
+    finally:
+        a.modo = "solo"
