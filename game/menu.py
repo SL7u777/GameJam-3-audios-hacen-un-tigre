@@ -92,7 +92,7 @@ class TitleScene:
         if self.pantalla == "dificultad":
             return [(k, n, d, True) for k, n, d in DIFICULTADES] + [("volver", "Volver", "", True)]
         if self.pantalla == "susti":
-            return [("meta", f"Meta: {S.SUSTI_META} enemigos",
+            return [("meta", "Clásico",
                      f"{S.SUSTI_META} monstruos contados contra reloj; cada derrota suma tiempo. Al final, el Tigre. "
                      f"Récord: {g.record_meta} pts", True),
                     ("infinito", "Infinito", f"Monstruos sin fin contra reloj. ¿Hasta dónde llega tu combo? Récord: {g.record_susti} pts",
@@ -206,6 +206,7 @@ class TitleScene:
     # --- lógica ------------------------------------------------------------
     def update(self, dt):
         self.t += dt
+        self._mover_jugador2(dt)
         self.world.update(dt)
         for p in self.pichangas:
             p.update(dt)
@@ -345,7 +346,9 @@ class TitleScene:
                                        max(1, int(5 * (1 - k))))
             else:
                 img = a_alto(sp.chais["frente"][0], 40)
-        elif clave in ("susti", "apeligrado"):
+        elif clave == "susti":
+            self._icono_calavera(surf, c, elegido, pop)
+        elif clave == "apeligrado":
             if elegido:
                 img = a_alto(sp.tiger["derecha"][int(t * 8) % 2], 38)
                 dy = math.sin(t * 40) * 1.5
@@ -376,6 +379,29 @@ class TitleScene:
                 img = img.copy()
                 img.fill((150, 140, 150, 255), special_flags=pygame.BLEND_RGBA_MULT)
             surf.blit(img, img.get_rect(center=(c[0], int(c[1] + dy))))
+
+    def _icono_calavera(self, surf, c, elegido, pop):
+        """Calavera de peligro: castañetea los dientes y le brillan los ojos cuando la eliges."""
+        t = self.t
+        dx = int(math.sin(t * 45) * 1.5) if elegido else 0
+        hueso = (240, 232, 220) if elegido else (170, 162, 160)
+        r = int(14 * pop)
+        cx, cy = c[0] + dx, c[1] - int(3 * pop)
+        if elegido:
+            brillo = pygame.Surface((70, 70), pygame.SRCALPHA)
+            pygame.draw.circle(brillo, (255, 40, 30, int(70 + 40 * math.sin(t * 6))), (35, 35), 30)
+            surf.blit(brillo, (cx - 35, cy - 33))
+        pygame.draw.circle(surf, hueso, (cx, cy), r)
+        mand = int(3 + 3 * abs(math.sin(t * 14))) if elegido else 3
+        quij = pygame.Rect(0, 0, int(16 * pop), int(9 * pop))
+        quij.midtop = (cx, cy + int(9 * pop) + mand)
+        pygame.draw.rect(surf, hueso, quij, border_radius=3)
+        for i in range(-1, 2):
+            pygame.draw.line(surf, (40, 26, 30), (cx + i * 4 * pop, quij.y + 1), (cx + i * 4 * pop, quij.bottom - 2), 1)
+        ojo = (255, 60, 40) if elegido and int(t * 4) % 2 else (40, 26, 30)
+        for lado in (-1, 1):
+            pygame.draw.circle(surf, ojo, (int(cx + lado * 5 * pop), int(cy + 1)), max(2, int(4 * pop)))
+        pygame.draw.polygon(surf, (40, 26, 30), [(cx, cy + 6), (cx - 2, cy + 9), (cx + 2, cy + 9)])
 
     def _icono_examen(self, surf, c, elegido, pop):
         t = self.t
@@ -449,20 +475,117 @@ class TitleScene:
         pygame.draw.rect(surf, (170, 160, 160), (x - 2, cy - 5, 18, 14), border_radius=3)
         pygame.draw.rect(surf, (60, 50, 54), (x + 5, cy, 4, 5))
 
+    def _clave_sel(self):
+        ops = self.opciones()
+        return ops[self.sel][0] if 0 <= self.sel < len(ops) else None
+
+    def _chais_menu(self):
+        """(imagen, globo, extra) del Chais grande: reacciona a lo que eliges; si no, lee, cabecea o mira atrás."""
+        sp, t, clave = self.app.sprites, self.t, self._clave_sel()
+        if getattr(self, "_reac", None) != (self.pantalla, clave):
+            self._reac, self._reac_t0 = (self.pantalla, clave), t
+        rt = t - self._reac_t0
+        globo = None
+        if rt > 2.2 and clave != "salir":
+            clave = None                                   # pasada la reacción, vuelve a su rutina
+        if clave == "ciclo" or clave == "solo":
+            salto = abs(math.sin(rt * 6)) * 10 if rt < 1.2 else 0
+            if rt < 1.6:
+                globo = "¡A salvar el ciclo!" if clave == "ciclo" else "¡Yo solo puedo!"
+            return sp.chais_planchas["frente"][0], globo, ("salto", salto)
+        if clave in ("susti", "apeligrado", "meta", "infinito"):
+            if rt < 1.8:
+                globo = "¿¡Toda la noche!?" if clave != "apeligrado" else "Ay, mamá..."
+            return sp.chais["frente"][0], globo, ("tiembla", 0)
+        if clave == "salir":
+            return sp.chais_saluda[int(t * 5) % 3], ("¡Chau!" if rt < 1.5 else None), None
+        if clave == "pacifista":
+            return sp.chais_lee[0], ("Hoy, tranqui." if rt < 1.6 else None), None
+        if clave == "pata" and rt < 1.2:
+            return sp.chais["derecha"][0], None, None
+        ciclo = t % 15
+        if ciclo < 4:
+            return sp.chais["frente"][0], None, None
+        if ciclo < 7.5:
+            return sp.chais_lee[0 if int(ciclo * 0.8) % 3 else 1], None, None
+        if ciclo < 10.6:
+            k = ciclo - 7.5
+            img = sp.chais_sueno[0] if k < 1 else sp.chais_sueno[int(k * 1.5) % 2]
+            return img, None, ("zetas", k)
+        if ciclo < 11.1:
+            return sp.chais["frente"][0], "¡¿Ah?!", ("salto", abs(math.sin((ciclo - 10.6) * 12)) * 14)
+        if ciclo < 13.4:
+            return sp.chais["espalda"][0], ("¿Y eso?" if ciclo > 12.4 else None), None
+        return sp.chais["frente"][0], None, None
+
     def _personajes(self, surf):
-        sp = self.app.sprites
-        chais = a_alto(caminando(sp.chais["frente"], self.t, 4) if self.pantalla == "principal"
-                       else sp.chais["frente"][0], 250)
-        x = S.WIDTH - 360
+        f = self.fonts
+        img, globo, extra = self._chais_menu()
+        x, suelo, alto = S.WIDTH - 360, 612, 250
+        chais = a_alto(img, alto)
+        dy = dx = 0
+        if extra and extra[0] == "salto":
+            dy = -extra[1]
+        elif extra and extra[0] == "tiembla":
+            dx = int(math.sin(self.t * 40) * 3)
+        else:
+            chais = pygame.transform.scale(chais, (chais.get_width(), int(chais.get_height() * (1 + 0.012 * math.sin(self.t * 2.2)))))
         sh = pygame.Surface((140, 26), pygame.SRCALPHA)
         pygame.draw.ellipse(sh, (0, 0, 0, 110), sh.get_rect())
-        surf.blit(sh, sh.get_rect(center=(x, 610)))
-        surf.blit(chais, chais.get_rect(midbottom=(x, 612)))
+        surf.blit(sh, sh.get_rect(center=(x, suelo - 2)))
+        r = chais.get_rect(midbottom=(x + dx, suelo + dy))
+        surf.blit(chais, r)
+        if extra and extra[0] == "tiembla":
+            gota = (r.right - 36, r.y + 70 + int((self.t * 50) % 30))
+            pygame.draw.circle(surf, (130, 200, 255), gota, 9)
+            pygame.draw.polygon(surf, (130, 200, 255), [(gota[0] - 8, gota[1] - 2), (gota[0] + 8, gota[1] - 2),
+                                                        (gota[0], gota[1] - 18)])
+        if extra and extra[0] == "zetas" and extra[1] > 1:
+            for i in range(3):
+                k = (extra[1] * 0.6 + i / 3) % 1
+                z = f.get(int(18 + 16 * k), True).render("z", True, (230, 230, 255))
+                z.set_alpha(int(255 * min(1.0, (1 - k) * 2.5)))
+                surf.blit(z, z.get_rect(center=(r.right - 20 + int(26 * k), r.y + 40 - int(70 * k))))
+        if globo:
+            ui.bubble(surf, f, globo, r.centerx, r.y - 4, "normal", 18)
+        self._jugador2(surf, x + 150, suelo, alto)
+
+    def _mover_jugador2(self, dt):
+        """En «Con tu Capichais» llega el J2 a acompañar a Chais; si vuelves a «Solo», se va."""
+        quiere = self.pantalla == "modo" and self._clave_sel() == "pata"
+        objetivo = S.WIDTH - 210 if quiere else S.WIDTH + 80
+        x = getattr(self, "_p2_x", S.WIDTH + 80)
+        self._p2_anda = abs(objetivo - x) > 2
+        self._p2_vista = "izquierda" if objetivo < x else "derecha"
+        self._p2_x = x + max(-420 * dt, min(420 * dt, objetivo - x))
+        if self._p2_anda or not quiere:
+            self._p2_llego = None
+        elif getattr(self, "_p2_llego", None) is None:
+            self._p2_llego = self.t
+
+    def _jugador2(self, surf, destino, suelo, alto):
+        sp, x = self.app.sprites, getattr(self, "_p2_x", S.WIDTH + 80)
+        if x > S.WIDTH + 60:
+            return
+        llego = getattr(self, "_p2_llego", None)
+        if getattr(self, "_p2_anda", False):
+            img = caminando(sp.crackpi[self._p2_vista], self.t, 10)
+        elif llego is not None and self.t - llego < 1.4:
+            img = sp.crackpi_saluda[int(self.t * 5) % 3]
+        else:
+            img = sp.crackpi["frente"][0]
+        img = a_alto(img, alto)
+        sh = pygame.Surface((130, 24), pygame.SRCALPHA)
+        pygame.draw.ellipse(sh, (0, 0, 0, 100), sh.get_rect())
+        surf.blit(sh, sh.get_rect(center=(int(x), suelo - 2)))
+        anda = getattr(self, "_p2_anda", False)
+        r = img.get_rect(midbottom=(int(x), suelo - (abs(math.sin(self.t * 12)) * 5 if anda else 0)))
+        surf.blit(img, r)
+        if llego is not None and self.t - llego < 1.6:
+            ui.bubble(surf, self.fonts, "¡Vamos juntos!", r.centerx, r.y - 4, "normal", 18)
 
     def _pie(self, surf):
         f = self.fonts
-        ui.text(surf, f, "W/S o flechas: elegir   ENTER aceptar   ESC volver   F11 pantalla completa   −/+ volumen",
-                (62, S.HEIGHT - 52), 15, (210, 200, 190), False)
         ui.text(surf, f, "Hecho por Sebastian e Isaac  ·  GameJam de Computación Gráfica UNI 2026", (62, S.HEIGHT - 28),
                 15, (190, 176, 168), False)
         if self.cjk:

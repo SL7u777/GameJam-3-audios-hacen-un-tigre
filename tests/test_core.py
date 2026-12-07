@@ -1972,3 +1972,28 @@ def test_menu_dibuja_iconos_animados_en_cada_pantalla():
             t.sel = i
             t.update(0.1)
             t.draw(a.screen)
+
+
+def test_menu_chais_reacciona_y_el_j2_llega_a_acompanar():
+    from game.menu import TitleScene
+    a = app()
+    t = TitleScene(a)
+    a.scene = t
+    t.ir("modo")
+    t.sel = [o[0] for o in t.opciones()].index("pata")
+    for _ in range(60):
+        t.update(1 / 30)
+    assert abs(t._p2_x - (S.WIDTH - 210)) < 3 and t._p2_llego is not None
+    t.draw(a.screen)
+    t.sel = 0
+    for _ in range(60):
+        t.update(1 / 30)
+    assert t._p2_x > S.WIDTH
+    t.ir("principal")
+    assert t.opciones()[1][0] == "susti"
+    img, globo, extra = t._chais_menu()
+    t.sel = 1
+    img, globo, extra = t._chais_menu()
+    assert extra and extra[0] == "tiembla"
+    t.ir("susti")
+    assert t.opciones()[0][1] == "Clásico"

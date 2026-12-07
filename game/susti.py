@@ -1809,7 +1809,7 @@ class SustiFinScene:
         caida = _rebote(min(1.0, t / 0.55))
         ui.text(surf, f, titulo, (S.WIDTH // 2, int(-80 + 126 * caida)), 52, color, True, "midtop")
         if t > 0.35:
-            modo = f"Meta: {r['meta']} enemigos" if r["modo"] == "meta" else "Infinito"
+            modo = f"Clásico · {r['meta']} enemigos" if r["modo"] == "meta" else "Infinito"
             ui.text(surf, f, f"Modo SUSTI · {modo}", (S.WIDTH // 2, 112), 22, (240, 232, 246), False, "midtop")
         self.fondo.chais(surf, t)
         filas = self._filas()

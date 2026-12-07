@@ -899,13 +899,20 @@ REPARTO = {
 REPARTO["isaac"] = dict(piel=(238, 198, 168), pelo=(52, 48, 62), peinado="anime", lentes=True, ropa=(34, 42, 78),
                        terno=True, camisa=(170, 206, 234), corbata=None, cruz=True, pantalon=(32, 40, 74),
                        mochila=(30, 30, 36), zapato=(28, 24, 24))
-REPARTO["sebas"] = dict(piel=(240, 206, 178), pelo=(58, 44, 36), peinado="peinado", lentes=True, redonda=True,
+REPARTO["sebas"] = dict(piel=(240, 206, 178), pelo=(58, 44, 36), peinado="peinado", redonda=True,
                        ropa=(40, 40, 50), terno=True, camisa=BLANCO_ROPA, corbata=GUINDA, pantalon=(36, 36, 46),
                        zapato=(28, 24, 24))
 for _n in ("isaac", "sebas"):
     REPARTO[_n + "_saluda"] = dict(REPARTO[_n], saluda=True)
     REPARTO[_n + "_jala"] = dict(REPARTO[_n], jala=True)
 REPARTO["chais_planchas"] = dict(REPARTO["chais"], planchas=True)
+# menú: Chais lee y saluda; el J2 (Crackpi) llega a acompañarlo
+REPARTO["chais_lee"] = dict(REPARTO["chais"], lee=True, tapa=(150, 40, 40))
+REPARTO["chais_saluda"] = dict(REPARTO["chais"], saluda=True)
+REPARTO["crackpi"] = dict(piel=(120, 82, 58), pelo=(16, 14, 12), peinado="corto", ropa=(36, 36, 42), camiseta=True,
+                          detalle=(70, 70, 80), pantalon=(40, 54, 112), zapato=(28, 26, 30))
+REPARTO["crackpi_saluda"] = dict(REPARTO["crackpi"], saluda=True)
+MENU = {"chais_lee", "chais_saluda", "crackpi", "crackpi_saluda"}
 REPARTO.update({f"estudiante_{v:02d}": estudiante(v) for v in range(N_ESTUDIANTES)})
 # el grupo secreto: cada uno con su ropa
 CLASE = {
@@ -1029,6 +1036,8 @@ def main():
     def grupo(n):                    # cada grupo con su recorte para no cambiar el tamaño de los demás
         if n == "chais_sueno":
             return "sueno"
+        if n in MENU:
+            return "menu"
         return ("pose" if n.endswith(("_saluda", "_jala")) else "habla" if n.endswith("_habla")
                 else "accion" if REPARTO[n].get("pose")
                 else "parque" if n.startswith("parque_") else "")
