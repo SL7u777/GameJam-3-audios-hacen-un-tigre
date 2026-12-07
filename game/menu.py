@@ -591,6 +591,7 @@ class TitleScene:
             img = sp.crackpi["frente"][0]
             if extra and extra[0] == "salto":            # reacciona como Chais
                 dy = -extra[1]
+                img = sp.crackpi_celebra[int(self.t * 6) % 3]
             elif extra and extra[0] == "tiembla":
                 dx = int(math.sin(self.t * 40 + 1) * 3)
             elif extra and extra[0] == "zetas":

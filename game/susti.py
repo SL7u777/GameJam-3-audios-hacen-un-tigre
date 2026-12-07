@@ -17,7 +17,7 @@ from .avisos import Avisos
 from .engine3d import blit_billboard, draw_shadow
 from .entities import Monster, Pickup, Plancha
 from .hud import _barra_vida, _insignia_dorada, _planchas, dibujar_minimapa
-from .play import PlayScene
+from .play import PlayScene, tecla_j2
 from .sprites import a_alto
 from .susti_mejoras import MEJORAS, Eleccion, Mejoras, dibujar_formulario, hoja_formulario
 from .world import POI
@@ -592,9 +592,8 @@ class SustiScene(PlayScene):
                 self.audio.play("source")
                 self.toast(f"{MEJORAS[k][0]} · nivel {self.mejoras[k]}", 2.0, (140, 230, 255), nivel="personal")
             return
-        teclas = (pygame.K_q, pygame.K_RETURN, pygame.K_KP_ENTER) if self.coop else (pygame.K_q,)
-        if (ev.type == pygame.KEYDOWN and ev.key in teclas and not self.paused and not self.ending
-                and not self.salida):
+        poder = ev.type == pygame.KEYDOWN and (ev.key == pygame.K_q or (self.coop and tecla_j2(ev.key, S.J2_PODER)))
+        if poder and not self.paused and not self.ending and not self.salida:
             self.amanecer()
             return
         super().handle_event(ev)
@@ -678,7 +677,8 @@ class SustiScene(PlayScene):
 
     def _auto_fuego(self):
         """Con la AMANECIDA basta mantener ESPACIO o el clic (el J2, Ctrl derecho)."""
-        if self.coop and self.amanece > 0 and pygame.key.get_pressed()[pygame.K_RCTRL]:
+        k = pygame.key.get_pressed()
+        if self.coop and self.amanece > 0 and (k[pygame.K_j] or k[pygame.K_RCTRL]):
             with self._como(self.player2):
                 if self.player.shoot_cd <= 0:
                     self.shoot()
@@ -1336,7 +1336,7 @@ class SustiScene(PlayScene):
         draw_shadow(surf, cam, p.x, p.y, 12)
         crackpi = p.pj == "crackpi"
         if e["fin"] == "meta":
-            cuadros = self.sprites.crackpi_saluda if crackpi else self.sprites.chais_celebra
+            cuadros = self.sprites.crackpi_celebra if crackpi else self.sprites.chais_celebra
             blit_billboard(surf, cam, cuadros[int(e["t"] * 6) % len(cuadros)], p.x, p.y, 0, p.height)
             return
         sueno = self.sprites.crackpi_sueno if crackpi else self.sprites.chais_sueno
@@ -1523,7 +1523,7 @@ class SustiScene(PlayScene):
             panel = pygame.Rect(x, S.HEIGHT - 84, 260, 72)
             ui.panel(surf, panel, border=COLOR_JUGADOR[i])
             ui.text(surf, f, q.nombre, (panel.x + 12, panel.y + 6), 18, COLOR_JUGADOR[i], True)
-            ui.text(surf, f, ("WASD · ESP · Q · SHIFT" if i == 0 else "Flechas · Ctrl · Enter · Alt der."),
+            ui.text(surf, f, ("WASD · ESP · Q · SHIFT" if i == 0 else "Flechas · J · K · L · I"),
                     (panel.right - 10, panel.y + 9), 12, (200, 190, 200), False, "topright")
             if q.caido > 0:
                 ui.text(surf, f, f"¡Dormido! Despierta en {int(q.caido) + 1} s", (panel.x + 12, panel.y + 32), 16,
@@ -2108,15 +2108,15 @@ class FondoFin:
 
     def chais(self, surf, t):
         if self.dos:
-            self._personaje(surf, t, "chais", 90)
-            self._personaje(surf, t + 0.37, "crackpi", 200)
+            self._personaje(surf, t, "chais", 80)
+            self._personaje(surf, t + 0.37, "crackpi", 215)
             return
         self._personaje(surf, t, "chais", 170)
 
     def _personaje(self, surf, t, quien, x):
         sp, suelo = self.app.sprites, S.HEIGHT - 70
         crackpi = quien == "crackpi"
-        celebra = sp.crackpi_saluda if crackpi else sp.chais_celebra
+        celebra = sp.crackpi_celebra if crackpi else sp.chais_celebra
         sueno = sp.crackpi_sueno if crackpi else sp.chais_sueno
         quieto = (sp.crackpi if crackpi else sp.chais)["frente"][0]
         if self.fin == "meta":

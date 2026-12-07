@@ -8,11 +8,12 @@ from . import ui
 from .sprites import a_alto, caminando
 
 J1 = {"arriba": pygame.K_w, "izquierda": pygame.K_a, "abajo": pygame.K_s, "derecha": pygame.K_d,
-      "lanzar": pygame.K_SPACE, "usar": pygame.K_e}
+      "lanzar": pygame.K_SPACE, "usar": pygame.K_e, "poder": pygame.K_q, "extra": pygame.K_f}
 J2 = {"arriba": pygame.K_UP, "izquierda": pygame.K_LEFT, "abajo": pygame.K_DOWN, "derecha": pygame.K_RIGHT,
-      "lanzar": pygame.K_RCTRL, "usar": pygame.K_RSHIFT}
+      "lanzar": pygame.K_j, "usar": pygame.K_k, "poder": pygame.K_l, "extra": pygame.K_i}
 ROTULOS = {pygame.K_w: "W", pygame.K_a: "A", pygame.K_s: "S", pygame.K_d: "D", pygame.K_SPACE: "ESPACIO",
-           pygame.K_e: "E", pygame.K_RCTRL: "Ctrl der.", pygame.K_RSHIFT: "Shift der."}
+           pygame.K_e: "E", pygame.K_q: "Q", pygame.K_f: "F", pygame.K_j: "J", pygame.K_k: "K", pygame.K_l: "L",
+           pygame.K_i: "I"}
 FLECHAS = {pygame.K_UP: 0, pygame.K_LEFT: 1, pygame.K_DOWN: 2, pygame.K_RIGHT: 3}
 
 
@@ -69,10 +70,12 @@ class PruebaTecladoScene:
         self._tecla(surf, teclas["arriba"], pygame.Rect(cx - u // 2, 240, u - 6, u - 6), k)
         for i, n in enumerate(("izquierda", "abajo", "derecha")):
             self._tecla(surf, teclas[n], pygame.Rect(cx - u // 2 + (i - 1) * u, 240 + u, u - 6, u - 6), k)
-        self._tecla(surf, teclas["lanzar"], pygame.Rect(cx - 150, 380, 150, 46), k)
-        self._tecla(surf, teclas["usar"], pygame.Rect(cx + 10, 380, 140, 46), k)
-        ui.text(surf, f, "lanzar", (cx - 75, 432), 15, (210, 204, 226), False, "midtop")
-        ui.text(surf, f, "usar", (cx + 80, 432), 15, (210, 204, 226), False, "midtop")
+        for j, (n, rot) in enumerate((("lanzar", "lanzar"), ("usar", "usar"), ("poder", "verdad"),
+                                      ("extra", "dorado"))):
+            w = 120 if teclas[n] == pygame.K_SPACE else 64
+            x0 = cx - 150 + j * 76 + (0 if j == 0 or teclas["lanzar"] != pygame.K_SPACE else 56)
+            self._tecla(surf, teclas[n], pygame.Rect(x0, 380, w, 46), k)
+            ui.text(surf, f, rot, (x0 + w // 2, 432), 15, (210, 204, 226), False, "midtop")
         mx = k[teclas["derecha"]] - k[teclas["izquierda"]]
         my = k[teclas["abajo"]] - k[teclas["arriba"]]
         vista = "derecha" if mx > 0 else "izquierda" if mx < 0 else "espalda" if my < 0 else "frente"

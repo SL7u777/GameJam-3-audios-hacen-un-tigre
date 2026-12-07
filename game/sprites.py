@@ -262,6 +262,7 @@ class SpriteBank:
         self.chais_saluda = personaje("chais_saluda")["frente"]
         self.crackpi = personaje("crackpi")
         self.crackpi_saluda = personaje("crackpi_saluda")["frente"]
+        self.crackpi_celebra = personaje("crackpi_celebra")["frente"]
         _s = personaje("crackpi_sueno")
         self.crackpi_sueno = _s["frente"] + _s["izquierda"]
         self.avatares = {n: {pose: personaje(n + suf) for pose, suf in (("base", ""), ("saluda", "_saluda"), ("jala", "_jala"))}

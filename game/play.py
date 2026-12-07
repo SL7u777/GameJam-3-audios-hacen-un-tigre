@@ -32,6 +32,10 @@ from .world import (GOAL, GOAL_RADIUS, HEYFIT_SPOTS, PLANCHA_SPOTS, POI, START, 
 APURO = 150 / 180            # 2:30 pm: suena la versión rápida
 
 
+def tecla_j2(key, nombres):
+    return any(key == pygame.key.key_code(n) for n in nombres)
+
+
 class PlayScene:
     ESQUIVE_PERMITIDO = False          # la voltereta es sólo del modo SUSTI
     def __init__(self, app, seed=None, en_aula=False, coop=False):
@@ -205,19 +209,18 @@ class PlayScene:
                 self.app.audio.play(tipo)
             elif self.paused:
                 return
-            elif self.coop and ev.key in (pygame.K_RCTRL, pygame.K_KP0):
+            elif self.coop and tecla_j2(ev.key, S.J2_LANZAR):
                 with self._como(self.player2):
                     self.shoot()
-            elif self.coop and ev.key in (pygame.K_RSHIFT, pygame.K_KP_PERIOD):
+            elif self.coop and tecla_j2(ev.key, S.J2_USAR):
                 self._interactuar_j2()
-            elif self.coop and ev.key in (pygame.K_RALT, pygame.K_KP1, pygame.K_SLASH) and S.ESQUIVE and \
-                    self.ESQUIVE_PERMITIDO:
+            elif self.coop and tecla_j2(ev.key, S.J2_EXTRA) and S.ESQUIVE and self.ESQUIVE_PERMITIDO:
                 if self.player2.caido <= 0 and self.player2.esquivar():
                     self.audio.play("esquive")
-            elif self.coop and ev.key in (pygame.K_RETURN, pygame.K_KP_ENTER) and self.player2.caido <= 0:
+            elif self.coop and tecla_j2(ev.key, S.J2_PODER) and self.player2.caido <= 0:
                 with self._como(self.player2):
                     self.wave()
-            elif self.coop and ev.key in (pygame.K_RALT, pygame.K_KP1) and self.player2.caido <= 0:
+            elif self.coop and tecla_j2(ev.key, S.J2_EXTRA) and self.player2.caido <= 0:
                 with self._como(self.player2):
                     self.usar_dorado()
             elif ev.key == pygame.K_SPACE:
@@ -1586,7 +1589,7 @@ class PlayScene:
             col = (130, 200, 255) if q.pj == "crackpi" else (255, 150, 160)
             ui.panel(surf, panel, border=col)
             ui.text(surf, f, q.nombre, (panel.x + 12, panel.y + 6), 18, col, True)
-            ui.text(surf, f, ("WASD · ESP · E · Q · F" if i == 0 else "Flechas · Ctrl · Shift · Enter · Alt"),
+            ui.text(surf, f, ("WASD · ESP · E · Q · F" if i == 0 else "Flechas · J lanzar · K usar · L · I"),
                     (panel.right - 10, panel.y + 9), 12, (200, 190, 200), False, "topright")
             if q.caido > 0:
                 ui.text(surf, f, f"¡Dormido! Despierta en {int(q.caido) + 1} s", (panel.x + 12, panel.y + 32), 16,

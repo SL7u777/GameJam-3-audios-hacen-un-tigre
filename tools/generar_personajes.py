@@ -912,6 +912,7 @@ REPARTO["chais_saluda"] = dict(REPARTO["chais"], saluda=True)
 REPARTO["crackpi"] = dict(piel=(120, 82, 58), pelo=(16, 14, 12), peinado="corto", ropa=(36, 36, 42), camiseta=True,
                           detalle=(70, 70, 80), pantalon=(40, 54, 112), zapato=(28, 26, 30))
 REPARTO["crackpi_saluda"] = dict(REPARTO["crackpi"], saluda=True)
+REPARTO["crackpi_celebra"] = dict(REPARTO["crackpi"], pose="celebra")
 MENU = {"chais_lee", "chais_saluda", "crackpi", "crackpi_saluda"}
 REPARTO.update({f"estudiante_{v:02d}": estudiante(v) for v in range(N_ESTUDIANTES)})
 # el grupo secreto: cada uno con su ropa
