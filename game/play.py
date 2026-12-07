@@ -43,7 +43,7 @@ class PlayScene:
         self.students = []
         for i in range(S.N_STUDENTS):
             x, y = self.world.random_free_point(self.rnd)
-            self.students.append(Student(x, y, i % 12, self.rnd))
+            self.students.append(Student(x, y, i % S.VARIANTES_ESTUDIANTE, self.rnd))
         self.monsters = []
         self.planchas = []
         self.pickups = [Pickup("heyfit", x, y) for x, y in HEYFIT_SPOTS]
@@ -933,7 +933,7 @@ class PlayScene:
             x, y = m.x + math.cos(ang) * 30, m.y + math.sin(ang) * 30
             if self.world.blocked(x, y, 10):
                 x, y = m.x, m.y
-            s = Student(x, y, self.rnd.randrange(12), self.rnd)
+            s = Student(x, y, self.rnd.randrange(S.VARIANTES_ESTUDIANTE), self.rnd)
             s.cure()
             self.students.append(s)
         quedan = sum(t.alive for t in m.grupo["tigres"]) if m.grupo else 0

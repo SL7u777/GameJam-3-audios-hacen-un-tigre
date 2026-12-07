@@ -346,7 +346,7 @@ class EndScene(Scene):
                     x += rnd.randint(-6, 6)
                     if luz == 1.0 and 735 < x < 935:          # adelante, sin tapar a Chais ni a Manchas
                         continue
-                    self._gente.append((x, y, alto, luz, rnd.randrange(12), rnd.random() < 0.2, rnd.uniform(0, 6.3)))
+                    self._gente.append((x, y, alto, luz, rnd.randrange(S.VARIANTES_ESTUDIANTE), rnd.random() < 0.2, rnd.uniform(0, 6.3)))
             self._papel = [(rnd.uniform(700, S.WIDTH), rnd.uniform(0, 400), rnd.uniform(40, 90),
                             rnd.choice(((220, 40, 50), (250, 250, 250), (236, 190, 70), (90, 200, 120))))
                            for _ in range(70)]

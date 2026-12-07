@@ -508,9 +508,16 @@ def torso(lz, p, f, d):
     if d == "lado":
         if p.get("mochila"):
             lz.pintar(caja(16, 26, 21.8, 36.5, 2.2), p["mochila"], ("cil", 18, 5))
+        if p.get("tubo"):
+            brazo(lz, TUBO, (15, 37), (19.5, 17.5), 1.9)
         if p.get("capucha"):
             lz.pintar(caja(13.5, 22, 19.5, 28, 2.2), t[1], ("cil", 16, 4))
         lz.pintar(caja(8.5, 23.5, 17.5, 38, 2.5), ropa, ("cil", 11, 8))
+        if p.get("chaleco"):
+            lz.pintar(caja(8.7, 24.5, 17.3, 38, 2.2), p["chaleco"], ("cil", 11, 8))
+            for y in (31, 34):
+                for x in range(9, 17):
+                    lz.px(x, y, REFLEJO)
         if p.get("abierta"):
             lz.pintar(caja(8.3, 24, 10.3, 36.5), p.get("interior", BLANCO_ROPA), borde=False)
             if p.get("corbata"):
@@ -532,6 +539,8 @@ def torso(lz, p, f, d):
             celular(lz, p, d)
             lz.pintar(caja(10.5, 21.5, 15, 24), tonos(p["piel"])[1], borde=False)
             return
+        if p.get("audifonos"):
+            lz.pintar(elipse(11.5, 23.4, 1.6, 1.3), p["audifonos"])
         ang = 1.3 if p.get("jala") else (0, -0.45, 0.45)[f]
         hx, hy = 13, 25
         ex, ey = hx + math.sin(ang) * 11.5, hy + math.cos(ang) * 11.5
@@ -592,11 +601,22 @@ def torso(lz, p, f, d):
                 lz.pintar(caja(x0, 26, x0 + 2, 33), p["detalle"], borde=False)
             for x in range(9, 17):
                 lz.px(x, 23, p["detalle"])
+        if p.get("chaleco"):
+            lz.pintar(caja(6, 24, 20, 38, 2.4), p["chaleco"], ("cil", 12, 10))
+            for y in (30, 33):
+                for x in range(7, 19):
+                    lz.px(x, y, REFLEJO)
+        if p.get("audifonos"):
+            for x in range(9, 17):
+                lz.px(x, 23, (40, 40, 46))
         if p.get("mochila"):
             m = p["mochila"]
             lz.pintar(caja(7.5, 28, 18.5, 37, 2), m, ("cil", 12, 7))
             for x in range(10, 16):
                 lz.px(x, 32, tonos(m)[3])
+        if p.get("tubo"):
+            brazo(lz, TUBO, (5.5, 37), (19.5, 17), 2.0)
+            lz.pintar(elipse(19.5, 17, 2.2, 1.6), tonos(TUBO)[3], borde=False)
         if p.get("mandil"):
             for x in range(8, 18):
                 lz.px(x, 31, BLANCO_ROPA)
@@ -612,6 +632,8 @@ def torso(lz, p, f, d):
                       borde=False)
         for x in (7, 8, 9, 16, 17, 18):
             lz.px(x, 33, t[0])
+        if p.get("cruz"):
+            crucecita(lz)
     elif p.get("terno"):
         lz.pintar(poligono([(9.5, 23), (16.5, 23), (13, 31)]), p.get("camisa", BLANCO_ROPA), borde=False)
         if p.get("corbata", GUINDA):
@@ -620,12 +642,7 @@ def torso(lz, p, f, d):
         else:
             lz.px(11, 23, tonos(p.get("camisa", BLANCO_ROPA))[1]); lz.px(14, 23, tonos(p.get("camisa", BLANCO_ROPA))[1])
         if p.get("cruz"):
-            for i in range(5):
-                lz.px(11 + i // 3, 23 + i, (40, 34, 30)); lz.px(14 - i // 3, 23 + i, (40, 34, 30))
-            for y in range(27, 32):
-                lz.px(12, y, (132, 88, 52)); lz.px(13, y, (132, 88, 52))
-            for x in range(11, 15):
-                lz.px(x, 28, (132, 88, 52))
+            crucecita(lz)
         for i in range(8):
             lz.px(9 + i // 2, 24 + i, t[0]); lz.px(16 - i // 2, 24 + i, t[0])
     elif p.get("camiseta"):
@@ -645,6 +662,18 @@ def torso(lz, p, f, d):
     else:
         for x in range(10, 16):
             lz.px(x, 24, t[0])
+    if p.get("chaleco"):
+        lz.pintar(caja(5.7, 24, 20.3, 38, 2.4) & ~caja(11.6, 22, 14.4, 39), p["chaleco"], ("cil", 12, 10))
+        for y in (31, 34):
+            for x in list(range(6, 11)) + list(range(15, 20)):
+                lz.px(x, y, REFLEJO)
+    if p.get("estampa"):
+        e = p["estampa"]
+        lz.pintar(elipse(13, 29.5, 2.4, 2.2), e, borde=False)
+        lz.px(12, 29, tonos(e)[3]); lz.px(13, 30, tonos(e)[0]); lz.px(14, 29, tonos(e)[3])
+    if p.get("tubo"):
+        for i in range(12):
+            lz.px(7 + i, 24 + i, (44, 44, 52))
     if p.get("capucha"):
         lz.pintar(caja(6.4, 21.6, 19.6, 25.4, 2.2), t[1], ("cil", 12, 8))
         if not p.get("abierta"):
@@ -670,6 +699,40 @@ def torso(lz, p, f, d):
     if d == "frente" and p.get("lee"):
         libro_abierto(lz, p)
     lz.pintar(caja(10.5, 21, 15.5, 23.6), tonos(p["piel"])[1], borde=False)
+
+
+def audifonos(lz, p):
+    """Al cuello, debajo de la barbilla (se pinta después de la cabeza)."""
+    for x in range(9, 18):
+        lz.px(x, 24, (40, 40, 46))
+    for cx in (8.6, 17.4):
+        lz.pintar(elipse(cx, 24.2, 1.7, 1.5), p["audifonos"])
+
+
+def crucecita(lz):
+    for i in range(5):
+        lz.px(11 + i // 3, 23 + i, (40, 34, 30)); lz.px(14 - i // 3, 23 + i, (40, 34, 30))
+    for y in range(27, 32):
+        lz.px(12, y, (132, 88, 52)); lz.px(13, y, (132, 88, 52))
+    for x in range(11, 15):
+        lz.px(x, 28, (132, 88, 52))
+
+
+def estampar(lz, p):
+    """Cuadros o franja sobre la ropa ya pintada, respetando su sombreado."""
+    if not (p.get("cuadros") or p.get("franja")):
+        return
+    xi, yi = np.floor(XX).astype(int), np.floor(YY).astype(int)
+    base = tonos(p["ropa"])
+    for k in (1, 2, 3):
+        m = lz.a & np.all(np.abs(lz.rgb - base[k]) < 0.5, axis=2)
+        if p.get("cuadros"):
+            c = tonos(p["cuadros"])
+            v, h = m & (xi % 4 == 0), m & (yi % 4 == 2)
+            lz.rgb[v | h] = c[k]
+            lz.rgb[v & h] = c[max(0, k - 1)]
+        if p.get("franja"):
+            lz.rgb[m & ((yi == 28) | (yi == 29))] = tonos(p["franja"])[k]
 
 
 # (codo, mano) del brazo izquierdo de la imagen; el derecho es el espejo (salvo que se indique)
@@ -749,6 +812,7 @@ def sprite(p, d, f=0, abierta=0):
     else:
         piernas(lz, p, 0 if p.get("habla") or p.get("sentado") else f, vista)
     torso(lz, p, f, vista)
+    estampar(lz, p)
     cara(lz, p, vista)
     pelo_completo(lz, p, vista)
     if vista != "espalda":
@@ -757,6 +821,8 @@ def sprite(p, d, f=0, abierta=0):
             bigote(lz, p, vista)
         if abierta and vista == "frente":
             boca(lz, p)
+    if p.get("audifonos") and vista == "frente" and not p.get("celular"):
+        audifonos(lz, p)
     if p.get("pose") and vista == "frente":
         pose_brazos(lz, p, f)
     s = lz.superficie()
@@ -771,10 +837,37 @@ PIELES = [(236, 190, 156), (214, 160, 120), (194, 140, 104), (242, 204, 178)]
 PANTALONES = [(52, 62, 104), (48, 52, 86), (62, 62, 74), (40, 44, 60)]
 
 
+TUBO = (58, 62, 74)
+REFLEJO = (232, 232, 222)
+NARANJA_CAMPO = (240, 120, 30)
+JEAN = (92, 128, 176)
+UNI = (142, 28, 46)
+N_ESTUDIANTES = 16
+# ropa de cada variante: chompa UNI, cuadros, casaca, mandil, chaleco de campo, estampado, polera...
+ROPAS = [
+    dict(ropa=UNI, franja=BLANCO_ROPA, mochila=(40, 40, 48)),
+    dict(ropa=(176, 44, 40), cuadros=(36, 30, 34), pantalon=JEAN),
+    dict(ropa=(38, 46, 78), abierta=True, interior=BLANCO_ROPA, mochila=(90, 60, 50)),
+    dict(ropa=(110, 110, 116), mandil=True, libro=True),
+    dict(ropa=(70, 110, 170), chaleco=NARANJA_CAMPO, pantalon=(62, 62, 74)),
+    dict(ropa=(60, 140, 120), estampa=(250, 205, 50), pantalon=JEAN, audifonos=(220, 60, 70)),
+    dict(ropa=(130, 70, 150), capucha=True, mochila=(64, 64, 76)),
+    dict(ropa=UNI, franja=BLANCO_ROPA, tubo=True),
+    dict(ropa=(60, 100, 170), cuadros=(232, 232, 236)),
+    dict(ropa=(236, 236, 230), estampa=(60, 120, 200), pantalon=JEAN, mochila=(150, 50, 60)),
+    dict(ropa=(96, 104, 60), abierta=True, interior=(40, 40, 46), mochila=(40, 40, 48)),
+    dict(ropa=(214, 180, 70), tubo=True),
+    dict(ropa=(90, 90, 95), chaleco=(230, 210, 40), pantalon=(62, 62, 74)),
+    dict(ropa=(120, 120, 128), capucha=True, audifonos=(70, 170, 230), pantalon=JEAN),
+    dict(ropa=(214, 120, 150), estampa=BLANCO_ROPA, mochila=(60, 90, 140)),
+    dict(ropa=(52, 120, 90), mandil=True, mochila=(64, 64, 76)),
+]
+
+
 def estudiante(v):
-    return dict(piel=PIELES[v % 4], pelo=PELOS[(v // 3) % 4], peinado="largo" if v % 3 == 1 else "corto",
-                ropa=CAMISAS[v % 8], pantalon=PANTALONES[(v // 2) % 4],
-                mochila=(64, 64, 76) if v % 2 else None, capucha=v % 4 == 0, lentes=v % 5 == 3)
+    base = dict(piel=PIELES[v % 4], pelo=PELOS[(v // 3) % 4], peinado="largo" if v % 3 == 1 else "corto",
+                pantalon=PANTALONES[(v // 2) % 4], lentes=v % 5 == 3)
+    return dict(base, **ROPAS[v])
 
 
 def comedor(ropa, pelo, piel, peinado, bigote=False):
@@ -813,7 +906,21 @@ for _n in ("isaac", "sebas"):
     REPARTO[_n + "_saluda"] = dict(REPARTO[_n], saluda=True)
     REPARTO[_n + "_jala"] = dict(REPARTO[_n], jala=True)
 REPARTO["chais_planchas"] = dict(REPARTO["chais"], planchas=True)
-REPARTO.update({f"estudiante_{v:02d}": estudiante(v) for v in range(12)})
+REPARTO.update({f"estudiante_{v:02d}": estudiante(v) for v in range(N_ESTUDIANTES)})
+# el grupo secreto: cada uno con su ropa
+CLASE = {
+    "rydel": dict(piel=(214, 160, 120), pelo=(24, 20, 18), peinado="gorra", ropa=UNI, franja=BLANCO_ROPA,
+                  pantalon=(48, 52, 86), mochila=(40, 40, 48)),
+    "dylan": dict(piel=(244, 214, 192), pelo=(112, 78, 48), peinado="corto", ropa=BLANCO_ROPA, pantalon=JEAN),
+    "cesar": dict(piel=(132, 90, 64), pelo=(18, 14, 12), peinado="corto", ropa=(150, 198, 232), botones=True,
+                  pantalon=(40, 54, 112)),
+    "yisak": dict(piel=(238, 198, 168), pelo=(52, 48, 62), peinado="anime", lentes=True, ropa=(34, 42, 78),
+                  abierta=True, interior=(170, 206, 234), cruz=True, pantalon=(32, 40, 74), mochila=(30, 30, 36)),
+    "shordi": dict(piel=(236, 194, 160), pelo=(96, 62, 38), peinado="anime", ropa=(206, 156, 60), abierta=True,
+                   interior=(36, 36, 42), capucha=True, audifonos=(230, 70, 80), pantalon=(52, 62, 104),
+                   mochila=(70, 110, 80)),
+}
+REPARTO.update({"clase_" + n: p for n, p in CLASE.items()})
 REPARTO["celular_0"] = dict(estudiante(4), celular=True)
 REPARTO["celular_1"] = dict(estudiante(5), celular=True)
 REPARTO["copias"] = dict(piel=(214, 160, 120), pelo=(84, 80, 80), peinado="corto", lentes=True, ropa=(60, 96, 150),
@@ -844,17 +951,18 @@ for _pose in ("arquero", "celebra", "lamenta"):
 REPARTO["chais_celebra"] = dict(REPARTO["chais"], pose="celebra")
 for _pose in ("celebra", "lamenta"):
     REPARTO["tesista_" + _pose] = dict(REPARTO["tesista"], pose=_pose, planchas=False)
-REPARTO.update({f"estudiante_{v:02d}_celebra": dict(estudiante(v), pose="celebra") for v in range(12)})
+REPARTO.update({f"estudiante_{v:02d}_celebra": dict(estudiante(v), pose="celebra") for v in range(N_ESTUDIANTES)})
 
 # en los parques: sentados con laptop o leyendo (solo se usa la vista de frente)
 for _i, _v in enumerate((2, 7, 11)):
-    REPARTO[f"parque_laptop_{_i}"] = dict(estudiante(_v), mochila=None, capucha=False, sentado=True, laptop=True)
+    REPARTO[f"parque_laptop_{_i}"] = dict(estudiante(_v), mochila=None, capucha=False, tubo=False, libro=False, sentado=True, laptop=True)
 for _i, (_v, _t) in enumerate(((3, (150, 40, 40)), (8, (40, 90, 150)), (5, (60, 120, 70)))):
-    REPARTO[f"parque_libro_{_i}"] = dict(estudiante(_v), mochila=None, capucha=False, sentado=True, lee=True, tapa=_t)
+    REPARTO[f"parque_libro_{_i}"] = dict(estudiante(_v), mochila=None, capucha=False, tubo=False, libro=False, sentado=True, lee=True,
+                                            tapa=_t)
 
 # retratos que hablan en los diálogos
 HABLAN = ["bryan", "tesista", "chais", "cientifico", "willy", "rector", "profe", "montoya", "secretaria", "copias", "sebas", "isaac"]
-HABLAN += [f"estudiante_{v:02d}" for v in range(12)]
+HABLAN += [f"estudiante_{v:02d}" for v in range(N_ESTUDIANTES)] + ["clase_" + n for n in CLASE]
 for _n in HABLAN:
     REPARTO[_n + "_habla"] = dict(REPARTO[_n], habla=True)
 

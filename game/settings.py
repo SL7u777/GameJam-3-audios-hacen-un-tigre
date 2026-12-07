@@ -58,6 +58,7 @@ INTERACT_RANGE = 85
 
 # --- Rumor --------------------------------------------------------------------
 N_STUDENTS = 85
+VARIANTES_ESTUDIANTE = 16      # hojas estudiante_00..15; después vienen las del grupo secreto
 STUDENT_SPEED = 55
 BELIEVER_SEEK_RANGE = 300
 INFECT_RADIUS = 70

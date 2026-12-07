@@ -12,7 +12,7 @@ from .entities import Student
 
 CENTRO = (910, 1700)          # jardín detrás de la Biblioteca
 RADIO_HABLA = 450
-VARIANTES = (2, 3, 5, 9, 11)  # todos hombres: estudiantes de pelo corto
+VARIANTES = tuple(range(S.VARIANTES_ESTUDIANTE, S.VARIANTES_ESTUDIANTE + 5))  # hojas clase_* (ropa propia)
 
 
 class Secreto:
@@ -61,7 +61,7 @@ class Secreto:
 
     def interactuar(self):
         play = self.play
-        retratos = [f"estudiante_{v:02d}" for v in VARIANTES]
+        retratos = ["clase_" + n.lower() for n in C.CLASE]
         if self.estado != "nervioso":
             linea = C.quitar_nombre(C.RYDEL_PISTA) if self.estado == "ayudados" else "¡Suerte en el examen, Chais!"
             play.hablar("Rydel", retratos[:1], [linea])

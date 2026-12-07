@@ -8,6 +8,7 @@ import os
 
 import pygame
 
+from . import content as C
 from . import settings as S
 
 OUTLINE = (28, 22, 30)
@@ -260,7 +261,8 @@ class SpriteBank:
         self.avatares = {n: {pose: personaje(n + suf) for pose, suf in (("base", ""), ("saluda", "_saluda"), ("jala", "_jala"))}
                          for n in ("sebas", "isaac")}
         self.mano_fp = pygame.image.load(os.path.join(ASSETS, "criaturas", "mano_fp.png"))
-        self.students = [personaje(f"estudiante_{v:02d}") for v in range(12)]
+        self.students = [personaje(f"estudiante_{v:02d}") for v in range(S.VARIANTES_ESTUDIANTE)]
+        self.students += [personaje("clase_" + n.lower()) for n in C.CLASE]
         self.habla = {}
         self.futbol = [[personaje(f"futbol_{e}_{v}") for v in range(5)] for e in (0, 1)]
         self.scientist = personaje("cientifico")
@@ -268,7 +270,7 @@ class SpriteBank:
         self.bryan = personaje("bryan")
         self.tesista = personaje("tesista")
         self.bryan_pose = {k: personaje("bryan_" + k)["frente"] for k in ("arquero", "celebra", "lamenta")}
-        self.celebran = [personaje(f"estudiante_{v:02d}_celebra")["frente"] for v in range(12)]
+        self.celebran = [personaje(f"estudiante_{v:02d}_celebra")["frente"] for v in range(S.VARIANTES_ESTUDIANTE)]
         self.chais_celebra = personaje("chais_celebra")["frente"]
         self.tesista_pose = {k: personaje("tesista_" + k)["frente"] for k in ("celebra", "lamenta")}
         self.rector = personaje("rector")

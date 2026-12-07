@@ -141,7 +141,7 @@ class Eventos:
             play.rumor.foco = COLA
             for i, spot in enumerate(PUESTOS):
                 x, y = play.world.nearest_free(spot[0] + play.rnd.uniform(-160, 160), spot[1] + 120)
-                s = Student(x, y, play.rnd.randrange(12), play.rnd)
+                s = Student(x, y, play.rnd.randrange(S.VARIANTES_ESTUDIANTE), play.rnd)
                 s.puesto = spot
                 self.cola.append(s)
                 play.students.append(s)
@@ -192,7 +192,7 @@ class Eventos:
             x = bus.x + math.cos(ang) * 55 * lado + play.rnd.uniform(-40, 40)
             y = bus.y + math.sin(ang) * 55 * lado + play.rnd.uniform(-40, 40)
             x, y = play.world.nearest_free(x, y)
-            s = Student(x, y, play.rnd.randrange(12), play.rnd)
+            s = Student(x, y, play.rnd.randrange(S.VARIANTES_ESTUDIANTE), play.rnd)
             play.students.append(s)
             if i < n_creen:
                 s.believe()
@@ -286,7 +286,7 @@ class Eventos:
         for i in range(3):
             a = i / 3 * math.tau
             x, y = play.world.nearest_free(cx + math.cos(a) * 16, cy + math.sin(a) * 16, 10)
-            s = Student(x, y, play.rnd.randrange(12), play.rnd)
+            s = Student(x, y, play.rnd.randrange(S.VARIANTES_ESTUDIANTE), play.rnd)
             s.believe()
             s.speech = None
             if i == 0:

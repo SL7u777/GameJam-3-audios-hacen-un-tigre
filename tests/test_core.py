@@ -717,11 +717,17 @@ def test_estudiante_que_choca_se_voltea_y_busca_otro_camino():
     assert movio > 150
 
 
-def test_grupo_secreto_son_todos_hombres():
+def test_grupo_secreto_tiene_ropa_propia_y_son_todos_hombres():
+    from game import content as C
     from game.secreto import VARIANTES
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools"))
-    from generar_personajes import estudiante
-    assert all(estudiante(v)["peinado"] != "largo" for v in VARIANTES)
+    from generar_personajes import CLASE, ROPAS
+    assert sorted(CLASE) == sorted(n.lower() for n in C.CLASE)
+    assert all(p["peinado"] != "largo" for p in CLASE.values())
+    assert len(ROPAS) == S.VARIANTES_ESTUDIANTE and min(VARIANTES) == S.VARIANTES_ESTUDIANTE
+    sp = app().sprites
+    assert len(sp.students) == S.VARIANTES_ESTUDIANTE + len(C.CLASE)
+    assert all(sp.students[v]["frente"][0].get_size() == sp.students[0]["frente"][0].get_size() for v in VARIANTES)
 
 
 def test_tigre_es_solido_por_todo_el_cuerpo():
