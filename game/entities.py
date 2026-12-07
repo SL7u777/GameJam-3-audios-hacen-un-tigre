@@ -309,7 +309,7 @@ class Monster(Entity):
     @property
     def speed(self):
         if self.tiger:
-            return S.TIGER_SPEED * (1.2 if self.mediano else 1.0)
+            return S.TIGER_SPEED * (1.5 if self.mediano else 1.0)
         return S.MONSTER_SPEED * (1.0 + 0.04 * (6 - min(6, self.members)))
 
     CUERPO_TIGRE = (36, 38)        # medio largo del lomo y grosor: el cuerpo es una cápsula, no un círculo
@@ -420,15 +420,16 @@ class Monster(Entity):
         d = math.hypot(player.x - self.x, player.y - self.y)
         if "zarpazo" in listos and d < self.cuerpo[0] + S.ZARPAZO_ALCANCE + player.radius + 16:
             return "zarpazo"
-        if "rugido" in listos and d < S.RUGIDO_RADIO * 0.7:
+        if "rugido" in listos and d < S.RUGIDO_RADIO * (0.95 if self.mediano else 0.7):
             return "rugido"
-        if "embestida" in listos and 150 < d < 470 and self._despejado(world, player.x, player.y):
+        cerca, lejos = (60, 540) if self.mediano else (150, 470)
+        if "embestida" in listos and cerca < d < lejos and self._despejado(world, player.x, player.y):
             return "embestida"
         return None
 
     def _fin(self, a, cd):
-        self.cds[a["tipo"]] = cd
-        self.pausa = S.TIGRE_PAUSA
+        self.cds[a["tipo"]] = S.MEDIANO_CD[a["tipo"]] if self.mediano else cd
+        self.pausa = S.MEDIANO_PAUSA if self.mediano else S.TIGRE_PAUSA
         self.ataque = None
 
     def _zarpazo(self, a, dt, world, player):

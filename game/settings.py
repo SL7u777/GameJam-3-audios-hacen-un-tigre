@@ -116,6 +116,8 @@ RUGIDO_RADIO = 290
 RUGIDO_DANO = 12
 RUGIDO_CD = 7.0
 TIGRE_SE_DIVIDE = True     # a media vida se parte en 3 tigres medianos (un ataque cada uno)
+MEDIANO_CD = {"zarpazo": 0.7, "embestida": 2.4, "rugido": 2.8}   # los medianos atacan seguido: es su gracia
+MEDIANO_PAUSA = 0.3
 TIGRE_DIVIDIDO = 20.0      # segundos hasta que los medianos se vuelven a juntar
 RECTOR_METER_MAX = 3
 # tipos de monstruo por fase (antes 1 pm, 1-2 pm, desde 2 pm); el resto es audio
@@ -168,15 +170,15 @@ AMANECIDA_DUR = 8.0
 AMANECIDA_LLENA = 20         # derrotados para llenar la barra
 AMANECIDA_CADENCIA = 0.35    # el disparo espera esto × lo normal
 ESLABONES = 9
-ESLABON_HP = 70
+ESLABON_HP = 95
 CADENA_VEL = 115
-MEGAFONO_HP = 450
+MEGAFONO_HP = 680
 MEGAFONO_GRITO_CADA = 3.4
 MEGAFONO_AVISO = 0.9
 MEGAFONO_ALCANCE = 400
 MEGAFONO_DANO = 18
 MEGAFONO_LLAMA_CADA = 10.0
-CAPTURA_VIRAL_HP = {3: 260, 2: 110, 1: 50}
+CAPTURA_VIRAL_HP = {3: 390, 2: 160, 1: 70}
 
 # --- Objetos --------------------------------------------------------------------
 HEYFIT_HEAL = 25

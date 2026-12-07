@@ -950,7 +950,7 @@ class PlayScene:
         for m in [m for m in self.monsters if m.dividir and m.alive]:
             m.dividir = False
             self.monsters.remove(m)
-            g = {"tigres": [], "t": S.TIGRE_DIVIDIDO, "max": m.max_hp, "guard": m.guard, "punto": None}
+            g = {"tigres": [], "t": S.TIGRE_DIVIDIDO, "max": m.max_hp, "guard": m.guard, "punto": None, "caza": m.caza}
             base = math.atan2(m.mira[1], m.mira[0])
             for i, tipo in enumerate(("zarpazo", "embestida", "rugido")):
                 a = base + (i - 1) * 2.1
@@ -959,7 +959,8 @@ class PlayScene:
                 t = Monster(x, y, 2, tiger=True, guard=guard, mediano=tipo)
                 t.max_hp = t.hp = m.hp / 3
                 t.route_i, t.grupo, t.mira = m.route_i, g, (math.cos(a), math.sin(a))
-                t.stun, t.pausa = 0.5, 0.6 + 0.6 * i
+                t.stun, t.pausa = 0.1, 0.12 * i            # atacan al toque, apenas escalonados
+                t.caza = t.warned = True                   # divididos te cazan: no se van al Rectorado
                 g["tigres"].append(t)
                 self.monsters.append(t)
             self.effects.append({"type": "polvo", "x": m.x, "y": m.y, "t": 0.0})
@@ -982,6 +983,7 @@ class PlayScene:
             if g["t"] > -4 and any(math.hypot(t.x - cx, t.y - cy) > 40 for t in vivos):
                 continue
             tigre = Monster(cx, cy, 6, tiger=True, guard=g["guard"])
+            tigre.caza = g.get("caza", False)
             tigre.dividido, tigre.max_hp, tigre.hp = True, g["max"], sum(t.hp for t in vivos)
             tigre.route_i, tigre.stun = vivos[0].route_i, 0.6
             for t in vivos:

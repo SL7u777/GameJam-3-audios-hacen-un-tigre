@@ -1997,3 +1997,26 @@ def test_menu_chais_reacciona_y_el_j2_llega_a_acompanar():
     assert extra and extra[0] == "tiembla"
     t.ir("susti")
     assert t.opciones()[0][1] == "Clásico"
+
+
+def test_tigres_medianos_atacan_al_toque_y_seguido():
+    play = _empty_play()
+    p = play.player
+    p.x, p.y = play.world.nearest_free(800, 1500, 60)
+    p.max_hp = p.hp = 1e9
+    t = Monster(p.x, p.y - 120, 6, tiger=True)
+    play.monsters.append(t)
+    t.hit(S.TIGER_HP / 2 + 5)
+    play.update(1 / 60)
+    med = [m for m in play.monsters if m.tiger]
+    assert all(m.caza for m in med)
+    atacaron, cuenta, antes = set(), 0, {id(m): None for m in med}
+    for k in range(int(6 * 60)):
+        play.update(1 / 60)
+        for m in med:
+            if m.ataque and antes[id(m)] is None:
+                cuenta += 1
+                if k < 60:
+                    atacaron.add(m.mediano)
+            antes[id(m)] = m.ataque
+    assert len(atacaron) >= 2 and cuenta >= 5             # en el primer segundo ya atacan, y no paran
