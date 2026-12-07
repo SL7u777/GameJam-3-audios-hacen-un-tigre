@@ -2214,3 +2214,34 @@ def test_susti_de_a_dos_cada_uno_duerme_con_sus_poses():
     f.update(2)
     f.draw(a.screen)
     a.guardado.record_meta = 0
+
+
+def test_susti_crackpi_modo_capibara_y_barras_propias():
+    from game.susti import SustiScene
+    a = app()
+    s = SustiScene(a, "meta", seed=3, jugadores=2)
+    a.scene = s
+    s.guia, s.listos = 0, 9
+    p1, p2 = s.player, s.player2
+    p2.x, p2.y = 1050, 750
+    m = Monster(p2.x + 200, p2.y, 3)
+    s.monsters = [m]
+    m.ultimo = p2
+    m.alive = False
+    s._update_monsters(1 / 60, p1)
+    assert p2.capi_barra > 0 and s.amanecida == 0             # la derrota llena la barra de quien la hizo
+    p2.capi_barra = 1.0
+    s.handle_event(_tecla(pygame.K_l))
+    assert p2.capi == S.CAPI_DUR and p2.capi_barra == 0
+    hp = p2.hp
+    p2.damage(50)
+    assert p2.hp == hp                                         # el capibara es intocable
+    cerca = Monster(p2.x + 60, p2.y, 5)
+    lejos = Monster(p2.x + 400, p2.y, 5)
+    s.monsters = [cerca, lejos]
+    s.handle_event(_tecla(pygame.K_j))                         # pisotón
+    assert cerca.hp < cerca.max_hp and lejos.hp == lejos.max_hp and s.pisotones
+    s.draw(a.screen)
+    s.amanece, p2.capi, p2.ammo, p2.shoot_cd = 5, 0, 0, 0
+    s.handle_event(_tecla(pygame.K_j))
+    assert not s.planchas                                       # la AMANECIDA es sólo de Chais

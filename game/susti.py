@@ -18,7 +18,7 @@ from .engine3d import blit_billboard, draw_shadow
 from .entities import Monster, Pickup, Plancha
 from .hud import _barra_vida, _insignia_dorada, _planchas, dibujar_minimapa
 from .play import PlayScene, tecla_j2
-from .sprites import a_alto
+from .sprites import a_alto, vista
 from .susti_mejoras import MEJORAS, Eleccion, Mejoras, dibujar_formulario, hoja_formulario
 from .world import POI
 
@@ -515,7 +515,7 @@ class SustiScene(PlayScene):
         self._hoja, self._captura_img = hoja_formulario(), _captura_img()
         self.mejoras, self.eleccion = Mejoras(self.rnd), None
         self.formularios, self.prox_formulario = [], S.FORMULARIO_CADA
-        self.balas, self.ecos, self.caidas, self.ondas = [], [], [], []
+        self.balas, self.ecos, self.caidas, self.ondas, self.pisotones = [], [], [], [], []
         self.encandila, self.confeti, self.ultimo = 0.0, [], (self.player.x, self.player.y)
 
     # --- datos -------------------------------------------------------------------
@@ -592,9 +592,12 @@ class SustiScene(PlayScene):
                 self.audio.play("source")
                 self.toast(f"{MEJORAS[k][0]} · nivel {self.mejoras[k]}", 2.0, (140, 230, 255), nivel="personal")
             return
-        poder = ev.type == pygame.KEYDOWN and (ev.key == pygame.K_q or (self.coop and tecla_j2(ev.key, S.J2_PODER)))
-        if poder and not self.paused and not self.ending and not self.salida:
+        libre = ev.type == pygame.KEYDOWN and not self.paused and not self.ending and not self.salida
+        if libre and ev.key == pygame.K_q:
             self.amanecer()
+            return
+        if libre and self.coop and tecla_j2(ev.key, S.J2_PODER):
+            self.capibara()
             return
         super().handle_event(ev)
 
@@ -611,14 +614,55 @@ class SustiScene(PlayScene):
         p.say("¡Café y a darle!", "curado", 1.6)
         self.audio.play("source")
 
+    def capibara(self):
+        """Crackpi se convierte en un capibara gigante: intocable y aplasta en área con J."""
+        p = self.player2
+        if p.capi > 0 or p.caido > 0 or self.listos < S.SUSTI_LISTOS:
+            return
+        if p.capi_barra < 1:
+            with self._como(p):
+                self.toast(f"CAPIBARA al {int(p.capi_barra * 100)}%: derrota más monstruos", 2.0, (130, 200, 255),
+                           nivel="personal")
+            return
+        p.capi, p.capi_barra = S.CAPI_DUR, 0.0
+        self.effects.append({"type": "polvo", "x": p.x, "y": p.y, "t": 0.0})
+        self.cartel = ("¡MODO CAPIBARA!", "Crackpi aplasta en área con J y nada le hace daño", (130, 200, 255), 0.0)
+        self.shake = 0.4
+        self.audio.play("tiger")
+
+    def _pisoton(self, p):
+        if p.capi_cd > 0:
+            return
+        p.capi_cd = S.CAPI_CD
+        self.pisotones.append({"x": p.x, "y": p.y, "t": 0.0})
+        self.shake = max(self.shake, 0.25)
+        self.sonar("wave", p.x, p.y)
+        for m in self.monsters:
+            dx, dy = m.x - p.x, m.y - p.y
+            d = math.hypot(dx, dy) or 1
+            if d > S.CAPI_RADIO + m.radius:
+                continue
+            m.ultimo = p
+            if getattr(m, "inmune", False):
+                m.hit(0)
+                continue
+            m.hit(S.CAPI_DANO)
+            self.float_text(m.x, m.y, m.height, f"-{S.CAPI_DANO}", (130, 200, 255))
+            if not (m.tiger or getattr(m, "es_jefe", False)):
+                m.x, m.y = self.world.move(m.x, m.y, dx / d * 60, dy / d * 60, 10)
+                m.stun = max(m.stun, 0.5)
+
     def shoot(self, target=None):
         p = self.player
         if self.listos < S.SUSTI_LISTOS:
             return
+        if p.capi > 0:
+            self._pisoton(p)
+            return
         if target is None:
             target = self._adelantar(self.objetivo_auto())
         antes = len(self.planchas)
-        if self.amanece <= 0:
+        if self.amanece <= 0 or (self.coop and p is self.player2):
             super().shoot(target)
         else:
             municion = p.ammo
@@ -630,7 +674,8 @@ class SustiScene(PlayScene):
         if len(self.planchas) <= antes:
             return
         pl = self.planchas[-1]
-        if self.amanece > 0:
+        pl.dueno = p
+        if self.amanece > 0 and not (self.coop and p is self.player2):
             pl.atraviesa = set()
         elif self.mejoras["grapas"]:
             pl.atraviesa, pl.perfora = set(), self.mejoras["grapas"]
@@ -642,6 +687,7 @@ class SustiScene(PlayScene):
                 q = pl if i == 0 else Plancha(p.x + math.cos(a) * 16, p.y + math.sin(a) * 16, 0, 0)
                 q.vx, q.vy = math.cos(a) * S.PLANCHA_SPEED, math.sin(a) * S.PLANCHA_SPEED
                 if q is not pl:
+                    q.dueno = p
                     if hasattr(pl, "atraviesa"):
                         q.atraviesa = set()
                     if hasattr(pl, "perfora"):
@@ -859,9 +905,16 @@ class SustiScene(PlayScene):
                         with self._como(q):
                             self._herir(S.LLUVIA_DANO, c["x"], c["y"])
         self.caidas = [c for c in self.caidas if c["t"] > 0]
-        for o in self.ondas:
+        for o in self.ondas + self.pisotones:
             o["t"] += dt
         self.ondas = [o for o in self.ondas if o["t"] < 0.5]
+        self.pisotones = [o for o in self.pisotones if o["t"] < 0.4]
+        for q in self.jugadores:
+            q.capi_cd = max(0.0, q.capi_cd - dt)
+            if q.capi > 0:
+                q.capi = max(0.0, q.capi - dt)
+                if q.capi == 0:
+                    self.effects.append({"type": "polvo", "x": q.x, "y": q.y, "t": 0.0})
         self.encandila = max(0.0, self.encandila - dt)
 
     def _herir(self, n, x=None, y=None):
@@ -1187,6 +1240,7 @@ class SustiScene(PlayScene):
                         self.float_text(m.x, m.y, m.height, "¡A la cabeza!", (255, 220, 120))
                 else:
                     m.hit(dano)
+                    m.ultimo = getattr(pl, "dueno", None)
                     self.float_text(m.x, m.y, m.height, f"-{int(dano)}", (255, 255, 255))
                     self.sonar("hit", m.x, m.y)
                     n = self.mejoras["pesada"]
@@ -1247,7 +1301,14 @@ class SustiScene(PlayScene):
                 self.sumar_tiempo(S.COMBO_TIEMPO)
                 self.toast(f"¡COMBO x{self.combo}! +{S.COMBO_TIEMPO} s", 1.6, (255, 220, 120), nivel="personal")
             self.float_text(m.x, m.y, m.height * 0.6, f"+{pts}", (255, 220, 90) if viral else (160, 230, 255))
-        if self.amanece <= 0 and n:
+        quien = getattr(m, "ultimo", None)
+        if n and self.coop and quien is self.player2:
+            if quien.capi <= 0:
+                lleno = quien.capi_barra >= 1
+                quien.capi_barra = min(1.0, quien.capi_barra + n / S.AMANECIDA_LLENA * (1 + 0.3 * self.mejoras["cafe"]))
+                if quien.capi_barra >= 1 and not lleno:
+                    self.toast("¡CAPIBARA lista! Crackpi: presiona L", 3, (130, 200, 255))
+        elif self.amanece <= 0 and n:
             lleno = self.amanecida >= 1
             self.amanecida = min(1.0, self.amanecida + n / S.AMANECIDA_LLENA * (1 + 0.3 * self.mejoras["cafe"]))
             if self.amanecida >= 1 and not lleno:
@@ -1330,6 +1391,18 @@ class SustiScene(PlayScene):
 
     def _draw_player(self, surf, cam):
         e = self.ending
+        p = self.player
+        if p.capi > 0 and not e:
+            draw_shadow(surf, cam, p.x, p.y, 30)
+            hoja = self.sprites.capibara[vista(cam, p.x, p.y, p.mira)]
+            img = hoja[1 + int(p.anim_t * 8) % 2] if p.moving else hoja[0]
+            r = blit_billboard(surf, cam, img, p.x, p.y, 0, 100)
+            if r:
+                t = self.fonts.get(13, True).render("¡CAPIBARA!", True, (255, 255, 255))
+                bg = t.get_rect(midbottom=(r.centerx, r.top - 2)).inflate(6, 2)
+                pygame.draw.rect(surf, (40, 90, 160), bg, border_radius=4)
+                surf.blit(t, t.get_rect(center=bg.center))
+            return
         if not e or e["fin"] == "tiempo":
             return super()._draw_player(surf, cam)
         p = self.player
@@ -1400,6 +1473,10 @@ class SustiScene(PlayScene):
         for o in self.ondas:
             r = S.PULSO_RADIO * min(1.0, o["t"] / 0.25)
             self._circulo(o["x"], o["y"], r, (255, 220, 120), 5, surf)
+        for o in self.pisotones:
+            k = min(1.0, o["t"] / 0.2)
+            self._circulo(o["x"], o["y"], S.CAPI_RADIO * k, (130, 200, 255), 6, surf)
+            self._circulo(o["x"], o["y"], S.CAPI_RADIO * k * 0.7, (220, 240, 255), 3, surf)
         for b in self.balas:
             q = cam.project(b["x"], b["y"], 26)
             if not q:
@@ -1501,11 +1578,6 @@ class SustiScene(PlayScene):
         if self.combo >= 2:
             ui.text(surf, f, f"COMBO x{self.combo}  ×{self.multiplicador:.1f}", (cx, caja.y + 8), 16, (255, 214, 120),
                     True, "midtop")
-        lista = self.amanecida >= 1 and self.amanece <= 0
-        etiqueta = "¡AMANECIDA!" if self.amanece > 0 else "[Q / Enter] ¡LISTA!" if lista else "AMANECIDA"
-        ui.text(surf, f, etiqueta, (cx - 50, caja.y + 30), 13, (255, 196, 110), True, "topright")
-        frac = self.amanece / S.AMANECIDA_DUR if self.amanece > 0 else self.amanecida
-        ui.bar(surf, pygame.Rect(cx - 44, caja.y + 31, 150, 12), frac, (255, 170, 60))
         partes = self.partes_jefe()
         if partes:
             vida = sum(max(0.0, m.hp) for m in partes)
@@ -1520,7 +1592,7 @@ class SustiScene(PlayScene):
                    (240, 150, 90))
         for i, q in enumerate(self.jugadores):
             x = 12 if i == 0 else S.WIDTH - 272
-            panel = pygame.Rect(x, S.HEIGHT - 84, 260, 72)
+            panel = pygame.Rect(x, S.HEIGHT - 94, 260, 82)
             ui.panel(surf, panel, border=COLOR_JUGADOR[i])
             ui.text(surf, f, q.nombre, (panel.x + 12, panel.y + 6), 18, COLOR_JUGADOR[i], True)
             ui.text(surf, f, ("WASD · ESP · Q · SHIFT" if i == 0 else "Flechas · J · K · L · I"),
@@ -1529,9 +1601,20 @@ class SustiScene(PlayScene):
                 ui.text(surf, f, f"¡Dormido! Despierta en {int(q.caido) + 1} s", (panel.x + 12, panel.y + 32), 16,
                         (255, 170, 120), True)
             else:
-                ui.bar(surf, pygame.Rect(panel.x + 12, panel.y + 32, 236, 12), q.hp / q.max_hp, (90, 210, 110))
-                txt = "SIN LÍMITE" if self.amanece > 0 else str(q.ammo)
-                ui.text(surf, f, f"Planchas: {txt}", (panel.x + 12, panel.y + 50), 15, (255, 255, 255), True)
+                ui.bar(surf, pygame.Rect(panel.x + 12, panel.y + 30, 236, 10), q.hp / q.max_hp, (90, 210, 110))
+                sin_limite = self.amanece > 0 and i == 0
+                txt = "SIN LÍMITE" if sin_limite else "—" if q.capi > 0 else str(q.ammo)
+                ui.text(surf, f, f"Planchas: {txt}", (panel.x + 12, panel.y + 44), 14, (255, 255, 255), True)
+                if i == 0:
+                    nombre, activo, frac, col = "AMANECIDA [Q]", self.amanece > 0, \
+                        (self.amanece / S.AMANECIDA_DUR if self.amanece > 0 else self.amanecida), (255, 170, 60)
+                else:
+                    nombre, activo, frac, col = "CAPIBARA [L]", q.capi > 0, \
+                        (q.capi / S.CAPI_DUR if q.capi > 0 else q.capi_barra), (130, 200, 255)
+                listo = frac >= 1 and not activo
+                ui.text(surf, f, "¡LISTA!" if listo and int(self.time * 3) % 2 else nombre, (panel.x + 12, panel.y + 62),
+                        12, col, True)
+                ui.bar(surf, pygame.Rect(panel.x + 120, panel.y + 64, 128, 9), frac, col)
         obj, _ = self.objective()
         w = min(680, f.get(16, True).size(obj)[0] + 30)
         r = pygame.Rect(S.WIDTH // 2 - w // 2, S.HEIGHT - 46, w, 34)
@@ -1581,7 +1664,10 @@ class SustiScene(PlayScene):
                   ("cada 25", "FORMULARIO", "Aparece una hoja celeste: tómala y elige una mejora entre 3.")]
         if S.ESQUIVE:
             cartas.append(("SHIFT", "VOLTERETA", "Rueda para esquivar: un instante eres intocable."))
-        w, gap = 300, 30
+        if self.coop:
+            cartas[0] = ("Q · Chais", "AMANECIDA", "Planchas sin límite, disparo rápido y puntos x2.")
+            cartas.insert(1, ("L · Crackpi", "CAPIBARA", "Crackpi se vuelve un capibara gigante: intocable y aplasta en área con J."))
+        w, gap = (300, 30) if len(cartas) <= 3 else (270, 18)
         x0 = S.WIDTH // 2 - (len(cartas) * w + (len(cartas) - 1) * gap) // 2
         titulo = f.get(30, True).render("Lo nuevo de esta amanecida", True, (255, 236, 160))
         titulo.set_alpha(int(255 * a))
@@ -1593,7 +1679,7 @@ class SustiScene(PlayScene):
             caja = pygame.Rect(x0 + i * (w + gap), 236 + int(40 * (1 - k) ** 2), w, 230)
             capa = pygame.Surface(caja.size, pygame.SRCALPHA)
             ui.panel(capa, capa.get_rect(), color=(24, 20, 48), alpha=240, border=(150, 130, 220), radius=14)
-            self._icono_guia(capa, i, (w // 2, 58), t)
+            self._icono_guia(capa, ("AMANECIDA", "FORMULARIO", "VOLTERETA", "CAPIBARA").index(nombre), (w // 2, 58), t)
             ui.text(capa, f, tecla, (w - 14, 12), 16, (255, 214, 120), True, "topright")
             ui.text(capa, f, nombre, (w // 2, 104), 26, (255, 255, 255), True, "midtop")
             y = 144
@@ -1618,6 +1704,9 @@ class SustiScene(PlayScene):
             pygame.draw.circle(surf, (60, 110, 150), c, 40)
             hoja = pygame.transform.scale(self._hoja, (52, 64))
             surf.blit(hoja, hoja.get_rect(center=(c[0], c[1] + int(math.sin(t * 4) * 4))))
+        elif i == 3:
+            capi = a_alto(self.sprites.capibara["derecha"][1 + int(t * 6) % 2], 64)
+            surf.blit(capi, capi.get_rect(center=(c[0], c[1] + 6)))
         else:
             chais = a_alto(self.sprites.chais["frente"][0], 74)
             for j in (2, 1):
