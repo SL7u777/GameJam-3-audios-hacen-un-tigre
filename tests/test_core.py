@@ -1874,7 +1874,8 @@ def test_intro_cada_pagina_anima_desde_cero():
     assert intro.page == 1 and intro.pt == 0.0
     intro.update(1 / 30)
     assert intro._pop(0.6) is None                     # lo de la página nueva todavía no aparece
-    for pag in range(len(intro.__class__.__dict__) and 5):
+    from game import content as C
+    for pag in range(len(C.INTRO_PAGES)):
         intro.page, intro.pt = pag, 0.0
         for _ in range(int(6 * 30)):
             intro.update(1 / 30)
