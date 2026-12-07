@@ -1334,12 +1334,16 @@ class SustiScene(PlayScene):
             return super()._draw_player(surf, cam)
         p = self.player
         draw_shadow(surf, cam, p.x, p.y, 12)
+        crackpi = p.pj == "crackpi"
         if e["fin"] == "meta":
-            cuadros = self.sprites.chais_celebra
+            cuadros = self.sprites.crackpi_saluda if crackpi else self.sprites.chais_celebra
             blit_billboard(surf, cam, cuadros[int(e["t"] * 6) % len(cuadros)], p.x, p.y, 0, p.height)
             return
-        img, dx = cuadro_sueno(self.sprites.chais_sueno, e["t"])
-        self._rect_chais = blit_billboard(surf, cam, img, p.x + dx, p.y, 0, p.height)
+        sueno = self.sprites.crackpi_sueno if crackpi else self.sprites.chais_sueno
+        img, dx = cuadro_sueno(sueno, e["t"])
+        r = blit_billboard(surf, cam, img, p.x + dx, p.y, 0, p.height)
+        self._rects_sueno = getattr(self, "_rects_sueno", {})
+        self._rects_sueno[id(p)] = r
 
     def _post_mundo(self, surf):
         """Noche cerrada: sólo se ve cerca de Chais y el brillo de los monstruos; la AMANECIDA trae el alba."""
@@ -1429,10 +1433,10 @@ class SustiScene(PlayScene):
             for i in range(6, -1, -1):
                 pygame.draw.circle(velo, (0, 0, 0, int(alfa * i / 7)), centro, radio + i * 14)
             surf.blit(velo, (0, 0))
-            r = getattr(self, "_rect_chais", None)
-            if r and t > SUENO_DORMIDO:
-                zetas(surf, self.fonts, (r.centerx + r.w // 3, r.top + r.h // 4), t - SUENO_DORMIDO, r.h / 60)
-                moco(surf, (r.x + int(r.w * 0.56), r.y + int(r.h * 0.6)), t - SUENO_DORMIDO, r.h / 60)
+            for r in getattr(self, "_rects_sueno", {}).values():
+                if r and t > SUENO_DORMIDO:
+                    zetas(surf, self.fonts, (r.centerx + r.w // 3, r.top + r.h // 4), t - SUENO_DORMIDO, r.h / 60)
+                    moco(surf, (r.x + int(r.w * 0.56), r.y + int(r.h * 0.6)), t - SUENO_DORMIDO, r.h / 60)
         elif e["fin"] == "tiempo":
             k = min(1.0, max(0.0, (t - 0.6) / 0.9))
             if k > 0:
@@ -1830,7 +1834,7 @@ class SustiFinScene:
         self.puesto = g.puesto(r["modo"], r["puntos"])
         self.ini = list((g.iniciales + "AAA")[:3])
         self.cursor, self.anotado = 0, None
-        self.fondo = FondoFin(app, "meta" if r["gano"] else r["causa"])
+        self.fondo = FondoFin(app, "meta" if r["gano"] else r["causa"], r.get("jugadores", 1) == 2)
 
     @property
     def escribiendo(self):
@@ -1999,8 +2003,8 @@ def _siluetas(color, semilla):
 class FondoFin:
     """Fondo animado de la pantalla de resultados, distinto para cada final."""
 
-    def __init__(self, app, fin):
-        self.app, self.fin, self.t = app, fin, 0.0
+    def __init__(self, app, fin, dos=False):
+        self.app, self.fin, self.t, self.dos = app, fin, 0.0, dos
         self.rnd = random.Random(7)
         sp = app.sprites
         if fin == "meta":
@@ -2103,19 +2107,30 @@ class FondoFin:
             ui.text(surf, self.app.fonts_menu, "¡RIIIING!", (cx + dx, cy + r + 40), 30, (255, 230, 120), True, "midtop")
 
     def chais(self, surf, t):
-        sp, x, suelo = self.app.sprites, 170, S.HEIGHT - 70
+        if self.dos:
+            self._personaje(surf, t, "chais", 90)
+            self._personaje(surf, t + 0.37, "crackpi", 200)
+            return
+        self._personaje(surf, t, "chais", 170)
+
+    def _personaje(self, surf, t, quien, x):
+        sp, suelo = self.app.sprites, S.HEIGHT - 70
+        crackpi = quien == "crackpi"
+        celebra = sp.crackpi_saluda if crackpi else sp.chais_celebra
+        sueno = sp.crackpi_sueno if crackpi else sp.chais_sueno
+        quieto = (sp.crackpi if crackpi else sp.chais)["frente"][0]
         if self.fin == "meta":
             salto = abs(math.sin(t * 4.2)) * 34
             aplasta = 1 - 0.08 * max(0.0, 1 - salto / 8)
-            img = a_alto(sp.chais_celebra[int(t * 6) % len(sp.chais_celebra)], 200)
+            img = a_alto(celebra[int(t * 6) % len(celebra)], 200)
             img = pygame.transform.scale(img, (int(img.get_width() * (2 - aplasta)), int(img.get_height() * aplasta)))
             sombra = pygame.Surface((120, 24), pygame.SRCALPHA)
             pygame.draw.ellipse(sombra, (0, 0, 0, int(110 - salto * 1.5)), (0, 0, 120, 24))
             surf.blit(sombra, sombra.get_rect(center=(x, suelo)))
             surf.blit(img, img.get_rect(midbottom=(x, suelo - salto)))
         elif self.fin == "sueño":
-            img, _ = cuadro_sueno(sp.chais_sueno, SUENO_DORMIDO + t)
-            img = a_alto(img, 200 * img.get_height() / sp.chais_sueno[4].get_height())
+            img, _ = cuadro_sueno(sueno, SUENO_DORMIDO + t)
+            img = a_alto(img, 200 * img.get_height() / sueno[4].get_height())
             r = img.get_rect(midbottom=(x, suelo))
             surf.blit(img, r)
             plancha = pygame.transform.scale(sp.plancha, (40, 32))
@@ -2125,9 +2140,9 @@ class FondoFin:
             zetas(surf, self.app.fonts_menu, (r.centerx + r.w // 4, r.top + r.h // 5), t, 1.5)
             moco(surf, (r.x + int(r.w * 0.56), r.y + int(r.h * 0.6)), t, 2.5)
         else:
-            img = a_alto(sp.chais["frente"][0], 190)
+            img = a_alto(quieto, 190)
             temblor = int(math.sin(t * 30) * 2)
-            r = img.get_rect(midbottom=(x + 150 + temblor, suelo))
+            r = img.get_rect(midbottom=(x + (60 if self.dos else 150) + temblor, suelo))
             surf.blit(img, r)
             ui.bubble(surf, self.app.fonts_menu, "¡¿Ya?!", r.centerx, r.top - 6, "normal", 22)
             gota = (r.right - 20, r.top + 40 + int((t * 40) % 30))

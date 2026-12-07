@@ -2196,3 +2196,21 @@ def test_coop_crackpi_verdad_manchas_y_recompensas_para_quien_actua():
         play.hablar("Prueba", ["chais"], ["hola"], al_cerrar=regalo)
     play.dialogo.cerrar()
     assert p2.ammo == 99 and p1.ammo != 99                       # lo que se entrega al final es para Crackpi
+
+
+def test_susti_de_a_dos_cada_uno_duerme_con_sus_poses():
+    from game.susti import SustiFinScene, SustiScene
+    a = app()
+    s = SustiScene(a, "meta", seed=2, jugadores=2)
+    a.scene = s
+    s.guia, s.listos = 0, 9
+    s.player.hp = s.player2.hp = 0
+    for _ in range(80):
+        s.update(1 / 30)
+    s.draw(a.screen)
+    assert s.ending and len(s._rects_sueno) == 2
+    f = SustiFinScene(a, dict(s.resultado))
+    assert f.fondo.dos
+    f.update(2)
+    f.draw(a.screen)
+    a.guardado.record_meta = 0
