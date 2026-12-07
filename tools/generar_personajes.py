@@ -967,6 +967,45 @@ for _n in HABLAN:
     REPARTO[_n + "_habla"] = dict(REPARTO[_n], habla=True)
 
 
+def _mover_cabeza(s, dx, dy):
+    """Baja (y ladea) la cabeza: cabecear de sueño."""
+    cuello = PAD + 24
+    cabeza = s.subsurface((0, 0, W, cuello)).copy()
+    s = s.copy()
+    s.fill((0, 0, 0, 0), (0, 0, W, cuello))
+    s.blit(cabeza, (dx, dy))
+    return s
+
+
+def _fondo(s):
+    a = pygame.surfarray.array_alpha(s)
+    filas = np.nonzero(a.any(0))[0]
+    return filas[-1] if len(filas) else H - 1
+
+
+def _al_suelo(s, fondo):
+    """Todos los cuadros apoyados en el mismo suelo (sentado queda más bajo que de pie)."""
+    d = fondo - _fondo(s)
+    if not d:
+        return s
+    t = pygame.Surface(s.get_size(), pygame.SRCALPHA)
+    t.blit(s, (0, d))
+    return t
+
+
+def sueno():
+    """Chais quedándose dormido: de pie con los ojos cerrados, cabecea, se sienta y se duerme sentado."""
+    base = dict(REPARTO["chais"], duerme=True)
+    sentado = dict(base, sentado=True)
+    de_pie = sprite(base, "frente")
+    cuadros = [de_pie, _mover_cabeza(de_pie, 0, 2), sprite(sentado, "frente"),
+               _mover_cabeza(sprite(sentado, "frente"), 0, 2), _mover_cabeza(sprite(sentado, "frente"), 1, 4),
+               _mover_cabeza(sprite(sentado, "frente"), 1, 5)]
+    fondo = _fondo(de_pie)
+    cuadros = [_al_suelo(c, fondo) for c in cuadros]
+    return cuadros + cuadros
+
+
 def recorte(hojas):
     a = np.zeros((W, H), bool)
     for cuadros in hojas.values():
@@ -985,8 +1024,11 @@ def main():
             hojas[n] = [sprite(p, "frente", g, b) for b in (0, 1, 0, 1) for g in range(3)]
         else:
             hojas[n] = [sprite(p, d, f) for d in VISTAS for f in range(3)]
+    hojas["chais_sueno"] = sueno()   # 6 cuadros: los 3 de «frente» y los 3 de «izquierda»
 
     def grupo(n):                    # cada grupo con su recorte para no cambiar el tamaño de los demás
+        if n == "chais_sueno":
+            return "sueno"
         return ("pose" if n.endswith(("_saluda", "_jala")) else "habla" if n.endswith("_habla")
                 else "accion" if REPARTO[n].get("pose")
                 else "parque" if n.startswith("parque_") else "")

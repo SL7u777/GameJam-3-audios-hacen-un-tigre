@@ -18,6 +18,7 @@ from .engine3d import blit_billboard, draw_shadow
 from .entities import Monster, Pickup, Plancha
 from .hud import _barra_vida, _insignia_dorada, _planchas, dibujar_minimapa
 from .play import PlayScene
+from .sprites import a_alto
 from .susti_mejoras import MEJORAS, Eleccion, Mejoras, dibujar_formulario, hoja_formulario
 from .world import POI
 
@@ -26,9 +27,9 @@ ALBA = (255, 214, 176)
 FINALES = {"meta": ("¡MISIÓN CUMPLIDA!", "{d}/{m} desmentidos: la UNI amanece en paz"),
            "tiempo": ("¡SE ACABÓ EL TIEMPO!", "{d} derrotados"),
            "sueño": ("TE VENCIÓ EL SUEÑO...", "{d} derrotados")}
-FIN_DUR = {"meta": 4.4, "tiempo": 3.8, "sueño": 4.0}
+FIN_DUR = {"meta": 4.4, "tiempo": 3.8, "sueño": 4.6}
 BANNER_Y = int(S.HEIGHT * 0.7)
-FIN_BANNER = {"meta": 1.0, "tiempo": 1.3, "sueño": 1.5}
+FIN_BANNER = {"meta": 1.0, "tiempo": 1.3, "sueño": 2.2}
 JEFES = {"cadena": "CADENA REENVIADA", "megafono": "MEGÁFONO", "captura": "CAPTURA VIRAL", "tigre": "EL TIGRE"}
 SUB_JEFE = {"cadena": "Sólo la cabeza recibe daño.", "megafono": "Acércate entre grito y grito.",
             "captura": "Cada golpe final la parte en dos.", "tigre": "Todo su repertorio."}
@@ -879,6 +880,9 @@ class SustiScene(PlayScene):
                 q["z"] = max(0.0, q["z"] + q["vz"] * dt)
                 q["giro"] += q["w"] * dt
         elif e["fin"] == "sueño":
+            if e["t"] - dt < SUENO_SIENTA <= e["t"]:
+                self.effects.append({"type": "polvo", "x": p.x, "y": p.y, "t": 0.0})
+                self.audio.play("toc")
             for m in self.monsters:
                 dx, dy = p.x - m.x, p.y - m.y
                 d = math.hypot(dx, dy) or 1
@@ -1291,10 +1295,8 @@ class SustiScene(PlayScene):
             cuadros = self.sprites.chais_celebra
             blit_billboard(surf, cam, cuadros[int(e["t"] * 6) % len(cuadros)], p.x, p.y, 0, p.height)
             return
-        k = min(1.0, e["t"] / 0.9)
-        base = self.sprites.chais["frente"][0]
-        img = pygame.transform.rotate(base, 90 * k * k + math.sin(e["t"] * 14) * 10 * (1 - k))
-        blit_billboard(surf, cam, img, p.x, p.y, 0, p.height * img.get_height() / base.get_height())
+        img, dx = cuadro_sueno(self.sprites.chais_sueno, e["t"])
+        self._rect_chais = blit_billboard(surf, cam, img, p.x + dx, p.y, 0, p.height)
 
     def _post_mundo(self, surf):
         """Noche cerrada: sólo se ve cerca de Chais y el brillo de los monstruos; la AMANECIDA trae el alba."""
@@ -1381,11 +1383,10 @@ class SustiScene(PlayScene):
             for i in range(6, -1, -1):
                 pygame.draw.circle(velo, (0, 0, 0, int(alfa * i / 7)), centro, radio + i * 14)
             surf.blit(velo, (0, 0))
-            if t > 1.0:
-                for i in range(3):
-                    sube = ((t - 1.0) * 0.8 + i * 0.33) % 1
-                    ui.text(surf, self.fonts, "z", (centro[0] + 20 + i * 12 + int(sube * 20), centro[1] - 30 - int(sube * 70)),
-                            18 + i * 6, (210, 210, 255), True)
+            r = getattr(self, "_rect_chais", None)
+            if r and t > SUENO_DORMIDO:
+                zetas(surf, self.fonts, (r.centerx + r.w // 3, r.top + r.h // 4), t - SUENO_DORMIDO, r.h / 60)
+                moco(surf, (r.x + int(r.w * 0.56), r.y + int(r.h * 0.6)), t - SUENO_DORMIDO, r.h / 60)
         elif e["fin"] == "tiempo":
             k = min(1.0, max(0.0, (t - 0.6) / 0.9))
             if k > 0:
@@ -1566,6 +1567,58 @@ def _halo(w, h, tope):
     return s
 
 
+SUENO_SIENTA, SUENO_DORMIDO = 1.1, 1.9
+
+
+def cuadro_sueno(cuadros, t):
+    """Chais se queda dormido: se tambalea con los ojos cerrados, cabecea, se sienta de golpe,
+    cabecea sentado y al final duerme respirando. Devuelve (imagen, corrimiento lateral)."""
+    if t < 0.75:
+        k = t / 0.75
+        img = cuadros[0]
+        ang = math.sin(t * 7) * 6 * (0.4 + k)
+        return pygame.transform.rotate(img, ang), math.sin(t * 7) * 3
+    if t < SUENO_SIENTA:
+        img = cuadros[1]
+        k = (t - 0.75) / (SUENO_SIENTA - 0.75)
+        alto = int(img.get_height() * (1 - 0.12 * k))
+        return pygame.transform.scale(img, (int(img.get_width() * (1 + 0.06 * k)), alto)), 0
+    if t < SUENO_DORMIDO:
+        golpe = max(0.0, 1 - (t - SUENO_SIENTA) / 0.15)
+        img = cuadros[2 + int((t - SUENO_SIENTA) * 3.5) % 2]
+        if golpe:
+            img = pygame.transform.scale(img, (int(img.get_width() * (1 + 0.12 * golpe)),
+                                               int(img.get_height() * (1 - 0.1 * golpe))))
+        return img, 0
+    respira = (t - SUENO_DORMIDO) * 0.9
+    img = cuadros[4 + int(respira * 2) % 2]
+    k = 1 + 0.025 * math.sin(respira * math.pi * 2)
+    return pygame.transform.scale(img, (img.get_width(), int(img.get_height() * k))), 0
+
+
+def zetas(surf, fonts, base, t, esc=1.0):
+    """Zzz que suben, crecen y se desvanecen."""
+    for i in range(3):
+        k = (t * 0.55 + i / 3) % 1
+        img = fonts.get(max(8, int((14 + 14 * k) * esc)), True).render("z", True, (220, 220, 255))
+        img.set_alpha(int(255 * min(1.0, (1 - k) * 2.5)))
+        surf.blit(img, img.get_rect(center=(base[0] + int((10 + 26 * k + math.sin(t * 3 + i) * 5) * esc),
+                                           base[1] - int(70 * k * esc))))
+
+
+def moco(surf, pos, t, esc=1.0):
+    """Burbuja de sueño que se infla y se desinfla con la respiración (y a veces revienta)."""
+    ciclo = t % 3.2
+    if ciclo > 2.9:
+        return
+    r = max(1, int((2 + 7 * abs(math.sin(ciclo * math.pi / 1.45))) * esc))
+    capa = pygame.Surface((2 * r + 4, 2 * r + 4), pygame.SRCALPHA)
+    pygame.draw.circle(capa, (170, 220, 255, 150), (r + 2, r + 2), r)
+    pygame.draw.circle(capa, (230, 250, 255, 220), (r + 2, r + 2), r, max(1, int(esc)))
+    pygame.draw.circle(capa, (255, 255, 255, 240), (r + 2 - r // 3, r + 2 - r // 3), max(1, r // 4))
+    surf.blit(capa, (pos[0] - 2, pos[1] - r - 2))
+
+
 def _captura_img():
     """Pantallazo que cae en la Lluvia de capturas."""
     s = pygame.Surface((20, 34), pygame.SRCALPHA)
@@ -1612,6 +1665,7 @@ class SustiFinScene:
         self.puesto = g.puesto(r["modo"], r["puntos"])
         self.ini = list((g.iniciales + "AAA")[:3])
         self.cursor, self.anotado = 0, None
+        self.fondo = FondoFin(app, "meta" if r["gano"] else r["causa"])
 
     @property
     def escribiendo(self):
@@ -1646,9 +1700,6 @@ class SustiFinScene:
         elif k in (pygame.K_RETURN, pygame.K_ESCAPE, pygame.K_KP_ENTER, pygame.K_SPACE):
             self.app.go_title(TR.Entrada("iris", 0.6), "susti")
 
-    def update(self, dt):
-        self.t += dt
-
     def _tabla(self):
         """Ranking a mostrar: con la entrada nueva metida en su lugar mientras se escribe."""
         lista = [dict(x) for x in self.app.guardado.ranking[self.r["modo"]]]
@@ -1658,42 +1709,60 @@ class SustiFinScene:
             lista[self.anotado]["nuevo"] = True
         return lista[:5]
 
+    def _filas(self):
+        r = self.r
+        filas = [("Derrotados", r["derrotados"], (lambda v: f"{v}/{r['meta']}") if r["modo"] == "meta" else str),
+                 ("Tiempo jugado", int(r["tiempo"]), lambda v: f"{v // 60}:{v % 60:02d}"),
+                 ("Mejor combo", r["combo"], lambda v: f"x{v}")]
+        if r["bono"]:
+            filas.append(("Bono de tiempo", r["bono"], lambda v: f"+{v}"))
+        filas.append(("Puntaje", r["puntos"], str))
+        return filas
+
+    def update(self, dt):
+        antes, self.t = self.t, self.t + dt
+        n = len(self._filas())
+        for i in range(n):
+            if antes < FILA_T0 + i * FILA_PASO <= self.t:
+                self.app.audio.play("blip")
+        sello = FILA_T0 + n * FILA_PASO + 0.6
+        if self.r["nuevo"] and antes < sello <= self.t:
+            self.app.audio.play("source")
+        self.fondo.update(dt)
+
     def draw(self, surf):
-        r, f = self.r, self.fonts
-        surf.fill((14, 12, 34))
-        for x, y, z in self.estrellas:
-            if int(self.t * 2 + x) % 7:
-                pygame.draw.circle(surf, (230, 230, 255), (x, y), z // 2 + 1)
+        r, f, t = self.r, self.fonts, self.t
+        self.fondo.draw(surf, t)
         titulo = {"meta": "¡Misión cumplida!", "tiempo": "Se acabó el tiempo",
                   "sueño": "Te venció el sueño..."}[r["causa"] if not r["gano"] else "meta"]
         color = (255, 214, 120) if r["gano"] else (255, 140, 110) if r["causa"] == "tiempo" else (190, 180, 255)
-        ui.text(surf, f, titulo, (S.WIDTH // 2, 46), 52, color, True, "midtop")
-        modo = f"Meta: {r['meta']} enemigos" if r["modo"] == "meta" else "Infinito"
-        ui.text(surf, f, f"Modo SUSTI · {modo}", (S.WIDTH // 2, 112), 22, (230, 220, 240), False, "midtop")
-        sp = self.app.sprites
-        chais = (sp.chais_celebra[int(self.t * 5) % len(sp.chais_celebra)] if r["gano"]
-                 else sp.chais["frente"][0] if r["causa"] == "tiempo"
-                 else pygame.transform.rotate(sp.chais["frente"][0], 90))
-        img = pygame.transform.scale(chais, (chais.get_width() * 3, chais.get_height() * 3))
-        surf.blit(img, img.get_rect(midbottom=(170, 540)))
-        if not r["gano"] and r["causa"] == "sueño":
-            for i in range(3):
-                ui.text(surf, f, "z", (220 + i * 22, 400 - i * 26 - int(6 * math.sin(self.t * 3 + i))), 22 + i * 6,
-                        (210, 210, 255), True)
-        filas = [("Derrotados", f"{r['derrotados']}/{r['meta']}" if r["modo"] == "meta" else str(r["derrotados"])),
-                 ("Tiempo jugado", f"{int(r['tiempo'] // 60)}:{int(r['tiempo'] % 60):02d}"),
-                 ("Mejor combo", f"x{r['combo']}")]
-        if r["bono"]:
-            filas.append(("Bono de tiempo", f"+{r['bono']}"))
-        filas.append(("Puntaje", str(r["puntos"])))
-        for i, (k, v) in enumerate(filas):
+        caida = _rebote(min(1.0, t / 0.55))
+        ui.text(surf, f, titulo, (S.WIDTH // 2, int(-80 + 126 * caida)), 52, color, True, "midtop")
+        if t > 0.35:
+            modo = f"Meta: {r['meta']} enemigos" if r["modo"] == "meta" else "Infinito"
+            ui.text(surf, f, f"Modo SUSTI · {modo}", (S.WIDTH // 2, 112), 22, (240, 232, 246), False, "midtop")
+        self.fondo.chais(surf, t)
+        filas = self._filas()
+        for i, (k, valor, fmt) in enumerate(filas):
+            t0 = FILA_T0 + i * FILA_PASO
+            if t < t0:
+                continue
+            e = min(1.0, (t - t0) / 0.3)
+            x = int(310 - 60 * (1 - e) ** 2)
             y = 190 + i * 50
-            ui.text(surf, f, k, (310, y), 25, (220, 214, 236), False)
-            ui.text(surf, f, v, (690, y), 27, (255, 255, 255), True, "topright")
+            cuenta = min(1.0, (t - t0) / 0.7)
+            v = int(round(valor * (1 - (1 - cuenta) ** 3)))
+            ui.text(surf, f, k, (x, y), 25, (236, 230, 246), False)
+            ui.text(surf, f, fmt(v), (690 - int(60 * (1 - e) ** 2), y), 27, (255, 255, 255), True, "topright")
         y = 190 + len(filas) * 50 + 8
-        if r["nuevo"]:
-            ui.text(surf, f, "¡NUEVO RÉCORD!", (310, y), 28, (255, 214, 90), True)
-        caja = pygame.Rect(760, 180, 440, 300)
+        sello = FILA_T0 + len(filas) * FILA_PASO + 0.6
+        if r["nuevo"] and t > sello:
+            k = max(0.0, 0.22 - (t - sello)) / 0.22
+            img = f.get(30, True).render("¡NUEVO RÉCORD!", True, (255, 214, 90))
+            img = pygame.transform.rotozoom(img, 6 * math.sin(t * 3), 1 + 0.9 * k)
+            surf.blit(img, img.get_rect(midleft=(310, y + 18)))
+        entra = _suave(min(1.0, max(0.0, (t - 0.9) / 0.45)))
+        caja = pygame.Rect(760 + int(560 * (1 - entra)), 180, 440, 300)
         ui.panel(surf, caja, color=(24, 20, 48), alpha=235, border=(150, 130, 220), radius=14)
         ui.text(surf, f, "MEJORES 5", (caja.centerx, caja.y + 14), 26, (255, 214, 120), True, "midtop")
         tabla = self._tabla()
@@ -1708,13 +1777,195 @@ class SustiFinScene:
                 for j, letra in enumerate(self.ini):
                     x = caja.x + 72 + j * 30
                     ui.text(surf, f, letra, (x + 12, y), 28, col, True, "midtop")
-                    if j == self.cursor and int(self.t * 3) % 2:
+                    if j == self.cursor and int(t * 3) % 2:
                         pygame.draw.line(surf, col, (x, y + 34), (x + 24, y + 34), 3)
             else:
                 ui.text(surf, f, e["ini"], (caja.x + 72, y), 26, col, True)
             ui.text(surf, f, f"{e['pts']} pts", (caja.right - 24, y + 2), 24, col, nuevo, "topright")
-        if self.escribiendo:
-            pie = "¡Entraste al ranking! Escribe tus 3 iniciales y pulsa ENTER"
+        if t > 1.2:
+            pie = ("¡Entraste al ranking! Escribe tus 3 iniciales y pulsa ENTER" if self.escribiendo
+                   else "R: otra vez      ENTER: menú")
+            ui.text(surf, f, pie, (S.WIDTH // 2, S.HEIGHT - 35), 22, (236, 230, 246), False, "center")
+
+
+FILA_T0, FILA_PASO = 0.7, 0.2
+
+
+def _suave(k):
+    return k * k * (3 - 2 * k)
+
+
+def _rebote(k):
+    """Cae y rebota un poco al llegar."""
+    if k < 0.7:
+        return (k / 0.7) ** 2
+    return 1 + math.sin((k - 0.7) / 0.3 * math.pi) * 0.08 * (1 - k) / 0.3
+
+
+def _degradado(colores):
+    s = pygame.Surface((1, S.HEIGHT))
+    n = len(colores) - 1
+    for y in range(S.HEIGHT):
+        k = y / (S.HEIGHT - 1) * n
+        i = min(n - 1, int(k))
+        a, b = colores[i], colores[i + 1]
+        u = k - i
+        s.set_at((0, y), tuple(int(a[j] + (b[j] - a[j]) * u) for j in range(3)))
+    return pygame.transform.scale(s, (S.WIDTH, S.HEIGHT))
+
+
+def _siluetas(color, semilla):
+    """Edificios del campus a contraluz, con algunas ventanas encendidas."""
+    import random as _r
+    rnd = _r.Random(semilla)
+    s = pygame.Surface((S.WIDTH, 220), pygame.SRCALPHA)
+    x = -20
+    while x < S.WIDTH:
+        w, h = rnd.randint(60, 150), rnd.randint(60, 180)
+        pygame.draw.rect(s, color, (x, 220 - h, w, h))
+        for wy in range(220 - h + 12, 210, 18):
+            for wx in range(x + 8, x + w - 10, 16):
+                if rnd.random() < 0.18:
+                    pygame.draw.rect(s, (255, 214, 130), (wx, wy, 6, 8))
+        x += w + rnd.randint(-10, 12)
+    return s
+
+
+class FondoFin:
+    """Fondo animado de la pantalla de resultados, distinto para cada final."""
+
+    def __init__(self, app, fin):
+        self.app, self.fin, self.t = app, fin, 0.0
+        self.rnd = random.Random(7)
+        sp = app.sprites
+        if fin == "meta":
+            self.cielo = _degradado([(34, 36, 96), (120, 70, 130), (240, 130, 90), (255, 206, 140)])
+            self.edificios = _siluetas((56, 34, 70), 3)
+            self.confeti = [self._papel(True) for _ in range(70)]
+            self.plancha = sp.plancha
+        elif fin == "sueño":
+            self.cielo = _degradado([(8, 8, 26), (20, 18, 52), (44, 34, 86)])
+            self.edificios = _siluetas((14, 12, 30), 5)
         else:
-            pie = "R: otra vez      ENTER: menú"
-        ui.text(surf, f, pie, (S.WIDTH // 2, S.HEIGHT - 60), 22, (230, 224, 240), False, "midtop")
+            self.cielo = _degradado([(40, 8, 20), (96, 24, 30), (150, 60, 40)])
+            self.edificios = _siluetas((36, 10, 18), 9)
+        self.estrellas = [(self.rnd.randrange(S.WIDTH), self.rnd.randrange(420), self.rnd.random() * 6)
+                          for _ in range(90)]
+
+    def _papel(self, arriba=False):
+        r = self.rnd
+        return {"x": r.uniform(0, S.WIDTH), "y": r.uniform(-S.HEIGHT, 0) if arriba else -20, "vy": r.uniform(60, 140),
+                "vx": r.uniform(-30, 30), "giro": r.uniform(0, 360), "w": r.uniform(-240, 240),
+                "col": r.choice([(255, 214, 90), (120, 200, 255), (255, 120, 140), (150, 240, 160), None])}
+
+    def update(self, dt):
+        self.t += dt
+        if self.fin == "meta":
+            for c in self.confeti:
+                c["y"] += c["vy"] * dt
+                c["x"] += (c["vx"] + math.sin(self.t * 2 + c["giro"]) * 30) * dt
+                c["giro"] += c["w"] * dt
+                if c["y"] > S.HEIGHT + 20:
+                    c.update(self._papel())
+
+    def draw(self, surf, t):
+        surf.blit(self.cielo, (0, 0))
+        if self.fin == "meta":
+            sube = _suave(min(1.0, t / 2.5))
+            sol = (S.WIDTH // 2, int(S.HEIGHT - 60 - 150 * sube))
+            rayos = pygame.Surface((S.WIDTH, S.HEIGHT), pygame.SRCALPHA)
+            for i in range(14):
+                a = self.t * 0.15 + i * math.tau / 14
+                pts = [sol, (sol[0] + math.cos(a - 0.08) * 900, sol[1] + math.sin(a - 0.08) * 900),
+                       (sol[0] + math.cos(a + 0.08) * 900, sol[1] + math.sin(a + 0.08) * 900)]
+                pygame.draw.polygon(rayos, (255, 236, 170, 40), pts)
+            surf.blit(rayos, (0, 0))
+            for r, a in ((150, 50), (110, 90), (80, 255)):
+                capa = pygame.Surface((2 * r, 2 * r), pygame.SRCALPHA)
+                pygame.draw.circle(capa, (255, 230, 150, a), (r, r), r)
+                surf.blit(capa, (sol[0] - r, sol[1] - r))
+        else:
+            for x, y, fase in self.estrellas:
+                b = 0.5 + 0.5 * math.sin(self.t * 2.2 + fase)
+                c = int(140 + 115 * b)
+                pygame.draw.circle(surf, (c, c, min(255, c + 20)), (x, y), 1 if fase < 4 else 2)
+        if self.fin == "sueño":
+            luna = (S.WIDTH - 170, 120)
+            pygame.draw.circle(surf, (250, 244, 214), luna, 48)
+            pygame.draw.circle(surf, (8, 8, 26), (luna[0] + 22, luna[1] - 12), 44)
+        surf.blit(self.edificios, (0, S.HEIGHT - 220))
+        piso = pygame.Surface((S.WIDTH, 70), pygame.SRCALPHA)
+        piso.fill((6, 4, 12, 225))
+        surf.blit(piso, (0, S.HEIGHT - 70))
+        if self.fin == "tiempo":
+            self._reloj(surf, t)
+        if self.fin == "meta":
+            for c in self.confeti:
+                if c["col"] is None:
+                    img = pygame.transform.rotate(self.plancha, c["giro"])
+                else:
+                    pap = pygame.Surface((8, 12), pygame.SRCALPHA)
+                    pap.fill(c["col"])
+                    img = pygame.transform.rotate(pap, c["giro"])
+                surf.blit(img, img.get_rect(center=(int(c["x"]), int(c["y"]))))
+
+    def _reloj(self, surf, t):
+        """Despertador gigante que suena a ratos."""
+        suena = t < 2.0 or (t % 4.0) < 1.0
+        dx = int(math.sin(t * 60) * 5) if suena else 0
+        cx, cy, r = 170 + dx, 300, 92
+        for lado in (-1, 1):
+            pygame.draw.circle(surf, (200, 60, 50), (cx + lado * 62, cy - 78), 30)
+            pygame.draw.circle(surf, (120, 30, 30), (cx + lado * 62, cy - 78), 30, 4)
+        for lado in (-1, 1):
+            pygame.draw.line(surf, (60, 20, 20), (cx + lado * 50, cy + 80), (cx + lado * 70, cy + 112), 8)
+        pygame.draw.circle(surf, (220, 70, 60), (cx, cy), r + 10)
+        pygame.draw.circle(surf, (250, 246, 236), (cx, cy), r)
+        for i in range(12):
+            a = i * math.tau / 12
+            pygame.draw.circle(surf, (60, 50, 50), (int(cx + math.cos(a) * (r - 14)), int(cy + math.sin(a) * (r - 14))), 4)
+        pygame.draw.line(surf, (40, 30, 30), (cx, cy), (cx, cy - r + 22), 6)
+        pygame.draw.line(surf, (40, 30, 30), (cx, cy), (cx, cy - r + 40), 8)
+        pygame.draw.circle(surf, (40, 30, 30), (cx, cy), 8)
+        if suena:
+            for i in range(3):
+                a = -math.pi / 2 + (i - 1) * 0.5
+                for lado in (-1, 1):
+                    x0 = cx + lado * math.cos(a) * (r + 36)
+                    y0 = cy + math.sin(a) * (r + 36)
+                    pygame.draw.line(surf, (255, 230, 120), (x0, y0),
+                                     (x0 + lado * math.cos(a) * 24, y0 + math.sin(a) * 24), 5)
+            ui.text(surf, self.app.fonts_menu, "¡RIIIING!", (cx + dx, cy + r + 40), 30, (255, 230, 120), True, "midtop")
+
+    def chais(self, surf, t):
+        sp, x, suelo = self.app.sprites, 170, S.HEIGHT - 70
+        if self.fin == "meta":
+            salto = abs(math.sin(t * 4.2)) * 34
+            aplasta = 1 - 0.08 * max(0.0, 1 - salto / 8)
+            img = a_alto(sp.chais_celebra[int(t * 6) % len(sp.chais_celebra)], 200)
+            img = pygame.transform.scale(img, (int(img.get_width() * (2 - aplasta)), int(img.get_height() * aplasta)))
+            sombra = pygame.Surface((120, 24), pygame.SRCALPHA)
+            pygame.draw.ellipse(sombra, (0, 0, 0, int(110 - salto * 1.5)), (0, 0, 120, 24))
+            surf.blit(sombra, sombra.get_rect(center=(x, suelo)))
+            surf.blit(img, img.get_rect(midbottom=(x, suelo - salto)))
+        elif self.fin == "sueño":
+            img, _ = cuadro_sueno(sp.chais_sueno, SUENO_DORMIDO + t)
+            img = a_alto(img, 200 * img.get_height() / sp.chais_sueno[4].get_height())
+            r = img.get_rect(midbottom=(x, suelo))
+            surf.blit(img, r)
+            plancha = pygame.transform.scale(sp.plancha, (40, 32))
+            for i, (px, ang) in enumerate(((-90, 20), (80, -35), (110, 70))):
+                p = pygame.transform.rotate(plancha, ang)
+                surf.blit(p, p.get_rect(center=(x + px, suelo - 10 - i * 4)))
+            zetas(surf, self.app.fonts_menu, (r.centerx + r.w // 4, r.top + r.h // 5), t, 1.5)
+            moco(surf, (r.x + int(r.w * 0.56), r.y + int(r.h * 0.6)), t, 2.5)
+        else:
+            img = a_alto(sp.chais["frente"][0], 190)
+            temblor = int(math.sin(t * 30) * 2)
+            r = img.get_rect(midbottom=(x + 150 + temblor, suelo))
+            surf.blit(img, r)
+            ui.bubble(surf, self.app.fonts_menu, "¡¿Ya?!", r.centerx, r.top - 6, "normal", 22)
+            gota = (r.right - 20, r.top + 40 + int((t * 40) % 30))
+            pygame.draw.circle(surf, (150, 210, 255), gota, 7)
+            pygame.draw.polygon(surf, (150, 210, 255), [(gota[0] - 6, gota[1] - 2), (gota[0] + 6, gota[1] - 2),
+                                                        (gota[0], gota[1] - 14)])

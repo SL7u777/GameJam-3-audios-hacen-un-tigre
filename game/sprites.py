@@ -272,6 +272,8 @@ class SpriteBank:
         self.bryan_pose = {k: personaje("bryan_" + k)["frente"] for k in ("arquero", "celebra", "lamenta")}
         self.celebran = [personaje(f"estudiante_{v:02d}_celebra")["frente"] for v in range(S.VARIANTES_ESTUDIANTE)]
         self.chais_celebra = personaje("chais_celebra")["frente"]
+        _s = personaje("chais_sueno")
+        self.chais_sueno = _s["frente"] + _s["izquierda"]     # de pie, cabecea, sentado, cabecea, dormido x2
         self.tesista_pose = {k: personaje("tesista_" + k)["frente"] for k in ("celebra", "lamenta")}
         self.rector = personaje("rector")
         self.profe = personaje("profe")

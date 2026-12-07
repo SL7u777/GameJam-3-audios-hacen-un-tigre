@@ -1826,3 +1826,13 @@ def test_opcion_sin_destellos_y_sonido_con_lado():
     play = _empty_play()
     play.sonar("hit", play.player.x + 2000, play.player.y)
     a.audio.play("hit", 0.3, -0.5)
+
+
+def test_chais_se_queda_dormido_con_poses_propias():
+    from game.susti import SUENO_DORMIDO, SUENO_SIENTA, cuadro_sueno
+    sp = app().sprites
+    assert len(sp.chais_sueno) == 6
+    alto = sp.chais["frente"][0].get_height()
+    for t in (0.2, 0.9, SUENO_SIENTA + 0.05, SUENO_SIENTA + 0.5, SUENO_DORMIDO + 2):
+        img, _ = cuadro_sueno(sp.chais_sueno, t)
+        assert abs(img.get_height() - alto) < alto * 0.2           # nunca es Chais girado de costado

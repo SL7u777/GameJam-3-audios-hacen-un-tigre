@@ -574,8 +574,7 @@ class EndScene(Scene):
         echado = pygame.transform.rotate(a_alto(sp.chais["frente"][0], 150), -90)
         cuerpo = echado.get_rect(center=(w // 2 - 70, h - 92))
         suelo_c = cuerpo.bottom
-        cabeza = (cuerpo.right - 22 + (cuerpo.centerx - cuerpo.right + 22) * up,
-                  cuerpo.centery + (suelo_c - 136 - cuerpo.centery) * up)
+        cabeza = (cuerpo.centerx + 6, suelo_c - 62 - 40 * up)
         mano = (cuerpo.centerx + 24, suelo_c - 56)
         plancha = pygame.transform.scale(sp.plancha, (34, 27))
         regadas = []
@@ -592,9 +591,14 @@ class EndScene(Scene):
             for img, c in regadas:
                 s.blit(img, img.get_rect(center=c))
         hoja = sp.chais_planchas if listas == 6 else sp.chais
-        chais = pygame.transform.rotate(a_alto(hoja["frente"][0], 150), -90 * (1 - up))
-        de_pie = chais.get_rect(midbottom=(cuerpo.centerx, suelo_c))
-        s.blit(chais, chais.get_rect(center=(cuerpo.centerx, cuerpo.centery + (de_pie.centery - cuerpo.centery) * up)))
+        if up >= 1:
+            img = hoja["frente"][0]
+        elif k:
+            img = sp.chais_sueno[5 - min(5, int(up * 6))]          # rebobinando: se levanta
+        else:
+            img = sp.chais_sueno[4 + int(self.t * 1.8) % 2]
+        chais = a_alto(img, 150)
+        s.blit(chais, chais.get_rect(midbottom=(cuerpo.centerx, suelo_c)))
         if k:
             for img, c in regadas:
                 s.blit(img, img.get_rect(center=c))

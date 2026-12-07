@@ -59,7 +59,7 @@ MORDIDA_CADA = 0.5             # los monstruos muerden cada medio segundo (mismo
 MORDIDA_DUR = 0.28
 HITSTOP, HITSTOP_JEFE = 0.045, 0.12
 ESQUIVE = True                 # SHIFT: esquive de prueba (se puede apagar aquí)
-ESQUIVE_DUR, ESQUIVE_VEL, ESQUIVE_CD, ESQUIVE_INVUL = 0.22, 2.7, 1.3, 0.3
+ESQUIVE_DUR, ESQUIVE_VEL, ESQUIVE_CD, ESQUIVE_INVUL = 0.22, 2.7, 1.8, 0.3
 AUTOAIM_RANGE = 420
 INTERACT_RANGE = 85
 
@@ -82,7 +82,7 @@ VIRAL_MULT = (1.0, 1.25, 1.5)
 # --- Monstruos ------------------------------------------------------------------
 MONSTER_HP_PER_MEMBER = 30
 MONSTER_MAX_MEMBERS = 8
-MONSTER_SPEED = 46
+MONSTER_SPEED = 50
 MONSTER_CHASE_RANGE = 200
 MONSTER_DAMAGE_PER_SEC = 15
 TIGER_HP = 360
@@ -97,7 +97,7 @@ TIGRE_EMPUJE = 45
 TIGRE_GOLPE_CD = 0.8
 # repertorio del Tigre además del salto; entre un ataque y otro descansa TIGRE_PAUSA
 TIGRE_ATAQUES = ("zarpazo", "embestida", "rugido")
-TIGRE_PAUSA = 1.3
+TIGRE_PAUSA = 1.15
 ZARPAZO_ALCANCE = 62       # desde la cabeza
 ZARPAZO_AVISO = 0.4
 ZARPAZO_DANO = 18
@@ -153,7 +153,7 @@ FLASH_CD, FLASH_DUR = 9.0, 0.6
 FORMULARIO_CADA = 25             # derrotados entre Formulario y Formulario
 SUSTI_SUBE_VIDA = 0.3        # en Infinito, tras cada Tigre todos tienen +30 % de vida
 SUSTI_CADA = (0.75, 0.28)    # segundos entre monstruo y monstruo: al empezar y a tope
-SUSTI_TOPE = (10, 22)        # monstruos a la vez: al empezar y a tope
+SUSTI_TOPE = (12, 24)        # monstruos a la vez: al empezar y a tope
 SUSTI_RAMPA = 150.0          # segundos hasta llegar a tope
 SUSTI_INICIO = (1150, 750)  # explanada abierta: ahí empieza Chais
 SUSTI_APARECE = (420, 700)
@@ -175,7 +175,7 @@ MEGAFONO_LLAMA_CADA = 10.0
 CAPTURA_VIRAL_HP = {3: 260, 2: 110, 1: 50}
 
 # --- Objetos --------------------------------------------------------------------
-HEYFIT_HEAL = 35
+HEYFIT_HEAL = 25
 HEYFIT_BOOST_TIME = 4.0
 HEYFIT_BOOST_MULT = 1.6
 PICKUP_RESPAWN = 24.0
