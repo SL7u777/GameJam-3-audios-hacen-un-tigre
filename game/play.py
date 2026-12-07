@@ -648,13 +648,16 @@ class PlayScene:
         my = int(cam.cy + 70)
         for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
             pygame.draw.line(surf, (255, 255, 255), (cx + dx * 4, my + dy * 4), (cx + dx * 10, my + dy * 10), 2)
+        if S.ESQUIVE and p.esquive_cd > 0:
+            k = 1 - p.esquive_cd / S.ESQUIVE_CD
+            pygame.draw.arc(surf, (120, 190, 255), (cx - 18, my - 18, 36, 36), math.pi / 2, math.pi / 2 + k * math.tau, 3)
         if p.speech:
             ui.bubble(surf, self.fonts, p.speech[0], cx, int(S.HEIGHT * 0.58), p.speech[1])
         if p.hurt_t > 0:                       # en primera persona no se ve parpadear a Chais
             if not hasattr(self, "_golpe"):
                 self._golpe = pygame.Surface((S.WIDTH, S.HEIGHT))
                 self._golpe.fill((200, 20, 30))
-            self._golpe.set_alpha(int(110 * p.hurt_t / 0.25))
+            self._golpe.set_alpha(int((110 if S.DESTELLOS else 35) * min(1.0, p.hurt_t / 0.25)))
             surf.blit(self._golpe, (0, 0))
         if p.riding or p.ammo <= 0:
             return
@@ -759,10 +762,16 @@ class PlayScene:
     def _handle_rumor_events(self):
         for kind, data in self.rumor.events:
             if kind == "seed":
-                self.audio.play("seed")
+                if hasattr(data, "x"):
+                    self.sonar("seed", data.x, data.y)
+                else:
+                    self.audio.play("seed")
                 self.toast("Alguien reenvió el audio...", 2.5, (180, 255, 190), nivel="ambiente")
             elif kind == "monster":
-                self.audio.play("monster")
+                if hasattr(data, "x"):
+                    self.sonar("monster", data.x, data.y)
+                else:
+                    self.audio.play("monster")
                 self.toast("Se formó un monstruo del rumor", 3.5, (255, 150, 150), nivel="ambiente")
                 data.say("¡CIERRAN LA UNI!", "monstruo", 2.0)
                 if data.tipo in C.TIPO_AVISO and data.tipo not in self.tipos_vistos:
@@ -771,7 +780,7 @@ class PlayScene:
             elif kind == "altavoz":
                 self.effects.append({"type": "altavoz", "x": data.x, "y": data.y, "t": 0.0})
                 if abs(data.y - self.player.y) < 600:
-                    self.audio.play("seed")
+                    self.sonar("seed", data.x, data.y)
             elif kind == "tiger_guard":
                 self.audio.play("tiger")
                 self.shake = 0.8
@@ -793,7 +802,7 @@ class PlayScene:
             m.update(dt, self.world, obj)
             if m.rugido:
                 m.rugido = False
-                self.audio.play("tiger")
+                self.sonar("tiger", m.x, m.y)
             for tipo, dato in m.golpes:
                 self._golpe_tigre(m, tipo, dato)
             m.golpes.clear()
@@ -899,7 +908,7 @@ class PlayScene:
                 g["tigres"].append(t)
                 self.monsters.append(t)
             self.effects.append({"type": "polvo", "x": m.x, "y": m.y, "t": 0.0})
-            self.audio.play("tiger")
+            self.sonar("tiger", m.x, m.y)
             self.shake = 0.6
             self.toast(f"¡EL TIGRE SE PARTIÓ EN TRES! Derrótalos antes de {int(S.TIGRE_DIVIDIDO)} s "
                        "o se vuelven a juntar.", 4.5, (255, 180, 80))
@@ -924,7 +933,7 @@ class PlayScene:
                 self.monsters.remove(t)
             self.monsters.append(tigre)
             self.effects.append({"type": "polvo", "x": cx, "y": cy, "t": 0.0})
-            self.audio.play("tiger")
+            self.sonar("tiger", cx, cy)
             self.shake = 0.6
             self.toast("¡Los tigres se volvieron a juntar!", 3.5, (255, 180, 80))
 
@@ -965,7 +974,7 @@ class PlayScene:
     def _monster_defeated(self, m):
         self.hitstop = S.HITSTOP_JEFE if m.tiger else S.HITSTOP
         self.stats["monstruos"] += 1
-        self.audio.play("cure")
+        self.sonar("cure", m.x, m.y)
         n = (2 if m.mediano else 6) if m.tiger else m.members
         for i in range(n):
             ang = i / n * math.tau
@@ -993,7 +1002,7 @@ class PlayScene:
                 if m.contacto(pl.x, pl.y)[0] < m.alcance(14 if m.tiger else 6):
                     m.hit(S.PLANCHA_DAMAGE)
                     self.float_text(m.x, m.y, m.height, f"-{S.PLANCHA_DAMAGE}", (255, 255, 255))
-                    self.audio.play("hit")
+                    self.sonar("hit", m.x, m.y)
                     pl.alive = False
                     break
             if not pl.alive:
@@ -1002,7 +1011,7 @@ class PlayScene:
                 if s.state == BELIEVER and math.hypot(s.x - pl.x, s.y - pl.y) < s.radius + 8:
                     s.cure()
                     self.stats["curados"] += 1
-                    self.audio.play("cure")
+                    self.sonar("cure", s.x, s.y)
                     pl.alive = False
                     break
         self.planchas = [pl for pl in self.planchas if pl.alive]
@@ -1165,6 +1174,13 @@ class PlayScene:
         for g in self.golpes_dir:
             g[2] -= dt
         self.golpes_dir = [g for g in self.golpes_dir if g[2] > 0]
+
+    def sonar(self, nombre, x, y):
+        """Suena más bajo si está lejos y del lado en que ocurre."""
+        p = self.player
+        d = math.hypot(x - p.x, y - p.y)
+        lado = self._relativo(x, y)[0] if self.cam.fp else x - p.x
+        self.audio.play(nombre, max(0.12, min(1.0, 1.15 - d / 800)), max(-0.8, min(0.8, lado / 500)))
 
     def _golpe_desde(self, x, y):
         """Chais recibió un golpe desde (x, y): marca de dirección en primera persona y un «¡Ay!»."""
@@ -1414,6 +1430,7 @@ class PlayScene:
     def _draw_player(self, surf, cam):
         p = self.player
         draw_shadow(surf, cam, p.x, p.y, 12)
+        self._anillo_esquive(surf, cam, p)
         hoja = self.sprites.chais_planchas if p.ammo > 0 and not p.riding else self.sprites.chais
         img = hoja[vista(cam, p.x, p.y, p.mira)][p.paso]
         if p.dorado > 0 and (p.dorado > 2 or int(p.dorado * 8) % 2):
@@ -1438,6 +1455,19 @@ class PlayScene:
             bg = t.get_rect(midbottom=(r.centerx, r.top - 2)).inflate(6, 2)
             pygame.draw.rect(surf, S.GUINDA, bg, border_radius=4)
             surf.blit(t, t.get_rect(center=bg.center))
+
+    def _anillo_esquive(self, surf, cam, p):
+        """Anillo en el suelo: se llena mientras el esquive se recarga y destella cuando está listo."""
+        if not S.ESQUIVE or (p.esquive_cd <= 0 and p.esquive_listo <= 0):
+            return
+        listo = p.esquive_cd <= 0
+        k = 1.0 if listo else 1 - p.esquive_cd / S.ESQUIVE_CD
+        n = max(2, int(28 * k))
+        pts = [cam.project(p.x + math.cos(-math.pi / 2 + a / 28 * math.tau) * 22,
+                           p.y + math.sin(-math.pi / 2 + a / 28 * math.tau) * 22, 1) for a in range(n + 1)]
+        pts = [q[:2] for q in pts if q]
+        if len(pts) > 1:
+            pygame.draw.lines(surf, (255, 255, 255) if listo else (120, 190, 255), listo, pts, 4 if listo else 3)
 
     def _herido(self, img, k, t):
         """Chais (o quien sea) al recibir un golpe: se pone rojo y se sacude."""

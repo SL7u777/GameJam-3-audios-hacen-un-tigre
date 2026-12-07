@@ -819,7 +819,7 @@ class SustiScene(PlayScene):
             c["t"] -= dt
             if c["t"] <= 0:
                 self.effects.append({"type": "polvo", "x": c["x"], "y": c["y"], "t": 0.0})
-                self.audio.play("hit")
+                self.sonar("hit", c["x"], c["y"])
                 if expuesto and math.hypot(c["x"] - p.x, c["y"] - p.y) < S.LLUVIA_RADIO + p.radius:
                     self._herir(S.LLUVIA_DANO, c["x"], c["y"])
         self.caidas = [c for c in self.caidas if c["t"] > 0]
@@ -1065,10 +1065,10 @@ class SustiScene(PlayScene):
                 a = base + math.radians(S.REENVIO_ABANICO) * k
                 self.balas.append({"x": m.x + math.cos(a) * 20, "y": m.y + math.sin(a) * 20, "t": 0.0,
                                    "vx": math.cos(a) * S.REENVIO_VEL, "vy": math.sin(a) * S.REENVIO_VEL})
-            self.audio.play("seed")
+            self.sonar("seed", m.x, m.y)
         elif tipo == "pulso":
             self.ondas.append({"x": m.x, "y": m.y, "t": 0.0})
-            self.audio.play("wave")
+            self.sonar("wave", m.x, m.y)
             dx, dy = p.x - m.x, p.y - m.y
             d = math.hypot(dx, dy) or 1
             if d < S.PULSO_RADIO + p.radius and not p.riding and p.dorado <= 0:
@@ -1086,7 +1086,7 @@ class SustiScene(PlayScene):
                     self.caidas.append({"x": x, "y": y, "t": S.LLUVIA_AVISO})
         elif tipo == "flash":
             self.encandila = S.FLASH_DUR
-            self.audio.play("obturador")
+            self.sonar("obturador", m.x, m.y)
             self.float_text(m.x, m.y, m.height + 10, "¡CLIC!", (255, 255, 255))
         elif tipo == "embiste":
             p = self.player
@@ -1113,7 +1113,7 @@ class SustiScene(PlayScene):
 
     def _grito(self, m):
         p = self.player
-        self.audio.play("seed")
+        self.sonar("seed", m.x, m.y)
         self.shake = max(self.shake, 0.3)
         if m.en_cono(p.x, p.y) and not p.riding and p.dorado <= 0:
             p.damage(S.MEGAFONO_DANO)
@@ -1141,12 +1141,12 @@ class SustiScene(PlayScene):
                 else:
                     m.hit(dano)
                     self.float_text(m.x, m.y, m.height, f"-{int(dano)}", (255, 255, 255))
+                    self.sonar("hit", m.x, m.y)
                     n = self.mejoras["pesada"]
                     if n and not (m.tiger or getattr(m, "es_jefe", False)):
                         v = math.hypot(pl.vx, pl.vy) or 1
                         m.x, m.y = self.world.move(m.x, m.y, pl.vx / v * 22 * n, pl.vy / v * 22 * n, 10)
                         m.stun = max(m.stun, 0.12 * n)
-                self.audio.play("hit")
                 if pasa is None:
                     pl.alive = False
                     break
@@ -1180,7 +1180,7 @@ class SustiScene(PlayScene):
 
     def _monster_defeated(self, m):
         self.stats["monstruos"] += 1
-        self.audio.play("cure")
+        self.sonar("cure", m.x, m.y)
         n = self._cuenta(m)
         self.hitstop = S.HITSTOP_JEFE if n and (m.tiger or getattr(m, "es_jefe", False)) else S.HITSTOP
         self.derrotados += n
@@ -1322,7 +1322,7 @@ class SustiScene(PlayScene):
         self._draw_peligros(surf)
         for fo in self.formularios:
             dibujar_formulario(self, surf, fo, self._hoja)
-        if self.encandila > 0:
+        if self.encandila > 0 and S.DESTELLOS:
             blanco = pygame.Surface((S.WIDTH, S.HEIGHT))
             blanco.fill((255, 255, 255))
             blanco.set_alpha(int(210 * self.encandila / S.FLASH_DUR))
@@ -1532,7 +1532,7 @@ class SustiScene(PlayScene):
             ui.text(surf, fm, "¡RIIIIING!", (S.WIDTH // 2 - dx, r.top - 10), 40, (255, 230, 120), True, "midbottom")
         t -= FIN_BANNER[fin]
         if t < 0:
-            if win and self.ending["t"] < 0.25:
+            if win and self.ending["t"] < 0.25 and S.DESTELLOS:
                 blanco = pygame.Surface((S.WIDTH, S.HEIGHT))
                 blanco.fill((255, 255, 255))
                 blanco.set_alpha(int(255 * (1 - self.ending["t"] / 0.25)))
@@ -1601,22 +1601,62 @@ def _vineta():
 
 # ---------------------------------------------------------------------- resultados
 class SustiFinScene:
+    """Resultados de la partida y ranking local (los 5 mejores, con iniciales estilo arcade)."""
+    LETRAS = "ABCDEFGHIJKLMNÑOPQRSTUVWXYZ"
+
     def __init__(self, app, r):
         self.app, self.r, self.t = app, r, 0.0
         self.fonts = app.fonts_menu
         self.estrellas = [((i * 97) % S.WIDTH, (i * 53) % 420, 1 + i % 3) for i in range(70)]
+        g = app.guardado
+        self.puesto = g.puesto(r["modo"], r["puntos"])
+        self.ini = list((g.iniciales + "AAA")[:3])
+        self.cursor, self.anotado = 0, None
+
+    @property
+    def escribiendo(self):
+        return self.puesto is not None and self.anotado is None
 
     def handle_event(self, ev):
         if ev.type != pygame.KEYDOWN or self.t < 0.6:
             return
-        if ev.key == pygame.K_r:
+        k = ev.key
+        if self.escribiendo:
+            letra = ev.unicode.upper() if ev.unicode else ""
+            if letra and letra in self.LETRAS:
+                self.ini[self.cursor] = letra
+                self.cursor = min(2, self.cursor + 1)
+                self.app.audio.play("blip")
+            elif k in (pygame.K_UP, pygame.K_DOWN):
+                i = self.LETRAS.index(self.ini[self.cursor]) if self.ini[self.cursor] in self.LETRAS else 0
+                self.ini[self.cursor] = self.LETRAS[(i + (1 if k == pygame.K_UP else -1)) % len(self.LETRAS)]
+            elif k in (pygame.K_LEFT, pygame.K_BACKSPACE):
+                self.cursor = max(0, self.cursor - 1)
+            elif k == pygame.K_RIGHT:
+                self.cursor = min(2, self.cursor + 1)
+            elif k in (pygame.K_RETURN, pygame.K_KP_ENTER):
+                r = self.r
+                self.anotado = self.app.guardado.anotar(r["modo"], "".join(self.ini), r["puntos"], r["derrotados"],
+                                                        r["tiempo"])
+                self.app.audio.play("source")
+            return
+        if k == pygame.K_r:
             self.app.change(SustiScene(self.app, self.r["modo"], jugadores=self.r["jugadores"]),
                             TR.Entrada("destello", 0.4))
-        elif ev.key in (pygame.K_RETURN, pygame.K_ESCAPE, pygame.K_KP_ENTER, pygame.K_SPACE):
+        elif k in (pygame.K_RETURN, pygame.K_ESCAPE, pygame.K_KP_ENTER, pygame.K_SPACE):
             self.app.go_title(TR.Entrada("iris", 0.6), "susti")
 
     def update(self, dt):
         self.t += dt
+
+    def _tabla(self):
+        """Ranking a mostrar: con la entrada nueva metida en su lugar mientras se escribe."""
+        lista = [dict(x) for x in self.app.guardado.ranking[self.r["modo"]]]
+        if self.escribiendo:
+            lista.insert(self.puesto, {"ini": "".join(self.ini), "pts": self.r["puntos"], "nuevo": True})
+        elif self.anotado is not None:
+            lista[self.anotado]["nuevo"] = True
+        return lista[:5]
 
     def draw(self, surf):
         r, f = self.r, self.fonts
@@ -1627,18 +1667,18 @@ class SustiFinScene:
         titulo = {"meta": "¡Misión cumplida!", "tiempo": "Se acabó el tiempo",
                   "sueño": "Te venció el sueño..."}[r["causa"] if not r["gano"] else "meta"]
         color = (255, 214, 120) if r["gano"] else (255, 140, 110) if r["causa"] == "tiempo" else (190, 180, 255)
-        ui.text(surf, f, titulo, (S.WIDTH // 2, 70), 52, color, True,
-                "midtop")
+        ui.text(surf, f, titulo, (S.WIDTH // 2, 46), 52, color, True, "midtop")
         modo = f"Meta: {r['meta']} enemigos" if r["modo"] == "meta" else "Infinito"
-        ui.text(surf, f, f"Modo SUSTI · {modo}", (S.WIDTH // 2, 140), 22, (230, 220, 240), False, "midtop")
+        ui.text(surf, f, f"Modo SUSTI · {modo}", (S.WIDTH // 2, 112), 22, (230, 220, 240), False, "midtop")
         sp = self.app.sprites
-        chais = (sp.chais_celebra[0] if r["gano"] else sp.chais["frente"][0] if r["causa"] == "tiempo"
+        chais = (sp.chais_celebra[int(self.t * 5) % len(sp.chais_celebra)] if r["gano"]
+                 else sp.chais["frente"][0] if r["causa"] == "tiempo"
                  else pygame.transform.rotate(sp.chais["frente"][0], 90))
-        img = pygame.transform.scale(chais, (chais.get_width() * 4, chais.get_height() * 4))
-        surf.blit(img, img.get_rect(midbottom=(330, 520)))
+        img = pygame.transform.scale(chais, (chais.get_width() * 3, chais.get_height() * 3))
+        surf.blit(img, img.get_rect(midbottom=(170, 540)))
         if not r["gano"] and r["causa"] == "sueño":
             for i in range(3):
-                ui.text(surf, f, "z", (400 + i * 26, 360 - i * 30 - int(6 * math.sin(self.t * 3 + i))), 26 + i * 6,
+                ui.text(surf, f, "z", (220 + i * 22, 400 - i * 26 - int(6 * math.sin(self.t * 3 + i))), 22 + i * 6,
                         (210, 210, 255), True)
         filas = [("Derrotados", f"{r['derrotados']}/{r['meta']}" if r["modo"] == "meta" else str(r["derrotados"])),
                  ("Tiempo jugado", f"{int(r['tiempo'] // 60)}:{int(r['tiempo'] % 60):02d}"),
@@ -1647,13 +1687,34 @@ class SustiFinScene:
             filas.append(("Bono de tiempo", f"+{r['bono']}"))
         filas.append(("Puntaje", str(r["puntos"])))
         for i, (k, v) in enumerate(filas):
-            y = 200 + i * 52
-            ui.text(surf, f, k, (640, y), 28, (220, 214, 236), False)
-            ui.text(surf, f, v, (1000, y), 30, (255, 255, 255), True, "topright")
-        y = 200 + len(filas) * 52 + 10
+            y = 190 + i * 50
+            ui.text(surf, f, k, (310, y), 25, (220, 214, 236), False)
+            ui.text(surf, f, v, (690, y), 27, (255, 255, 255), True, "topright")
+        y = 190 + len(filas) * 50 + 8
         if r["nuevo"]:
-            ui.text(surf, f, "¡NUEVO RÉCORD!", (640, y), 30, (255, 214, 90), True)
+            ui.text(surf, f, "¡NUEVO RÉCORD!", (310, y), 28, (255, 214, 90), True)
+        caja = pygame.Rect(760, 180, 440, 300)
+        ui.panel(surf, caja, color=(24, 20, 48), alpha=235, border=(150, 130, 220), radius=14)
+        ui.text(surf, f, "MEJORES 5", (caja.centerx, caja.y + 14), 26, (255, 214, 120), True, "midtop")
+        tabla = self._tabla()
+        if not tabla:
+            ui.text(surf, f, "Todavía nadie", (caja.centerx, caja.y + 120), 22, (180, 170, 210), False, "midtop")
+        for i, e in enumerate(tabla):
+            y = caja.y + 62 + i * 44
+            nuevo = e.get("nuevo")
+            col = (255, 214, 90) if nuevo else (230, 226, 245)
+            ui.text(surf, f, f"{i + 1}.", (caja.x + 26, y), 24, col, True)
+            if nuevo and self.escribiendo:
+                for j, letra in enumerate(self.ini):
+                    x = caja.x + 72 + j * 30
+                    ui.text(surf, f, letra, (x + 12, y), 28, col, True, "midtop")
+                    if j == self.cursor and int(self.t * 3) % 2:
+                        pygame.draw.line(surf, col, (x, y + 34), (x + 24, y + 34), 3)
+            else:
+                ui.text(surf, f, e["ini"], (caja.x + 72, y), 26, col, True)
+            ui.text(surf, f, f"{e['pts']} pts", (caja.right - 24, y + 2), 24, col, nuevo, "topright")
+        if self.escribiendo:
+            pie = "¡Entraste al ranking! Escribe tus 3 iniciales y pulsa ENTER"
         else:
-            ui.text(surf, f, f"Récord: {r['record']} pts", (640, y), 24, (200, 194, 220), False)
-        ui.text(surf, f, "R: otra vez      ENTER: menú", (S.WIDTH // 2, S.HEIGHT - 60), 22, (230, 224, 240), False,
-                "midtop")
+            pie = "R: otra vez      ENTER: menú"
+        ui.text(surf, f, pie, (S.WIDTH // 2, S.HEIGHT - 60), 22, (230, 224, 240), False, "midtop")

@@ -72,7 +72,7 @@ class Player(Entity):
         self.perdida = 0             # vida máxima sacrificada (se ve gris en la barra)
         self.sacrificio_t = 0.0      # animación del sacrificio
         self.esquive, self.esquive_cd, self.invul = 0.0, 0.0, 0.0
-        self.esquive_dir, self.estela = (0.0, 1.0), []
+        self.esquive_dir, self.estela, self.esquive_listo = (0.0, 1.0), [], 0.0
 
     def update(self, dt, move, world):
         self.tick_speech(dt)
@@ -81,7 +81,10 @@ class Player(Entity):
         self.boost_t = max(0.0, self.boost_t - dt)
         self.dorado = max(0.0, self.dorado - dt)
         self.sacrificio_t = max(0.0, self.sacrificio_t - dt)
+        if self.esquive_cd > 0 and self.esquive_cd - dt <= 0:
+            self.esquive_listo = 0.35
         self.esquive_cd = max(0.0, self.esquive_cd - dt)
+        self.esquive_listo = max(0.0, getattr(self, "esquive_listo", 0.0) - dt)
         self.invul = max(0.0, self.invul - dt)
         if self.esquive > 0 and not self.riding:
             self.esquive -= dt

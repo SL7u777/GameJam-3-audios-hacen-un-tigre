@@ -105,6 +105,8 @@ class TitleScene:
         pc = "sí" if self.app.pantalla_completa else "no"
         return [("volumen", f"Volumen:  < {vol * 10}% >", "Cámbialo con A / D o con las flechas izquierda y derecha.", True),
                 ("pantalla", f"Pantalla completa: {pc}", "ENTER para cambiar (también con F11).", True),
+                ("destellos", f"Destellos y flashes: {'sí' if g.destellos else 'no'}",
+                 "Apágalos si los destellos de pantalla te molestan (accesibilidad).", True),
                 ("volver", "Volver", "", True)]
 
     def ir(self, pantalla, sel=0):
@@ -130,6 +132,8 @@ class TitleScene:
         elif k in (pygame.K_DOWN, pygame.K_s):
             self.sel = (self.sel + 1) % len(ops)
             self.app.audio.play("blip")
+        elif k in (pygame.K_LEFT, pygame.K_RIGHT, pygame.K_a, pygame.K_d) and ops[self.sel][0] == "destellos":
+            self.elegir(ops[self.sel])
         elif k in (pygame.K_LEFT, pygame.K_RIGHT, pygame.K_a, pygame.K_d) and ops[self.sel][0] == "volumen":
             self.app.cambiar_volumen(1 if k in (pygame.K_RIGHT, pygame.K_d) else -1)
         elif k in (pygame.K_RETURN, pygame.K_SPACE, pygame.K_KP_ENTER):
@@ -192,6 +196,10 @@ class TitleScene:
                             TR.Entrada("iris", 0.6))
         elif clave == "pantalla":
             self.app.alternar_pantalla()
+        elif clave == "destellos":
+            g = self.app.guardado
+            g.destellos = S.DESTELLOS = not g.destellos
+            g.guardar()
         elif clave == "volumen":
             self.app.cambiar_volumen(1 if self.app.volumen < 1 else -10)
 

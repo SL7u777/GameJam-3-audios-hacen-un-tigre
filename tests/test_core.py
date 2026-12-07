@@ -1775,3 +1775,54 @@ def test_cadena_no_se_cae_si_matas_la_cabeza_mientras_reenvia():
     for _ in range(int(S.REENVIO_AVISO * 60) + 5):
         s.update(1 / 60)
     assert s.balas and s.monsters[0].est["modo"] is None
+
+
+def _letra(c):
+    return pygame.event.Event(pygame.KEYDOWN, key=pygame.key.key_code(c.lower()), unicode=c, mod=0, scancode=0)
+
+
+def test_ranking_susti_con_iniciales(tmp_path):
+    from game.guardado import Guardado
+    from game.susti import SustiFinScene
+    ruta = str(tmp_path / "g.json")
+    g = Guardado(ruta)
+    for pts in (500, 400, 300, 200, 100):
+        g.anotar("meta", "AAA", pts, 10, 60)
+    assert g.puesto("meta", 50) is None and g.puesto("meta", 350) == 2
+    a = app()
+    viejo, a.guardado = a.guardado, g
+    try:
+        r = {"modo": "meta", "gano": True, "causa": "meta", "derrotados": 150, "meta": 150, "puntos": 350,
+             "tiempo": 170.0, "record": 500, "nuevo": False, "jugadores": 1, "combo": 40, "bono": 900}
+        f = SustiFinScene(a, r)
+        f.update(1)
+        assert f.escribiendo
+        for c in "ISA":
+            f.handle_event(_letra(c))
+        f.draw(a.screen)
+        f.handle_event(_tecla(pygame.K_RETURN))
+        assert not f.escribiendo and f.anotado == 2
+        f.draw(a.screen)
+        g2 = Guardado(ruta)
+        assert [e["ini"] for e in g2.ranking["meta"]] == ["AAA", "AAA", "ISA", "AAA", "AAA"]
+        assert g2.iniciales == "ISA" and len(g2.ranking["meta"]) == 5
+    finally:
+        a.guardado = viejo
+
+
+def test_opcion_sin_destellos_y_sonido_con_lado():
+    from game.menu import TitleScene
+    a = app()
+    t = TitleScene(a)
+    a.scene = t
+    t.ir("opciones")
+    ops = t.opciones()
+    k = [o[0] for o in ops].index("destellos")
+    antes = S.DESTELLOS
+    t.elegir(ops[k])
+    assert S.DESTELLOS != antes and a.guardado.destellos == S.DESTELLOS
+    t.elegir(t.opciones()[k])
+    assert S.DESTELLOS == antes
+    play = _empty_play()
+    play.sonar("hit", play.player.x + 2000, play.player.y)
+    a.audio.play("hit", 0.3, -0.5)

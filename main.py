@@ -40,6 +40,7 @@ class App:
         self._flip_cache = {}
         self.guardado = Guardado(None if headless else RUTA)
         self.volumen, self.aviso_vol = self.guardado.volumen, 0.0
+        S.DESTELLOS = self.guardado.destellos
         self.musica.set_master(self.volumen)
         self.audio.set_master(self.volumen)
         self.pantalla_completa = False

@@ -49,6 +49,7 @@ class Audio:
             if not pygame.mixer.get_init():
                 pygame.mixer.init(RATE, -16, 1, 512)
             self.ok = True
+            pygame.mixer.set_num_channels(24)
         except Exception:
             return
         defs = {
@@ -122,9 +123,12 @@ class Audio:
             self.sounds[k] = s
         self.play(k)
 
-    def play(self, name):
+    def play(self, name, vol=1.0, pan=0.0):
+        """vol 0..1 y pan -1 (izquierda) .. 1 (derecha)."""
         if self.ok and name in self.sounds:
             try:
-                self.sounds[name].play()
+                canal = self.sounds[name].play()
+                if canal and (vol < 1 or pan):
+                    canal.set_volume(vol * min(1.0, 1 - pan), vol * min(1.0, 1 + pan))
             except Exception:
                 pass

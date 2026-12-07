@@ -72,6 +72,8 @@ def vhs(surf, fonts, t, k, minutos):
 
 
 def destello(surf, a):
+    if not S.DESTELLOS:
+        a *= 0.2
     if a <= 0:
         return
     blanco = pygame.Surface(surf.get_size())
