@@ -2256,7 +2256,7 @@ def test_susti_crackpi_modo_capibara_y_barras_propias():
 
 def test_susti_de_a_dos_mejoras_individuales_en_su_mitad():
     from game.susti import SustiScene
-    from game.susti_mejoras import PROPIAS
+    from game.susti_mejoras import PROPIAS, EQUIPO
     a = app()
     s = SustiScene(a, "meta", seed=5, jugadores=2)
     a.scene = s
@@ -2284,14 +2284,22 @@ def test_susti_de_a_dos_mejoras_individuales_en_su_mitad():
     s.handle_event(_tecla(pygame.K_RIGHT))
     elegida = e.oferta[e.sel]
     s.handle_event(_tecla(pygame.K_k))
-    assert not s._quieto(p2) and p2.mejoras[elegida] == 1 and p1.mejoras[elegida] == 0
+    assert not s._quieto(p2) and p2.mejoras[elegida] == 1
+    assert p1.mejoras[elegida] == (1 if elegida in EQUIPO else 0)   # las de equipo cuentan para los dos
     assert abs(s.mult - (mult + S.MEJORA_VIDA)) < 1e-9           # los monstruos se adaptan
     s.formularios.append({"x": p1.x, "y": p1.y, "t": 0.0})
     s._formularios(0)
     assert s._quieto(p1)
     for _ in range(int(S.ELECCION_TIEMPO * 60) + 5):             # si no elige, se toma una sola
         s.update(1 / 60)
-    assert not s._quieto(p1) and sum(p1.mejoras.nivel.values()) == 1
+    assert not s._quieto(p1)
+    max_ammo = S.PLAYER_MAX_AMMO
+    p1.ammo = p2.ammo = 0
+    try:
+        p2.mejoras.aplicar("mochila", s, p2)
+        assert p1.ammo == p2.ammo == 10 and p1.mejoras["mochila"] == p2.mejoras["mochila"] == 1
+    finally:
+        S.PLAYER_MAX_AMMO = max_ammo
 
 
 def test_susti_mejoras_propias_de_chais_y_crackpi():

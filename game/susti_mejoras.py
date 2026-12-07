@@ -11,7 +11,7 @@ MEJORAS = {
     "doble": ("Plancha doble", lambda n: f"Lanzas {n + 1} plancha{'s' if n else ''} extra en abanico."),
     "grapas": ("Grapas", lambda n: f"Cada plancha atraviesa {n + 1} monstruo{'s' if n else ''} más."),
     "bond": ("Papel bond grueso", lambda n: f"+30 % de daño (en total +{30 * (n + 1)} %)."),
-    "mochila": ("Mochila grande", lambda n: "+10 planchas máximas y te llena 10."),
+    "mochila": ("Mochila grande", lambda n: "+10 planchas máximas y 10 de regalo."),
     "zapatillas": ("Zapatillas", lambda n: f"Caminas {12 * (n + 1)} % más rápido."),
     "taper": ("Taper del comedor", lambda n: "+25 de vida máxima y te cura 40."),
     "cafe": ("Café cargado", lambda n: "La AMANECIDA se llena 30 % más rápido."),
@@ -24,6 +24,7 @@ MEJORAS = {
     "capi_grande": ("Capibara grande", lambda n: "El pisotón del capibara llega más lejos."),
     "capi_terco": ("Capibara terco", lambda n: "El modo capibara dura 2 s más."),
 }
+EQUIPO = {"mochila", "reloj", "racha"}         # de a dos: cuentan para los dos
 PROPIAS = {"amanecida_larga": "chais", "segundo_aire": "chais", "capi_grande": "crackpi", "capi_terco": "crackpi"}
 
 
@@ -46,11 +47,14 @@ class Mejoras:
         return oferta
 
     def aplicar(self, k, play, quien=None):
-        self.nivel[k] += 1
+        equipo = quien is None or k in EQUIPO
+        for mej in {id(m): m for m in (getattr(q, "mejoras", self) for q in play.jugadores)}.values() \
+                if equipo else [self]:
+            mej.nivel[k] += 1
         play.mult += S.MEJORA_VIDA                   # los monstruos se adaptan a un equipo más fuerte
         if k == "mochila":
             S.PLAYER_MAX_AMMO += 10
-        for p in play.jugadores if quien is None else [quien]:
+        for p in play.jugadores if equipo else [quien]:
             if k == "mochila":
                 p.ammo = min(S.PLAYER_MAX_AMMO, p.ammo + 10)
             elif k == "taper":
@@ -89,6 +93,12 @@ class Eleccion:
             return self.oferta[self.sel]
         return None
 
+    def texto(self, k, n):
+        t = MEJORAS[k][1](n)
+        if k == "cafe" and self.quien and self.quien.pj == "crackpi":
+            t = t.replace("La AMANECIDA", "El CAPIBARA")
+        return t
+
     def draw_mitad(self, surf):
         """Las 3 cartas en la mitad de quien recogió el Formulario (el juego sigue)."""
         f, w = self.play.app.fonts_menu, surf.get_width()
@@ -106,12 +116,14 @@ class Eleccion:
             n = self.mej[k]
             ui.text(surf, f, "NUEVA" if n == 0 else f"Nivel {n + 1}", (r.right - 10, r.y + 8), 13, (255, 214, 120),
                     True, "topright")
+            if k in EQUIPO:
+                ui.text(surf, f, "PARA LOS 2", (r.x + 10, r.y + 8), 13, (170, 255, 190), True)
             y = r.y + 30
             for ln in ui.wrap(nombre, f.get(19, True), r.w - 16):
                 ui.text(surf, f, ln, (r.centerx, y), 19, (255, 255, 255), True, "midtop")
                 y += 22
             y += 4
-            for ln in ui.wrap(desc(n), f.get(15), r.w - 20)[:4]:
+            for ln in ui.wrap(self.texto(k, n), f.get(15), r.w - 20)[:4]:
                 ui.text(surf, f, ln, (r.centerx, y), 15, (232, 238, 248), False, "midtop")
                 y += 19
             for j in range(TOPE):

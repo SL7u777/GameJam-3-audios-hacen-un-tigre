@@ -19,7 +19,7 @@ from .entities import Monster, Pickup, Plancha
 from .hud import _barra_vida, _insignia_dorada, _planchas, dibujar_minimapa
 from .play import PlayScene, tecla_j2
 from .sprites import a_alto, vista
-from .susti_mejoras import MEJORAS, Eleccion, Mejoras, dibujar_formulario, hoja_formulario
+from .susti_mejoras import MEJORAS, Eleccion, Mejoras, dibujar_formulario, hoja_formulario, EQUIPO
 from .world import POI
 
 NOCHE = (40, 46, 96)
@@ -538,8 +538,8 @@ class SustiScene(PlayScene):
         return getattr(p, "mejoras", self.mejoras)[k]
 
     def _equipo(self, k):
-        """Mejoras que ayudan a todo el equipo (tiempo y combo): suman las de los dos."""
-        return min(3, sum(getattr(q, "mejoras", self.mejoras)[k] for q in self.jugadores))
+        """Mejoras de equipo (tiempo y combo): las dos tienen el mismo nivel."""
+        return max(getattr(q, "mejoras", self.mejoras)[k] for q in self.jugadores)
 
     def _quieto(self, q):
         return id(q) in self.elecciones
@@ -548,8 +548,11 @@ class SustiScene(PlayScene):
         q.mejoras.aplicar(k, self, q if self.coop else None)
         self.elecciones.pop(id(q), None)
         self.audio.play("source")
-        with self._como(q):
-            self.toast(f"{MEJORAS[k][0]} · nivel {q.mejoras[k]}", 2.0, (140, 230, 255), nivel="personal")
+        equipo = k in EQUIPO
+        for j in self.jugadores if equipo else [q]:
+            with self._como(j):
+                self.toast(f"{MEJORAS[k][0]} · nivel {q.mejoras[k]}" + (" · para los 2" if equipo else ""), 2.0,
+                           (140, 230, 255), nivel="personal")
 
     @property
     def _raton(self):
