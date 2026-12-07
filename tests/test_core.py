@@ -1276,6 +1276,7 @@ def _matar(s, n):
         m.alive = False
         s._update_monsters(1 / 60, s.player)
         s.monsters = [x for x in s.monsters if x.alive]
+    s.hitstop = 0
 
 
 def test_susti_sin_gente_y_monstruos_sin_parar():
@@ -1641,3 +1642,76 @@ def test_finales_animados_de_susti_llegan_a_resultados():
         assert isinstance(a.scene, SustiFinScene)
         a.scene.draw(a.screen)
     a.guardado.record_meta = 0
+
+
+def test_monstruo_muerde_cada_medio_segundo_y_chais_se_queja():
+    play = _empty_play()
+    p = play.player
+    p.x, p.y = play.world.nearest_free(800, 1500, 60)
+    m = Monster(p.x + 5, p.y, 3)
+    play.monsters.append(m)
+    hp = p.hp
+    play._update_monsters(1 / 60, p)
+    assert p.hp == hp - S.MONSTER_DAMAGE_PER_SEC * S.MORDIDA_CADA and m.muerde > 0 and p.hurt_t > 0
+    assert play.golpes_dir and p.speech
+    play._update_monsters(1 / 60, p)
+    assert p.hp == hp - S.MONSTER_DAMAGE_PER_SEC * S.MORDIDA_CADA       # todavía no vuelve a morder
+    play.draw(app().screen)
+
+
+def test_esquive_con_shift_mueve_y_da_invulnerabilidad():
+    play = _empty_play()
+    p = play.player
+    p.x, p.y = play.world.nearest_free(800, 1500, 60)
+    x0 = p.x
+    p.rumbo = (1.0, 0.0)
+    play.handle_event(_tecla(pygame.K_LSHIFT))
+    assert p.esquive > 0 and p.invul > 0
+    hp = p.hp
+    p.damage(50)
+    assert p.hp == hp
+    for _ in range(int(S.ESQUIVE_DUR * 60) + 2):
+        p.update(1 / 60, (0, 0), play.world)
+    assert p.x > x0 + 60 and p.esquive_cd > 0
+    assert not p.esquivar()
+    play.draw(app().screen)
+
+
+def test_pausa_de_impacto_al_derrotar():
+    play = _empty_play()
+    m = Monster(900, 1500, 3)
+    play.monsters.append(m)
+    m.alive = False
+    play._update_monsters(1 / 60, play.player)
+    assert play.hitstop > 0
+    t = play.time
+    play.update(1 / 60)
+    assert play.time == t
+
+
+def test_primera_persona_radar_y_marcas_de_golpe():
+    play = _empty_play()
+    p = play.player
+    p.x, p.y = play.world.nearest_free(800, 1500, 60)
+    play.alternar_fp()
+    play.update_camera(1 / 60)
+    play._golpe_desde(p.x, p.y + 100)
+    p.shoot_cd = S.SHOOT_COOLDOWN * 0.8
+    play.draw(app().screen)
+    lado, frente = play._relativo(p.x + math.sin(play.yaw) * 100, p.y - math.cos(play.yaw) * 100)
+    assert frente > 99 and abs(lado) < 1e-6
+
+
+def test_plancha_pesada_empuja_monstruos_normales():
+    s = _susti()
+    p = s.player
+    s.mejoras.nivel["pesada"] = 2
+    p.x, p.y = 1050, 750                                   # explanada abierta
+    m = Monster(1200, 750, 5)
+    s.monsters = [m]
+    x0 = m.x
+    p.ammo, p.shoot_cd = 5, 0
+    s.shoot(target=(m.x, m.y))
+    for _ in range(30):
+        s._update_planchas(1 / 60)
+    assert m.x > x0 + 20 and m.hp < m.max_hp

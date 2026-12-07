@@ -71,6 +71,9 @@ class Audio:
             "blip": _tone([1200], 0.03, 0.15, "square", 30),
             "rebobinar": _tone([320, 480], 1.3, 0.22, "tri", 0.9, noise=0.3, slide=1100),
             "iris": _tone([660], 0.5, 0.25, "sine", 3, slide=-700),
+            "mordida": _concat(_tone([320], 0.04, 0.4, "square", 30, noise=0.5),
+                               _tone([170], 0.06, 0.45, "square", 25, noise=0.5)),
+            "esquive": _tone([500, 750], 0.14, 0.22, "tri", 9, noise=0.4, slide=900),
             "alarma": _concat(*[_tone([1500, 1900], 0.05, 0.3, "square", 6) if i % 2 == 0 else _tone([1], 0.04, 0.0)
                                  for i in range(16)]),
             "obturador": _concat(_tone([3000], 0.02, 0.35, "square", 60, noise=0.9), _tone([1], 0.04, 0.0),

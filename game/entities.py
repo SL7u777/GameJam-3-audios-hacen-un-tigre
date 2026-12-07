@@ -71,6 +71,8 @@ class Player(Entity):
         self.dorados = 0             # Hey Fit dorados guardados
         self.perdida = 0             # vida máxima sacrificada (se ve gris en la barra)
         self.sacrificio_t = 0.0      # animación del sacrificio
+        self.esquive, self.esquive_cd, self.invul = 0.0, 0.0, 0.0
+        self.esquive_dir, self.estela = (0.0, 1.0), []
 
     def update(self, dt, move, world):
         self.tick_speech(dt)
@@ -79,6 +81,19 @@ class Player(Entity):
         self.boost_t = max(0.0, self.boost_t - dt)
         self.dorado = max(0.0, self.dorado - dt)
         self.sacrificio_t = max(0.0, self.sacrificio_t - dt)
+        self.esquive_cd = max(0.0, self.esquive_cd - dt)
+        self.invul = max(0.0, self.invul - dt)
+        if self.esquive > 0 and not self.riding:
+            self.esquive -= dt
+            self.estela = (self.estela + [(self.x, self.y)])[-4:]
+            ex, ey = self.esquive_dir
+            v = S.PLAYER_SPEED * S.ESQUIVE_VEL * self.lento
+            self.x, self.y = world.move(self.x, self.y, ex * v * dt, ey * v * dt, self.radius)
+            self.moving = self.andando = True
+            self.anim_t += dt * 2
+            return
+        if self.estela:
+            self.estela = self.estela[1:]
         if self.riding:
             self.x, self.y = self.riding.x, self.riding.y
             self.moving = self.andando = False
@@ -96,11 +111,19 @@ class Player(Entity):
             self.x, self.y = world.move(self.x, self.y, mx * speed * dt, my * speed * dt, self.radius)
             self.anim_t += dt * (1.6 if mult > 1 else 1.0)
 
+    def esquivar(self):
+        if self.riding or self.esquive_cd > 0 or self.esquive > 0:
+            return False
+        rx, ry = self.rumbo
+        self.esquive_dir = (rx, ry) if (rx or ry) else (-self.facing[0], -self.facing[1])
+        self.esquive, self.esquive_cd, self.invul = S.ESQUIVE_DUR, S.ESQUIVE_CD, S.ESQUIVE_INVUL
+        return True
+
     def damage(self, amount):
-        if self.riding or self.dorado > 0:
+        if self.riding or self.dorado > 0 or self.invul > 0:
             return
         self.hp = max(0.0, self.hp - amount)
-        self.hurt_t = 0.25
+        self.hurt_t = S.HURT_DUR
 
     def heal(self, amount):
         self.hp = min(self.max_hp, self.hp + amount)
@@ -244,6 +267,7 @@ class Monster(Entity):
         self.grupo = None        # medianos: datos compartidos para volver a juntarse
         self.reunion = None
         self.caza = False        # modo SUSTI: siempre va por Chais, no al Rectorado
+        self.mordida_cd, self.muerde = 0.0, 0.0
 
     HOJAS = {"tigre": "tiger", "captura": "captura", "voz": "nota_voz"}
     barra = True

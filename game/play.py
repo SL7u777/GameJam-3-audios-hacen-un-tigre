@@ -66,7 +66,8 @@ class PlayScene:
         self.look = [0.0, 40.0]
         self.shake = 0.0
         self.cd = {"willy": 0.0, "copier": 0.0, "rector": 0.0, "ammo_msg": 0.0, "hurt_snd": 0.0, "lleno": 0.0,
-                   "tigre": 0.0, "puerta": 0.0}
+                   "tigre": 0.0, "puerta": 0.0, "ay": 0.0}
+        self.hitstop, self.golpes_dir = 0.0, []
         self.hint = None             # (fuente, tiempo) parpadea en el minimapa
         self.board_stop = None
         self.interact = None
@@ -193,6 +194,10 @@ class PlayScene:
                 self.big_map = not self.big_map
             elif ev.key == pygame.K_v:
                 self.alternar_fp()
+            elif ev.key in (pygame.K_LSHIFT, pygame.K_RSHIFT) and S.ESQUIVE and not self.dentro:
+                if self.player.esquivar():
+                    self.audio.play("esquive")
+                    self.effects.append({"type": "polvo", "x": self.player.x, "y": self.player.y, "t": 0.0})
         elif ev.type == pygame.MOUSEMOTION and self._raton:
             self.yaw = (self.yaw + ev.rel[0] * S.MOUSE_SENS) % math.tau
             self.mirar = min(S.MIRAR_ARRIBA, max(-S.MIRAR_ABAJO, self.mirar - ev.rel[1] * S.MIRAR_SENS))
@@ -455,6 +460,10 @@ class PlayScene:
         if self.premio:
             self.premio["t"] += dt
         self._update_effects(dt)
+        if self.hitstop > 0 and not self.ending:
+            self.hitstop -= dt
+            self.update_camera(dt)
+            return
         if self.ending:
             self.ending["t"] += dt
             if self.ending["t"] > 3.0:
@@ -596,6 +605,19 @@ class PlayScene:
         dx, dy = x - p.x, y - p.y
         return dx * c + dy * s, dx * s - dy * c
 
+    def _draw_golpes_dir(self, surf):
+        """Arcos rojos en el borde: desde dónde te están pegando (arriba = adelante)."""
+        r = 270
+        capa = pygame.Surface((2 * r, 2 * r), pygame.SRCALPHA)
+        for x, y, t in self.golpes_dir:
+            lado, frente = self._relativo(x, y)
+            a = math.atan2(lado, frente)
+            alfa = int(220 * min(1.0, t / 0.5))
+            for w, extra in ((16, 0.0), (6, 0.12)):
+                pygame.draw.arc(capa, (230, 30, 40, alfa), (0, 0, 2 * r, 2 * r),
+                                math.pi / 2 - a - 0.38 - extra, math.pi / 2 - a + 0.38 + extra, w)
+        surf.blit(capa, (S.WIDTH // 2 - r, S.HEIGHT // 2 - r))
+
     def _draw_fp(self, surf):
         cam, p = self.cam, self.player
         cx, cy = S.WIDTH // 2, S.HEIGHT - 158
@@ -634,8 +656,12 @@ class PlayScene:
         if not hasattr(self, "_mano"):
             m = self.sprites.mano_fp
             self._mano = pygame.transform.scale(m, (m.get_width() * 5, m.get_height() * 5))
-        img = pygame.transform.rotate(self._mano, -tiro * 18) if tiro > 0 else self._mano
-        surf.blit(img, img.get_rect(bottomright=(S.WIDTH - 250 + bob, S.HEIGHT + 22 + abs(bob) - tiro * 50)))
+        k = 1 - tiro if tiro > 0 else 1.0
+        arco = math.sin(math.pi * min(1.0, k / 0.45)) if k < 0.45 else 0.0
+        vuelta = (1 - (k - 0.45) / 0.55) * 0.35 if k >= 0.45 and tiro > 0 else 0.0
+        img = pygame.transform.rotate(self._mano, 34 * arco - 10 * vuelta) if tiro > 0 else self._mano
+        surf.blit(img, img.get_rect(bottomright=(S.WIDTH - 250 + bob - 150 * arco,
+                                                 S.HEIGHT + 22 + abs(bob) - 110 * arco + 60 * vuelta)))
 
     def _update_tutorial(self, dt):
         """Aula inicial: el reloj y el campus esperan a que Chais salga."""
@@ -764,17 +790,19 @@ class PlayScene:
             for tipo, dato in m.golpes:
                 self._golpe_tigre(m, tipo, dato)
             m.golpes.clear()
+            m.mordida_cd = max(0.0, m.mordida_cd - dt)
+            m.muerde = max(0.0, m.muerde - dt)
             d, eje = (1e9, None) if self.dentro else m.contacto(p.x, p.y)
             toca = d < m.alcance(p.radius)
             if toca and p.dorado > 0 and not p.riding:
                 m.hit(S.DORADO_DANO_TIGRE * dt if m.tiger else m.hp + 1)
             elif m.tiger and toca and not p.riding:
                 self._empujon_tigre(m, d, eje)
-            elif toca and m.stun <= 0:
-                p.damage(S.MONSTER_DAMAGE_PER_SEC * (1.6 if m.tiger else 1.0) * dt)
-                if self.cd["hurt_snd"] <= 0:
-                    self.audio.play("hurt")
-                    self.cd["hurt_snd"] = 0.4
+            elif toca and m.stun <= 0 and m.mordida_cd <= 0:
+                m.mordida_cd, m.muerde = S.MORDIDA_CADA, S.MORDIDA_DUR
+                p.damage(S.MONSTER_DAMAGE_PER_SEC * S.MORDIDA_CADA)
+                self.audio.play("mordida")
+                self._golpe_desde(m.x, m.y)
             if not m.warned and not m.guard and math.hypot(m.x - GOAL[0], m.y - GOAL[1]) < 700:
                 m.warned = True
                 self.toast("¡Un monstruo del rumor se acerca al Rectorado! ¡Detenlo!", 3.5, (255, 140, 120))
@@ -824,6 +852,7 @@ class PlayScene:
         if p.dorado > 0:
             return
         p.damage(dano)
+        self._golpe_desde(m.x, m.y)
         self._empujar(ux, uy, dist)
         self.cd["tigre"] = S.TIGRE_GOLPE_CD
         self.shake = max(self.shake, 0.35)
@@ -840,6 +869,7 @@ class PlayScene:
             if r - 34 < d < r + p.radius:
                 e["pego"] = True
                 p.damage(S.RUGIDO_DANO)
+                self._golpe_desde(e["x"], e["y"])
                 self._empujar((p.x - e["x"]) / (d or 1), (p.y - e["y"]) / (d or 1), 70)
                 self.audio.play("hurt")
                 self.float_text(p.x, p.y, 70, f"-{S.RUGIDO_DANO}", (255, 130, 80))
@@ -912,6 +942,7 @@ class PlayScene:
         if golpe:
             self.cd["tigre"] = S.TIGRE_GOLPE_CD
             p.damage(S.TIGRE_GOLPE)
+            self._golpe_desde(m.x, m.y)
             self.shake = max(self.shake, 0.25)
             self.audio.play("hurt")
             self.float_text(p.x, p.y, 70, f"-{S.TIGRE_GOLPE}", (255, 130, 80))
@@ -925,6 +956,7 @@ class PlayScene:
                 self.audio.play("cure")
 
     def _monster_defeated(self, m):
+        self.hitstop = S.HITSTOP_JEFE if m.tiger else S.HITSTOP
         self.stats["monstruos"] += 1
         self.audio.play("cure")
         n = (2 if m.mediano else 6) if m.tiger else m.members
@@ -1123,6 +1155,17 @@ class PlayScene:
             e["t"] += dt
         life = {"wave": 0.7, "text": 1.0, "bark": 0.5, "vaquita": 3.0, "altavoz": 0.6, "rugido": 0.7, "polvo": 0.6}
         self.effects = [e for e in self.effects if e["t"] < life[e["type"]]]
+        for g in self.golpes_dir:
+            g[2] -= dt
+        self.golpes_dir = [g for g in self.golpes_dir if g[2] > 0]
+
+    def _golpe_desde(self, x, y):
+        """Chais recibió un golpe desde (x, y): marca de dirección en primera persona y un «¡Ay!»."""
+        p = self.player
+        self.golpes_dir = self.golpes_dir[-3:] + [[x, y, 0.9]]
+        if self.cd["ay"] <= 0 and p.hurt_t > 0:
+            self.cd["ay"] = 2.5
+            p.say(self.rnd.choice(("¡Ay!", "¡Auch!", "¡Asu!", "¡Oe!")), "normal", 0.8)
 
     # ------------------------------------------------------------------
     # Dibujo
@@ -1156,6 +1199,8 @@ class PlayScene:
         else:
             self._draw_campus(surf)
         self._post_mundo(surf)
+        if self.cam.fp and self.golpes_dir:
+            self._draw_golpes_dir(surf)
         self._draw_vida_baja(surf)
         self._hud(surf)
         self._draw_flechas_borde(surf)
@@ -1329,15 +1374,25 @@ class PlayScene:
             img = pygame.transform.scale(img, (max(1, round(img.get_width() * sx)), max(1, round(img.get_height() * sy))))
         if getattr(m, "viral", False):
             img = self._dorada(img)
+        dx = dy = 0.0
+        fh = 1.0
+        if m.muerde > 0:
+            k = math.sin(math.pi * (1 - m.muerde / S.MORDIDA_DUR))
+            p = self.player
+            d = math.hypot(p.x - m.x, p.y - m.y) or 1
+            dx, dy = (p.x - m.x) / d * 16 * k, (p.y - m.y) / d * 16 * k
+            fh = 1 - 0.1 * k
+            img = pygame.transform.scale(img, (int(img.get_width() * (1 + 0.2 * k)), int(img.get_height() * fh)))
+        if m.flash > 0:
+            img = img.copy()
+            img.fill((170, 170, 170), special_flags=pygame.BLEND_RGB_ADD)
         if (m.tiger and m.avisando and int((m.salto or m.ataque)["t"] * 14) % 2) or \
                 (getattr(m, "parpadeo", False) and int(self.time * 14) % 2):
             img = img.copy()
             img.fill((90, 30, 0), special_flags=pygame.BLEND_RGB_ADD)
-        r = blit_billboard(surf, cam, img, m.x, m.y, z, m.height * sy)
+        r = blit_billboard(surf, cam, img, m.x + dx, m.y + dy, z, m.height * sy * fh)
         if not r:
             return
-        if m.flash > 0:
-            pygame.draw.rect(surf, (255, 255, 255), r, 3)
         if m.barra:
             bar = pygame.Rect(0, 0, max(40, r.width * 0.8), 7)
             bar.midbottom = (r.centerx, r.top - 4)
@@ -1352,13 +1407,20 @@ class PlayScene:
     def _draw_player(self, surf, cam):
         p = self.player
         draw_shadow(surf, cam, p.x, p.y, 12)
-        if p.hurt_t > 0 and int(p.hurt_t * 30) % 2:
-            return
         hoja = self.sprites.chais_planchas if p.ammo > 0 and not p.riding else self.sprites.chais
         img = hoja[vista(cam, p.x, p.y, p.mira)][p.paso]
         if p.dorado > 0 and (p.dorado > 2 or int(p.dorado * 8) % 2):
             img = self._dorada(img)
-        r = blit_billboard(surf, cam, img, p.x, p.y, 0, p.height)
+        for i, (x, y) in enumerate(p.estela):
+            fantasma = img.copy()
+            fantasma.fill((120, 180, 255), special_flags=pygame.BLEND_RGB_MULT)
+            fantasma.set_alpha(40 + 30 * i)
+            blit_billboard(surf, cam, fantasma, x, y, 0, p.height)
+        alto = p.height
+        if p.hurt_t > 0:
+            img, alto = self._herido(img, p.hurt_t / S.HURT_DUR, p.hurt_t), p.height
+            alto *= img.get_height() / hoja["frente"][0].get_height()
+        r = blit_billboard(surf, cam, img, p.x, p.y, 0, alto)
         if r and p.dorado > 0:
             for i in range(6):
                 a = self.time * 5 + i * math.tau / 6
@@ -1369,6 +1431,13 @@ class PlayScene:
             bg = t.get_rect(midbottom=(r.centerx, r.top - 2)).inflate(6, 2)
             pygame.draw.rect(surf, S.GUINDA, bg, border_radius=4)
             surf.blit(t, t.get_rect(center=bg.center))
+
+    def _herido(self, img, k, t):
+        """Chais (o quien sea) al recibir un golpe: se pone rojo y se sacude."""
+        img = img.copy()
+        img.fill((255, 150, 150), special_flags=pygame.BLEND_RGB_MULT)
+        img.fill((int(110 * k), 0, 0), special_flags=pygame.BLEND_RGB_ADD)
+        return pygame.transform.rotate(img, math.sin(t * 45) * 12 * k)
 
     def _dorada(self, img):
         cache = self.__dict__.setdefault("_cache_dorado", {})

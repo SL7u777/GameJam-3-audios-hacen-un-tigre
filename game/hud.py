@@ -66,6 +66,45 @@ class MapRenderer:
         self._cache[key] = surf
         return surf
 
+    def radar(self, surf, play, centro, r, alcance=620):
+        """Radar: alrededor de Chais, con lo que tiene adelante hacia arriba."""
+        k = r / alcance
+        base = self.base(k)
+        p = play.player
+        lado = int(r * 2.9)
+        recorte = pygame.Surface((lado, lado))
+        recorte.fill((40, 40, 46))
+        recorte.blit(base, (lado // 2 - int(p.x * k), lado // 2 - int(p.y * k)))
+        girado = pygame.transform.rotate(recorte, math.degrees(play.yaw))
+        disco = pygame.Surface((2 * r, 2 * r), pygame.SRCALPHA)
+        disco.blit(girado, girado.get_rect(center=(r, r)))
+        mascara = pygame.Surface((2 * r, 2 * r), pygame.SRCALPHA)
+        pygame.draw.circle(mascara, (255, 255, 255, 255), (r, r), r)
+        disco.blit(mascara, (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
+        cx, cy = centro
+        pygame.draw.circle(surf, (20, 14, 20), (cx, cy), r + 5)
+        surf.blit(disco, (cx - r, cy - r))
+        pygame.draw.circle(surf, S.GUINDA, (cx, cy), r + 5, 3)
+
+        def punto(x, y):
+            lado_, frente = play._relativo(x, y)
+            return lado_ * k, -frente * k
+
+        for m in play.monsters:
+            dx, dy = punto(m.x, m.y)
+            if dx * dx + dy * dy < (r - 4) ** 2:
+                rad = 6 if m.tiger else 3 + min(4, m.members // 2)
+                pygame.draw.circle(surf, S.NARANJA if m.tiger else (220, 40, 40), (int(cx + dx), int(cy + dy)), rad)
+                pygame.draw.circle(surf, (0, 0, 0), (int(cx + dx), int(cy + dy)), rad, 1)
+        _, (tx, ty) = play.objective()
+        dx, dy = punto(tx, ty)
+        d = math.hypot(dx, dy)
+        if d > r - 8:
+            dx, dy = dx / d * (r - 8), dy / d * (r - 8)
+        pygame.draw.circle(surf, S.AMARILLO, (int(cx + dx), int(cy + dy)), 5)
+        pygame.draw.polygon(surf, (255, 255, 255), [(cx, cy - 9), (cx - 6, cy + 6), (cx + 6, cy + 6)])
+        pygame.draw.polygon(surf, S.GUINDA, [(cx, cy - 9), (cx - 6, cy + 6), (cx + 6, cy + 6)], 2)
+
     def draw(self, surf, play, rect, labels=False):
         rect = pygame.Rect(rect)
         scale = rect.height / S.WORLD_H
@@ -115,6 +154,16 @@ class MapRenderer:
         pygame.draw.line(surf, (255, 255, 255), pp, (pp[0] + fx * 10, pp[1] + fy * 10), 2)
         if labels:
             ui.text(surf, self.fonts, "N ↑", (rect.right - 30, rect.y + 6), 14, bold=True)
+
+
+def dibujar_minimapa(surf, play, fonts):
+    """Mapa del campus; en primera persona, un radar redondo que gira con la vista."""
+    if play.cam.fp and not play.dentro:
+        play.map_renderer.radar(surf, play, (S.WIDTH - 104, S.HEIGHT - 112), 92)
+        ui.text(surf, fonts, "M: mapa grande", (S.WIDTH - 104, S.HEIGHT - 232), 13, (230, 230, 230), anchor="midtop")
+        return
+    play.map_renderer.draw(surf, play, (S.WIDTH - 185, S.HEIGHT - 372, 170, 357))
+    ui.text(surf, fonts, "M: mapa grande", (S.WIDTH - 100, S.HEIGHT - 398), 13, (230, 230, 230), anchor="midtop")
 
 
 def _clock_text(play):
@@ -184,8 +233,7 @@ def draw_hud(surf, play, fonts):
     ui.text(surf, fonts, txt, (24, S.HEIGHT - 32), size, (255, 240, 200), True, "midleft")
 
     # ---- minimapa -----------------------------------------------------------
-    play.map_renderer.draw(surf, play, (S.WIDTH - 185, S.HEIGHT - 372, 170, 357))
-    ui.text(surf, fonts, "M: mapa grande", (S.WIDTH - 100, S.HEIGHT - 398), 13, (230, 230, 230), anchor="midtop")
+    dibujar_minimapa(surf, play, fonts)
 
 
 def _planchas(surf, p, fonts):

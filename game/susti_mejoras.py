@@ -18,6 +18,7 @@ MEJORAS = {
     "racha": ("Racha", lambda n: "El combo aguanta 1.5 s más."),
     "reloj": ("Reloj adelantado", lambda n: "Cada derrota da 0.4 s más de tiempo."),
     "iman": ("Imán", lambda n: "Atraes paquetes y Hey Fit desde más lejos."),
+    "pesada": ("Plancha pesada", lambda n: "Cada plancha empuja hacia atrás y frena un instante al monstruo."),
 }
 
 

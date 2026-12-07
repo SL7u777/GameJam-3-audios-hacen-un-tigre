@@ -53,6 +53,12 @@ PLANCHA_SPEED = 620
 PLANCHA_RANGE = 520
 PLANCHA_DAMAGE = 25
 SHOOT_COOLDOWN = 0.28
+HURT_DUR = 0.3                 # animación de dolor de Chais
+MORDIDA_CADA = 0.5             # los monstruos muerden cada medio segundo (mismo daño por segundo que antes)
+MORDIDA_DUR = 0.28
+HITSTOP, HITSTOP_JEFE = 0.045, 0.12
+ESQUIVE = True                 # SHIFT: esquive de prueba (se puede apagar aquí)
+ESQUIVE_DUR, ESQUIVE_VEL, ESQUIVE_CD, ESQUIVE_INVUL = 0.22, 2.7, 1.3, 0.3
 AUTOAIM_RANGE = 420
 INTERACT_RANGE = 85
 

@@ -16,7 +16,7 @@ from . import ui
 from .avisos import Avisos
 from .engine3d import blit_billboard, draw_shadow
 from .entities import Monster, Pickup, Plancha
-from .hud import _barra_vida, _insignia_dorada, _planchas
+from .hud import _barra_vida, _insignia_dorada, _planchas, dibujar_minimapa
 from .play import PlayScene
 from .susti_mejoras import MEJORAS, Eleccion, Mejoras, dibujar_formulario, hoja_formulario
 from .world import POI
@@ -697,6 +697,10 @@ class SustiScene(PlayScene):
         if self.eleccion:
             self.eleccion.t += dt
             return
+        if self.hitstop > 0:
+            self.hitstop -= dt
+            self.update_camera(dt)
+            return
         antes = self.listos
         self.listos += dt
         if self.listos < S.SUSTI_LISTOS:
@@ -801,7 +805,7 @@ class SustiScene(PlayScene):
             elif math.hypot(b["x"] - p.x, b["y"] - p.y) < 14 + p.radius:
                 b["vivo"] = False
                 if expuesto:
-                    self._herir(S.REENVIO_DANO)
+                    self._herir(S.REENVIO_DANO, b["x"] - b["vx"], b["y"] - b["vy"])
         self.balas = [b for b in self.balas if b.get("vivo", True)]
         for e in self.ecos:
             e["t"] -= dt
@@ -812,16 +816,18 @@ class SustiScene(PlayScene):
                 self.effects.append({"type": "polvo", "x": c["x"], "y": c["y"], "t": 0.0})
                 self.audio.play("hit")
                 if expuesto and math.hypot(c["x"] - p.x, c["y"] - p.y) < S.LLUVIA_RADIO + p.radius:
-                    self._herir(S.LLUVIA_DANO)
+                    self._herir(S.LLUVIA_DANO, c["x"], c["y"])
         self.caidas = [c for c in self.caidas if c["t"] > 0]
         for o in self.ondas:
             o["t"] += dt
         self.ondas = [o for o in self.ondas if o["t"] < 0.5]
         self.encandila = max(0.0, self.encandila - dt)
 
-    def _herir(self, n):
+    def _herir(self, n, x=None, y=None):
         p = self.player
         p.damage(n)
+        if x is not None:
+            self._golpe_desde(x, y)
         self.audio.play("hurt")
         self.float_text(p.x, p.y, 70, f"-{n}", (255, 130, 80))
 
@@ -1038,7 +1044,7 @@ class SustiScene(PlayScene):
             dx, dy = p.x - m.x, p.y - m.y
             d = math.hypot(dx, dy) or 1
             if d < S.PULSO_RADIO + p.radius and not p.riding and p.dorado <= 0:
-                self._herir(S.PULSO_DANO)
+                self._herir(S.PULSO_DANO, m.x, m.y)
                 self._empujar(dx / d, dy / d, 140)
         elif tipo == "lluvia":
             puntos = [(p.x, p.y)]
@@ -1058,6 +1064,7 @@ class SustiScene(PlayScene):
             p = self.player
             if not p.riding and p.dorado <= 0:
                 p.damage(S.EMBISTE_DANO)
+                self._golpe_desde(m.x, m.y)
                 self._empujar(*dato, 90)
                 self.audio.play("hurt")
                 self.float_text(p.x, p.y, 70, f"-{S.EMBISTE_DANO}", (255, 130, 80))
@@ -1082,6 +1089,7 @@ class SustiScene(PlayScene):
         self.shake = max(self.shake, 0.3)
         if m.en_cono(p.x, p.y) and not p.riding and p.dorado <= 0:
             p.damage(S.MEGAFONO_DANO)
+            self._golpe_desde(m.x, m.y)
             self._empujar(*m.ataque["u"], 80)
             self.audio.play("hurt")
             self.float_text(p.x, p.y, 70, f"-{S.MEGAFONO_DANO}", (255, 130, 80))
@@ -1105,6 +1113,11 @@ class SustiScene(PlayScene):
                 else:
                     m.hit(dano)
                     self.float_text(m.x, m.y, m.height, f"-{int(dano)}", (255, 255, 255))
+                    n = self.mejoras["pesada"]
+                    if n and not (m.tiger or getattr(m, "es_jefe", False)):
+                        v = math.hypot(pl.vx, pl.vy) or 1
+                        m.x, m.y = self.world.move(m.x, m.y, pl.vx / v * 22 * n, pl.vy / v * 22 * n, 10)
+                        m.stun = max(m.stun, 0.12 * n)
                 self.audio.play("hit")
                 if pasa is None:
                     pl.alive = False
@@ -1141,6 +1154,7 @@ class SustiScene(PlayScene):
         self.stats["monstruos"] += 1
         self.audio.play("cure")
         n = self._cuenta(m)
+        self.hitstop = S.HITSTOP_JEFE if n and (m.tiger or getattr(m, "es_jefe", False)) else S.HITSTOP
         self.derrotados += n
         viral = getattr(m, "viral", False)
         if n:
@@ -1383,8 +1397,7 @@ class SustiScene(PlayScene):
         obj, _ = self.objective()
         ui.panel(surf, (12, S.HEIGHT - 52, 560, 40))
         ui.text(surf, f, obj, (24, S.HEIGHT - 32), 17, (255, 240, 200), True, "midleft")
-        self.map_renderer.draw(surf, self, (S.WIDTH - 185, S.HEIGHT - 372, 170, 357))
-        ui.text(surf, f, "M: mapa grande", (S.WIDTH - 100, S.HEIGHT - 398), 13, (230, 230, 230), anchor="midtop")
+        dibujar_minimapa(surf, self, f)
         self._draw_combo(surf)
         self._draw_mejoras(surf)
         self._draw_cartel(surf)
@@ -1410,10 +1423,10 @@ class SustiScene(PlayScene):
         tomadas = self.mejoras.tomadas
         if not tomadas:
             return
-        caja = pygame.Rect(S.WIDTH - 232, 126, 220, 8 + 18 * len(tomadas))
+        caja = pygame.Rect(S.WIDTH - 232, 126, 220, 8 + 17 * len(tomadas))
         ui.panel(surf, caja)
         for i, (nombre, n) in enumerate(tomadas):
-            y = caja.y + 4 + i * 18
+            y = caja.y + 4 + i * 17
             ui.text(surf, self.fonts, nombre, (caja.x + 10, y), 13, (190, 230, 255), True)
             ui.text(surf, self.fonts, f"Nv {n}", (caja.right - 10, y), 13, (255, 214, 120), True, "topright")
 
