@@ -1078,7 +1078,7 @@ def test_penales_con_bryan_y_su_ayuda():
     assert mj.goles == [False] and play.time > t0 and (m.x, m.y) == pos   # el reloj corre, el mundo no
     play.draw(app().screen)
     for _ in range(3):
-        mj.patear(0.9, 0.9)                              # al ángulo: siempre entra
+        mj.patear(0.9, 0.9, guess=(-0.8, 0.2))           # al ángulo y Bryan al otro lado: gol
         for _ in range(120):
             play.update(1 / 60)
     _terminar_minijuego(play)
@@ -1131,19 +1131,43 @@ def test_encuesta_mal_clasificada_se_pierde_y_se_puede_reintentar():
     assert res == [False] and play.minijuego is None
 
 
-def test_penal_bryan_ataja_solo_si_adivina_lado_y_altura():
-    from game.minijuegos import Penales
+def test_penal_bryan_ataja_solo_si_sus_manos_llegan():
+    from game.minijuegos import LIMITE_U, LIMITE_V, Penales
     play = _empty_play()
     mj = Penales(play, lambda g: None)
+    mj.patear(-0.6, 0.2, guess=(-0.55, 0.25))
+    assert mj.tiro["res"] == "atajada"
+    mj.patear(-0.6, 0.2, guess=(0.6, 0.25))
+    assert mj.tiro["res"] == "gol"
+    mj.patear(0.9, 0.9, guess=(0.0, 0.2))
+    assert mj.tiro["res"] == "gol"
     res = set()
-    for _ in range(200):
-        mj.patear(-0.6, 0.2)
-        t = mj.tiro
-        assert (t["res"] == "atajada") == (t["adivina"] == -1 and not t["salta"])
-        res.add(t["res"])
+    for _ in range(300):
+        gu, gv = mj.adivinar(0.95, 0.95)
+        assert abs(gu) <= LIMITE_U and gv <= LIMITE_V
+        mj.patear(0.6, 0.5)
+        res.add(mj.tiro["res"])
     assert res == {"gol", "atajada"}
 
 
+def test_penal_se_anima_sin_saltos():
+    from game.minijuegos import Penales
+    play = _empty_play()
+    mj = Penales(play, lambda g: None)
+    for res, guess in (("atajada", (0.5, 0.5)), ("gol", (-0.7, 0.3))):
+        mj._nuevo_tiro()
+        mj.patear(0.5, 0.5, guess=guess)
+        assert mj.tiro["res"] == res
+        antes = None
+        for _ in range(int(2.2 * 60)):
+            mj.update(1 / 60)
+            if mj.fase not in ("carrera", "vuelo", "resultado"):
+                break
+            _, (x, y), _, _, _ = mj._bryan()
+            if antes:
+                assert math.hypot(x - antes[0], y - antes[1]) < 40      # Bryan nunca aparece de golpe
+            antes = (x, y)
+            mj.draw(app().screen)
 def test_como_se_juega_desde_el_menu_vuelve_al_menu():
     from game.menu import TitleScene
     from game.scenes import TutorialScene
@@ -1836,3 +1860,23 @@ def test_chais_se_queda_dormido_con_poses_propias():
     for t in (0.2, 0.9, SUENO_SIENTA + 0.05, SUENO_SIENTA + 0.5, SUENO_DORMIDO + 2):
         img, _ = cuadro_sueno(sp.chais_sueno, t)
         assert abs(img.get_height() - alto) < alto * 0.2           # nunca es Chais girado de costado
+
+
+def test_intro_cada_pagina_anima_desde_cero():
+    from game.scenes import IntroScene
+    a = app()
+    intro = IntroScene(a)
+    a.scene = intro
+    for _ in range(200):
+        intro.update(1 / 30)
+    intro.chars = len(intro.data["text"])
+    intro.handle_event(_tecla(pygame.K_RETURN))
+    assert intro.page == 1 and intro.pt == 0.0
+    intro.update(1 / 30)
+    assert intro._pop(0.6) is None                     # lo de la página nueva todavía no aparece
+    for pag in range(len(intro.__class__.__dict__) and 5):
+        intro.page, intro.pt = pag, 0.0
+        for _ in range(int(6 * 30)):
+            intro.update(1 / 30)
+            if _ % 20 == 0:
+                intro.draw(a.screen)

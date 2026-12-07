@@ -30,12 +30,13 @@ class Scene:
 
 
 class IntroScene(Scene):
-    """Novela visual corta: el proverbio y la situación de Chais."""
+    """Novela visual corta: el proverbio y la situación de Chais. Cada página anima su ilustración desde cero."""
 
     def __init__(self, app):
         super().__init__(app)
         self.page = 0
         self.chars = 0.0
+        self.pt = 0.0                 # tiempo dentro de la página
         self.cjk = ui.cjk_font(120)
 
     @property
@@ -53,12 +54,13 @@ class IntroScene(Scene):
             else:
                 self.app.audio.play("blip")
                 self.page += 1
-                self.chars = 0
+                self.chars, self.pt = 0, 0.0
                 if self.page >= len(C.INTRO_PAGES):
                     self.app.change(TutorialScene(self.app))
 
     def update(self, dt):
         super().update(dt)
+        self.pt += dt
         if self.page < len(C.INTRO_PAGES):
             self.chars = min(len(self.data["text"]), self.chars + dt * 55)
 
@@ -68,8 +70,16 @@ class IntroScene(Scene):
         surf.fill((28, 16, 22))
         art = pygame.Rect(140, 40, S.WIDTH - 280, 360)
         pygame.draw.rect(surf, (235, 225, 205), art, border_radius=12)
-        pygame.draw.rect(surf, S.GUINDA, art, 4, border_radius=12)
+        lienzo = surf.subsurface(art)
+        surf.set_clip(art.inflate(-6, -6))
         getattr(self, "_art_" + self.data["art"])(surf, art)
+        surf.set_clip(None)
+        if self.pt < 0.3:                        # la página nueva entra con un fundido
+            velo = pygame.Surface(art.size)
+            velo.fill((235, 225, 205))
+            velo.set_alpha(int(255 * (1 - self.pt / 0.3)))
+            lienzo.blit(velo, (0, 0))
+        pygame.draw.rect(surf, S.GUINDA, art, 4, border_radius=12)
         box = pygame.Rect(140, 420, S.WIDTH - 280, 250)
         ui.panel(surf, box, alpha=240)
         ui.text(surf, self.fonts, self.data["title"], (box.x + 24, box.y + 16), 26, S.AMARILLO, True)
@@ -84,29 +94,65 @@ class IntroScene(Scene):
         ui.text(surf, self.fonts, f"{self.page + 1}/{len(C.INTRO_PAGES)}", (box.x + 24, box.bottom - 10), 15,
                 (200, 190, 180), False, "bottomleft")
 
+    # --- ayudas de animación -------------------------------------------------
+    def _pop(self, t0, dur=0.32):
+        """Escala al aparecer: crece pasándose un poco y se asienta. None si todavía no aparece."""
+        k = (self.pt - t0) / dur
+        if k < 0:
+            return None
+        if k >= 1:
+            return 1.0
+        k -= 1
+        return 1 + 2.7 * k ** 3 + 1.7 * k ** 2
+
+    def _blit_pop(self, surf, img, centro, t0):
+        e = self._pop(t0)
+        if e is None:
+            return False
+        if e != 1.0:
+            img = pygame.transform.scale(img, (max(1, int(img.get_width() * e)), max(1, int(img.get_height() * e))))
+        surf.blit(img, img.get_rect(center=centro))
+        return True
+
+    def _salto(self, t0, alto=14, dur=0.3):
+        k = (self.pt - t0) / dur
+        return math.sin(k * math.pi) * alto if 0 <= k <= 1 else 0
+
     # --- ilustraciones procedurales de cada página --------------------------
     def _art_tigre(self, surf, r):
-        sp = self.app.sprites
+        sp, t = self.app.sprites, self.pt
         if self.cjk:
             img = self.cjk.render("三人成虎", True, (150, 40, 40))
             img = pygame.transform.smoothscale(img, (int(img.get_width() * 0.6), int(img.get_height() * 0.6)))
             surf.blit(img, img.get_rect(topright=(r.right - 30, r.y + 14)))
         for i in range(3):
-            show = self.t > 0.8 + i * 0.9
+            aparece = 0.8 + i * 0.9
+            show = t > aparece
             img = a_alto(sp.students[i * 3]["frente"][0], 124)
             if not show:
                 img = img.copy()
                 img.fill((0, 0, 0, 60), special_flags=pygame.BLEND_RGBA_MULT)
-            surf.blit(img, (r.x + 40 + i * 130, r.bottom - 150))
+            pie = r.bottom - 26 - self._salto(aparece)
+            surf.blit(img, img.get_rect(midbottom=(r.x + 102 + i * 130, pie)))
             if show:
                 ui.bubble(surf, self.fonts, ["¡Hay un tigre!", "¡Sí, un tigre!", "¡TIGRE!"][i],
-                          r.x + 76 + i * 130, r.bottom - 150 - i * 18, "rumor", 14)
-        if self.t > 3.6:
-            tg = a_alto(sp.tiger["derecha"][int(self.t * 3) % 2], 200)
-            surf.blit(tg, (r.x + 470, r.y + 130))
+                          r.x + 102 + i * 130, pie - 128 - i * 18, "rumor", 14)
+        if t > 3.6:
+            k = min(1.0, (t - 3.6) / 1.1)
+            x = r.right + 120 + (r.x + 560 - r.right - 120) * (1 - (1 - k) ** 2)
+            if k < 1:
+                tg = a_alto(sp.tiger["izquierda"][int(t * 6) % 2], 200)
+                surf.blit(tg, tg.get_rect(midbottom=(x, r.bottom - 24 - abs(math.sin(t * 12)) * 5)))
+            else:
+                ruge = t - 4.7 < 0.9
+                dx = int(math.sin(t * 50) * 3) if ruge else 0
+                tg = a_alto(sp.tiger["frente"][int(t * 2) % 2], 200 + (8 if ruge else 0))
+                surf.blit(tg, tg.get_rect(midbottom=(x + dx, r.bottom - 24)))
+                if ruge:
+                    ui.bubble(surf, self.fonts, "¡GRRRR!", x, r.bottom - 236, "tigre", 18)
 
     def _art_uni(self, surf, r):
-        # fachada del Rectorado estilizada
+        t = self.pt
         fac = pygame.Rect(r.x + 60, r.y + 90, r.width - 120, 200)
         pygame.draw.rect(surf, (238, 228, 205), fac)
         for i in range(0, fac.width, 28):
@@ -117,77 +163,124 @@ class IntroScene(Scene):
         pygame.draw.rect(surf, (238, 228, 205), center.inflate(-110, -60).move(0, 30))
         ui.text(surf, self.fonts, "UNI", (center.centerx, center.y + 22), 28, (238, 228, 205), True, "center")
         pygame.draw.rect(surf, (90, 90, 95), (r.x, fac.bottom, r.width, r.bottom - fac.bottom))
-        rnd = random.Random(int(self.t * 20))
-        for _ in range(90):
-            x, y = rnd.uniform(r.x, r.right), rnd.uniform(r.y, r.bottom - 12)
+        for i in range(70):
+            x = (i * 97 + t * 260) % r.width + r.x
+            y = (i * 53 + t * 520) % (r.height - 12) + r.y
             pygame.draw.line(surf, (120, 140, 175), (x, y), (x - 5, y + 14), 2)
-        ui.panel(surf, (r.x + 20, r.y + 18, 330, 50), color=(20, 50, 110), border=(255, 255, 255))
-        ui.text(surf, self.fonts, "ALERTA: El Niño costero", (r.x + 34, r.y + 30), 22, (255, 255, 255), True)
+        for i in range(6):
+            k = ((t * 0.9 + i / 6) % 1)
+            cx = r.x + 80 + i * 150
+            pygame.draw.ellipse(surf, (150, 160, 180), (cx - 30 * k, fac.bottom + 20 + i % 2 * 18, 60 * k, 10 * k), 1)
+        entra = min(1.0, t / 0.4)
+        x = int(r.x + 20 - 360 * (1 - entra) ** 2)
+        ui.panel(surf, (x, r.y + 18, 330, 50), color=(20, 50, 110), border=(255, 255, 255))
+        if int(t * 2.5) % 2 or t < 0.4:
+            pygame.draw.polygon(surf, (255, 214, 60), [(x + 22, r.y + 56), (x + 34, r.y + 30), (x + 46, r.y + 56)])
+            ui.text(surf, self.fonts, "!", (x + 34, r.y + 44), 16, (40, 30, 10), True, "center", shadow=False)
+        ui.text(surf, self.fonts, "ALERTA: El Niño costero", (x + 56, r.y + 30), 22, (255, 255, 255), True)
 
     def _art_chais(self, surf, r):
-        img = a_alto(caminando(self.app.sprites.chais["frente"], self.t, 6), 224)
-        surf.blit(img, (r.x + 120, r.bottom - 240))
-        paper = pygame.Rect(r.x + 420, r.y + 40, 300, 280)
+        sp, t = self.app.sprites, self.pt
+        llega = min(1.0, t / 1.2)
+        x = r.x - 60 + (r.x + 180 - r.x + 60) * (1 - (1 - llega) ** 2)
+        if llega < 1:
+            img = a_alto(caminando(sp.chais["derecha"], t, 8), 224)
+            pie = r.bottom - 12 - abs(math.sin(t * 16)) * 4
+        else:
+            img = a_alto(sp.chais["frente"][0], 224)
+            pie = r.bottom - 12 - (math.sin(t * 2.4) * 1.5 if t < 2.6 else 0)
+            if t > 2.6:
+                img = a_alto(sp.chais["frente"][0], 224 + (6 if t - 2.6 < 0.15 else 0))
+        rect = img.get_rect(midbottom=(x, pie))
+        surf.blit(img, rect)
+        if t > 2.6:
+            gota = (rect.right - 30, rect.y + 50 + int(((t - 2.6) * 40) % 26))
+            pygame.draw.circle(surf, (120, 190, 255), gota, 8)
+            pygame.draw.polygon(surf, (120, 190, 255), [(gota[0] - 7, gota[1] - 2), (gota[0] + 7, gota[1] - 2),
+                                                        (gota[0], gota[1] - 16)])
+            ui.bubble(surf, self.fonts, "¡¿Solo 1 punto?!", rect.centerx, rect.y - 4, "normal", 16)
+        entra = min(1.0, max(0.0, (t - 0.3) / 0.45))
+        paper = pygame.Rect(int(r.x + 420 + 500 * (1 - entra) ** 2), r.y + 40, 300, 280)
         pygame.draw.rect(surf, (255, 255, 250), paper)
         pygame.draw.rect(surf, (60, 60, 60), paper, 2)
         ui.text(surf, self.fonts, "Registro de notas", (paper.x + 20, paper.y + 18), 22, (40, 40, 40), True, shadow=False)
         rows = [("Práctica 1", "12"), ("Práctica 2", "08"), ("Parcial", "10"), ("Promedio actual", "10.4")]
         for i, (a, b) in enumerate(rows):
+            if t < 0.9 + i * 0.3:
+                break
             ui.text(surf, self.fonts, a, (paper.x + 20, paper.y + 70 + i * 34), 20, (50, 50, 60), shadow=False)
             ui.text(surf, self.fonts, b, (paper.right - 30, paper.y + 70 + i * 34), 20, (180, 30, 30), True,
                     "topright", shadow=False)
-        ui.text(surf, self.fonts, "Necesita: 11  (¡1 punto!)", (paper.x + 20, paper.bottom - 40), 20,
-                S.GUINDA, True, shadow=False)
+        if t > 2.2:
+            col = S.GUINDA if int(t * 3) % 2 else (220, 40, 50)
+            ui.text(surf, self.fonts, "Necesita: 11  (¡1 punto!)", (paper.x + 20, paper.bottom - 40), 20, col, True,
+                    shadow=False)
         ui.text(surf, self.fonts, "EXAMEN FINAL — 3:00 pm", (r.x + 60, r.y + 20), 26, S.GUINDA, True, shadow=False)
 
     def _art_audio(self, surf, r):
+        t = self.pt
         phone = pygame.Rect(0, 0, 230, 330)
-        phone.center = r.center
+        sube = min(1.0, t / 0.4)
+        phone.center = (r.centerx, r.centery + int(260 * (1 - sube) ** 2))
         pygame.draw.rect(surf, (30, 30, 35), phone, border_radius=24)
         scr = phone.inflate(-20, -40)
         pygame.draw.rect(surf, (230, 220, 205), scr, border_radius=8)
         pygame.draw.rect(surf, (0, 95, 80), (scr.x, scr.y, scr.width, 36))
         ui.text(surf, self.fonts, "Promo UNI (128)", (scr.x + 10, scr.y + 8), 16, (255, 255, 255), True, shadow=False)
         for i in range(3):
-            if self.t < 0.6 + i * 0.8:
+            e = self._pop(0.6 + i * 0.8, 0.25)
+            if e is None:
                 break
-            b = pygame.Rect(scr.x + 10 + (i % 2) * 20, scr.y + 48 + i * 80, 165, 66)
+            b = pygame.Rect(0, 0, int(165 * e), int(66 * e))
+            b.center = (scr.x + 92 + (i % 2) * 20, scr.y + 81 + i * 80)
             pygame.draw.rect(surf, (220, 248, 198), b, border_radius=10)
+            if e < 0.95:
+                continue
             ui.text(surf, self.fonts, "Reenviado muchas veces", (b.x + 10, b.y + 6), 11, (110, 110, 110),
                     shadow=False)
             cy = b.y + 42
             pygame.draw.circle(surf, (0, 150, 90), (b.x + 22, cy), 12)
             pygame.draw.polygon(surf, (255, 255, 255), [(b.x + 18, cy - 6), (b.x + 18, cy + 6), (b.x + 28, cy)])
             for k in range(14):
-                hgt = 4 + abs(math.sin(k * 1.7 + i)) * 14
+                hgt = 4 + abs(math.sin(k * 1.7 + i + t * 6 * (i == 2))) * 14
                 pygame.draw.line(surf, (60, 120, 80), (b.x + 44 + k * 8, cy - hgt / 2),
                                  (b.x + 44 + k * 8, cy + hgt / 2), 3)
         for i, (side, txt) in enumerate(((-1, "¡SE DESBORDA EL RÍMAC!"), (1, "¡CIERRAN LA UNI!"))):
             x, aparece = phone.centerx + side * 290, 2.6 + i * 0.5
-            salto = math.sin(min(1.0, (self.t - aparece) / 0.3) * math.pi) * 16 if self.t > aparece else 0
+            salto = self._salto(aparece, 16)
             img = a_alto(self.app.sprites.celular[i]["frente"][0], 190)
             pie = r.bottom - 14 - salto
             surf.blit(img, img.get_rect(midbottom=(x, pie)))
-            if self.t > aparece:
+            if t > aparece:
                 ui.bubble(surf, self.fonts, txt, x, pie - 196, "monstruo", 16)
 
     def _art_mision(self, surf, r):
-        sp = self.app.sprites
+        sp, t = self.app.sprites, self.pt
         for i, name in enumerate(("ENFEN", "SENAMHI", "INDECI")):
             img = pygame.transform.scale(sp.sources[name], (84, 102))
             x = r.x + 70 + i * 140
-            surf.blit(img, (x, r.y + 90))
-            ui.text(surf, self.fonts, name, (x + 42, r.y + 210), 20, (40, 40, 60), True, "center", shadow=False)
-        ui.text(surf, self.fonts, "+", (r.x + 520, r.y + 140), 60, S.GUINDA, True, "center", shadow=False)
+            if self._blit_pop(surf, img, (x + 42, r.y + 141), 0.2 + i * 0.25):
+                ui.text(surf, self.fonts, name, (x + 42, r.y + 210), 20, (40, 40, 60), True, "center", shadow=False)
+        if self._pop(0.95) is not None:
+            ui.text(surf, self.fonts, "+", (r.x + 520, r.y + 140), int(60 * self._pop(0.95)), S.GUINDA, True,
+                    "center", shadow=False)
         pl = pygame.transform.scale(sp.plancha_pack, (96, 72))
-        surf.blit(pl, (r.x + 570, r.y + 105))
-        ui.text(surf, self.fonts, "planchas", (r.x + 618, r.y + 210), 20, (40, 40, 60), True, "center", shadow=False)
-        ui.text(surf, self.fonts, "→  RECTORADO", (r.x + 835, r.y + 140), 34, (190, 40, 40), True, "center",
-                shadow=False)
-        mo = a_alto(sp.monster["frente"][int(self.t * 3) % 2], 100)
-        surf.blit(mo, (r.x + 140, r.bottom - 120))
-        ui.text(surf, self.fonts, "3 creyentes juntos = MONSTRUO", (r.x + 270, r.bottom - 70), 24,
-                (20, 110, 50), True, shadow=False)
+        if self._blit_pop(surf, pl, (r.x + 618, r.y + 141), 1.1):
+            ui.text(surf, self.fonts, "planchas", (r.x + 618, r.y + 210), 20, (40, 40, 60), True, "center",
+                    shadow=False)
+        if t > 1.4:
+            entra = min(1.0, (t - 1.4) / 0.4)
+            ui.text(surf, self.fonts, "→  RECTORADO", (int(r.x + 835 + 200 * (1 - entra) ** 2), r.y + 140), 34,
+                    (190, 40, 40), True, "center", shadow=False)
+        if t > 1.6:
+            k = min(1.0, (t - 1.6) / 1.0)
+            x = r.x - 60 + (r.x + 190 - r.x + 60) * (1 - (1 - k) ** 2)
+            vista = "derecha" if k < 1 else "frente"
+            mo = a_alto(sp.monster[vista][int(t * (6 if k < 1 else 3)) % 2], 100)
+            surf.blit(mo, mo.get_rect(midbottom=(x, r.bottom - 20 - (abs(math.sin(t * 10)) * 4 if k < 1 else 0))))
+            if k >= 1:
+                ui.text(surf, self.fonts, "3 creyentes juntos = MONSTRUO", (r.x + 270, r.bottom - 70), 24,
+                        (20, 110, 50), True, shadow=False)
 
 
 class TutorialScene(Scene):
