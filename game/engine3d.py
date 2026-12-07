@@ -505,6 +505,8 @@ def blit_billboard(surf, cam, image, x, y, z=0.0, world_h=None, anchor="bottom",
     wpx = max(2, int(image.get_width() * hpx / image.get_height()))
     if not cam.on_screen(sx, sy, max(wpx, hpx)):
         return None
+    if wpx * hpx > 900 * 900:
+        return _blit_recortado(surf, image, sx, sy, wpx, hpx, anchor)
     if cache:                                # solo para sprites fijos (no imágenes temporales)
         clave = (image, wpx, hpx)
         img = _ESCALADOS.get(clave)
@@ -520,6 +522,26 @@ def blit_billboard(surf, cam, image, x, y, z=0.0, world_h=None, anchor="bottom",
     else:
         rect.center = (int(sx), int(sy))
     surf.blit(img, rect)
+    return rect
+
+
+def _blit_recortado(surf, image, sx, sy, wpx, hpx, anchor):
+    """Sprite enorme (pegado a la cámara): sólo se escala el pedazo que cae en pantalla."""
+    rect = pygame.Rect(0, 0, wpx, hpx)
+    if anchor == "bottom":
+        rect.midbottom = (int(sx), int(sy))
+    else:
+        rect.center = (int(sx), int(sy))
+    vis = rect.clip(surf.get_rect())
+    if vis.w <= 0 or vis.h <= 0:
+        return rect
+    iw, ih = image.get_size()
+    x0, y0 = int((vis.x - rect.x) * iw / wpx), int((vis.y - rect.y) * ih / hpx)
+    x1 = min(iw, int((vis.right - rect.x) * iw / wpx) + 1)
+    y1 = min(ih, int((vis.bottom - rect.y) * ih / hpx) + 1)
+    trozo = image.subsurface((x0, y0, max(1, x1 - x0), max(1, y1 - y0)))
+    tam = (max(1, int((x1 - x0) * wpx / iw)), max(1, int((y1 - y0) * hpx / ih)))
+    surf.blit(pygame.transform.scale(trozo, tam), (rect.x + int(x0 * wpx / iw), rect.y + int(y0 * hpx / ih)))
     return rect
 
 

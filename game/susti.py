@@ -14,9 +14,11 @@ from . import settings as S
 from . import transiciones as TR
 from . import ui
 from .avisos import Avisos
-from .entities import Monster, Pickup
+from .engine3d import blit_billboard, draw_shadow
+from .entities import Monster, Pickup, Plancha
 from .hud import _barra_vida, _insignia_dorada, _planchas
 from .play import PlayScene
+from .susti_mejoras import MEJORAS, Eleccion, Mejoras, dibujar_formulario, hoja_formulario
 from .world import POI
 
 NOCHE = (40, 46, 96)
@@ -24,6 +26,9 @@ ALBA = (255, 214, 176)
 FINALES = {"meta": ("¡MISIÓN CUMPLIDA!", "{d}/{m} desmentidos: la UNI amanece en paz"),
            "tiempo": ("¡SE ACABÓ EL TIEMPO!", "{d} derrotados"),
            "sueño": ("TE VENCIÓ EL SUEÑO...", "{d} derrotados")}
+FIN_DUR = {"meta": 4.4, "tiempo": 3.8, "sueño": 4.0}
+BANNER_Y = int(S.HEIGHT * 0.7)
+FIN_BANNER = {"meta": 1.0, "tiempo": 1.3, "sueño": 1.5}
 JEFES = {"cadena": "CADENA REENVIADA", "megafono": "MEGÁFONO", "captura": "CAPTURA VIRAL", "tigre": "EL TIGRE"}
 SUB_JEFE = {"cadena": "Sólo la cabeza recibe daño.", "megafono": "Acércate entre grito y grito.",
             "captura": "Cada golpe final la parte en dos.", "tigre": "Todo su repertorio."}
@@ -54,11 +59,13 @@ class Ausente:
 
 # ---------------------------------------------------------------------- minijefes
 class Eslabon(Monster):
-    """Globo de la Cadena Reenviada. Sólo la cabeza (el primero vivo) recibe daño."""
+    """Globo de la Cadena Reenviada. Sólo la cabeza (el primero vivo) recibe daño.
+    La cabeza dispara 3 mensajes en abanico (Reenvío) o rodea a Chais (Enrosque)."""
     radius, valor, es_jefe = 18, 3, True
 
     def __init__(self, x, y, cadena, mult=1.0):
         super().__init__(x, y, 3, tipo="eslabon")
+        self.est = cadena[0].est if cadena else {"cd": S.CADENA_CD * 0.7, "modo": None, "t": 0.0, "ang": 0.0}
         self.cadena = cadena
         self.max_hp = self.hp = S.ESLABON_HP * mult
         self.ondula = 0.0
@@ -87,6 +94,10 @@ class Eslabon(Monster):
     etiqueta = "CADENA"
     color_barra = (230, 70, 70)
 
+    @property
+    def parpadeo(self):
+        return self.cabeza and self.est["modo"] == "reenvio"
+
     def hit(self, dmg, stun=0.0):
         if self.cabeza:
             super().hit(dmg)
@@ -101,6 +112,8 @@ class Eslabon(Monster):
         vivos = [e for e in self.cadena if e.alive]
         i = vivos.index(self)
         if i == 0:
+            if self._habilidad(dt, world, player):
+                return
             self.ondula += dt
             dx, dy = player.x - self.x, player.y - self.y
             d = math.hypot(dx, dy) or 1
@@ -119,6 +132,57 @@ class Eslabon(Monster):
             self.x, self.y = prev.x + dx * 30 / d, prev.y + dy * 30 / d
         self._girar(-dx, -dy, min(1.0, dt * 8))
 
+    def _habilidad(self, dt, world, player):
+        e = self.est
+        dx, dy = player.x - self.x, player.y - self.y
+        d = math.hypot(dx, dy) or 1
+        if e["modo"] is None:
+            e["cd"] -= dt
+            if e["cd"] > 0 or player.riding:
+                return False
+            if d < 280:
+                e.update(modo="enrosque", t=0.0, ang=math.atan2(self.y - player.y, self.x - player.x))
+                self.say("¡REENVÍALO A 10 CONTACTOS!", "tigre", 1.4)
+            elif d < 560:
+                e.update(modo="reenvio", t=0.0)
+                self.ataque = {"tipo": "reenvio", "fase": "aviso", "t": 0.0, "u": (dx / d, dy / d)}
+            else:
+                return False
+        e["t"] += dt
+        if e["modo"] == "reenvio":
+            self.ataque["t"] = e["t"]
+            if e["t"] < S.REENVIO_AVISO * 0.6:
+                self.ataque["u"] = (dx / d, dy / d)
+            self._girar(*self.ataque["u"], min(1.0, dt * 10))
+            if e["t"] >= S.REENVIO_AVISO:
+                self.golpes.append(("reenvio", self.ataque["u"]))
+                self.ataque = None
+                e.update(modo=None, cd=S.CADENA_CD)
+            return True
+        e["ang"] += S.ENROSQUE_GIRO * dt
+        tx = player.x + math.cos(e["ang"]) * S.ENROSQUE_RADIO
+        ty = player.y + math.sin(e["ang"]) * S.ENROSQUE_RADIO
+        vx, vy = tx - self.x, ty - self.y
+        n = math.hypot(vx, vy) or 1
+        paso = min(n, S.CADENA_VEL * 2.8 * dt)
+        self.x, self.y = world.move(self.x, self.y, vx / n * paso, vy / n * paso, 10)
+        self._girar(vx, vy, min(1.0, dt * 8))
+        if e["t"] >= S.ENROSQUE_DUR:
+            e.update(modo=None, cd=S.CADENA_CD)
+        return True
+
+    def dibujar_aviso(self, play, surf):
+        a = self.ataque
+        if not a or a["tipo"] != "reenvio":
+            return
+        base = math.atan2(a["u"][1], a["u"][0])
+        col = (255, 60, 40) if int(a["t"] * 12) % 2 else (120, 255, 150)
+        for k in (-1, 0, 1):
+            ang = base + math.radians(S.REENVIO_ABANICO) * k
+            pts = [play.cam.project(self.x + math.cos(ang) * r, self.y + math.sin(ang) * r, 2) for r in (40, 300)]
+            if all(pts):
+                pygame.draw.line(surf, col, pts[0][:2], pts[1][:2], 3)
+
 
 class Megafono(Monster):
     """Grita en cono: lastima a Chais y hace creer a los estudiantes. Cada tanto llama refuerzos."""
@@ -129,7 +193,7 @@ class Megafono(Monster):
     def __init__(self, x, y, mult=1.0):
         super().__init__(x, y, 12, tipo="megafono")
         self.max_hp = self.hp = S.MEGAFONO_HP * mult
-        self.grito_t, self.llama_t = 2.5, S.MEGAFONO_LLAMA_CADA
+        self.grito_t, self.llama_t, self.pulso_t = 2.5, S.MEGAFONO_LLAMA_CADA, 1.0
 
     height = 96
     hoja = "megafono"
@@ -147,6 +211,13 @@ class Megafono(Monster):
             self.ataque = None
             return
         a = self.ataque
+        self.pulso_t -= dt
+        if a and a["tipo"] == "pulso":
+            a["t"] += dt
+            if a["t"] >= S.PULSO_AVISO:
+                self.golpes.append(("pulso", None))
+                self.ataque, self.pulso_t = None, S.PULSO_CD
+            return
         if a:
             a["t"] += dt
             if a["fase"] == "aviso" and a["t"] >= S.MEGAFONO_AVISO:
@@ -160,6 +231,10 @@ class Megafono(Monster):
         self._girar(dx, dy, min(1.0, dt * 4))
         self.grito_t -= dt
         self.llama_t -= dt
+        if d < S.PULSO_RADIO + 20 and self.pulso_t <= 0 and not player.riding:
+            self.ataque = {"tipo": "pulso", "fase": "aviso", "t": 0.0, "u": (dx / d, dy / d)}
+            self.say("¡FUERA DE AQUÍ!", "tigre", 0.8)
+            return
         if self.llama_t <= 0:
             self.llama_t = S.MEGAFONO_LLAMA_CADA
             self.golpes.append(("llamar", None))
@@ -182,6 +257,10 @@ class Megafono(Monster):
 
     def dibujar_aviso(self, play, surf):
         a = self.ataque
+        if a["tipo"] == "pulso":
+            col = (255, 60, 40) if int(a["t"] * 14) % 2 else (255, 200, 90)
+            play._circulo(self.x, self.y, S.PULSO_RADIO, col, 4, surf)
+            return
         ux, uy = a["u"]
         base = math.atan2(uy, ux)
         r = S.MEGAFONO_ALCANCE
@@ -214,6 +293,22 @@ class CapturaViral(Monster):
         super().__init__(x, y, nivel * 2, tipo="captura")
         self.nivel, self.familia = nivel, [self]
         self.max_hp = self.hp = S.CAPTURA_VIRAL_HP[nivel] * mult
+        self.lluvia_t = random.uniform(1.5, 3.0)
+        self.flash_t = S.FLASH_CD * 0.6
+
+    def update(self, dt, world, player):
+        if self.stun <= 0 and not player.riding and self.nivel > 1:
+            d = math.hypot(player.x - self.x, player.y - self.y)
+            self.lluvia_t -= dt
+            self.flash_t -= dt
+            if self.lluvia_t <= 0 and d < 620:
+                self.lluvia_t = S.LLUVIA_CD * (1.0 if self.nivel == 3 else 1.5)
+                self.golpes.append(("lluvia", 5 if self.nivel == 3 else 3))
+                self.say("¡PÁSALO AL GRUPO!", "tigre", 1.2)
+            if self.nivel == 3 and self.flash_t <= 0 and d < 480:
+                self.flash_t = S.FLASH_CD
+                self.golpes.append(("flash", None))
+        super().update(dt, world, player)
 
     @property
     def height(self):
@@ -402,12 +497,27 @@ class SustiScene(PlayScene):
         self._ojo_oro = _halo(220, 160, 255)
         self._ojo_oro.fill((255, 200, 80), special_flags=pygame.BLEND_RGB_MULT)
         self._vineta = _vineta()
+        self._ojo_celeste = _halo(180, 130, 255)
+        self._ojo_celeste.fill((140, 230, 255), special_flags=pygame.BLEND_RGB_MULT)
+        self._hoja, self._captura_img = hoja_formulario(), _captura_img()
+        self.mejoras, self.eleccion = Mejoras(self.rnd), None
+        self.formularios, self.prox_formulario = [], S.FORMULARIO_CADA
+        self.balas, self.ecos, self.caidas, self.ondas = [], [], [], []
+        self.encandila, self.confeti, self.ultimo = 0.0, [], (self.player.x, self.player.y)
 
     # --- datos -------------------------------------------------------------------
     @property
     def record(self):
         g = self.app.guardado
         return g.record_meta if self.modo == "meta" else g.record_susti
+
+    @property
+    def ventana(self):
+        return S.COMBO_VENTANA + 1.5 * self.mejoras["racha"]
+
+    @property
+    def _raton(self):
+        return PlayScene._raton.fget(self) and not self.eleccion
 
     @property
     def quedan(self):
@@ -435,6 +545,9 @@ class SustiScene(PlayScene):
         virales = [m for m in self.monsters if getattr(m, "viral", False)]
         if virales:
             return f"¡Un VIRAL dorado! Derríbalo: +{S.VIRAL_TIEMPO} s", (virales[0].x, virales[0].y)
+        if self.formularios:
+            fo = self.formularios[0]
+            return "¡Un FORMULARIO! Recógelo y elige una mejora", (fo["x"], fo["y"])
         sig = self.siguiente
         if sig:
             txt = f"{JEFES[sig[0]]} llega en {max(0, sig[1] - self.derrotados)} derrotados"
@@ -455,6 +568,14 @@ class SustiScene(PlayScene):
 
     # --- entrada -------------------------------------------------------------------
     def handle_event(self, ev):
+        if self.eleccion:
+            k = self.eleccion.handle_event(ev)
+            if k:
+                self.mejoras.aplicar(k, self)
+                self.eleccion = None
+                self.audio.play("source")
+                self.toast(f"{MEJORAS[k][0]} · nivel {self.mejoras[k]}", 2.0, (140, 230, 255), nivel="personal")
+            return
         if (ev.type == pygame.KEYDOWN and ev.key == pygame.K_q and not self.paused and not self.ending
                 and not self.salida):
             self.amanecer()
@@ -480,15 +601,36 @@ class SustiScene(PlayScene):
             return
         if target is None:
             target = self._adelantar(self.objetivo_auto())
+        antes = len(self.planchas)
         if self.amanece <= 0:
-            return super().shoot(target)
-        antes, municion = len(self.planchas), p.ammo
-        p.ammo = max(1, p.ammo)
-        super().shoot(target)
-        p.ammo = municion
-        if len(self.planchas) > antes:
-            p.shoot_cd = S.SHOOT_COOLDOWN * S.AMANECIDA_CADENCIA
-            self.planchas[-1].atraviesa = set()
+            super().shoot(target)
+        else:
+            municion = p.ammo
+            p.ammo = max(1, p.ammo)
+            super().shoot(target)
+            p.ammo = municion
+            if len(self.planchas) > antes:
+                p.shoot_cd = S.SHOOT_COOLDOWN * S.AMANECIDA_CADENCIA
+        if len(self.planchas) <= antes:
+            return
+        pl = self.planchas[-1]
+        if self.amanece > 0:
+            pl.atraviesa = set()
+        elif self.mejoras["grapas"]:
+            pl.atraviesa, pl.perfora = set(), self.mejoras["grapas"]
+        n = self.mejoras["doble"]
+        if n:
+            ang0 = math.atan2(pl.vy, pl.vx)
+            for i in range(n + 1):
+                a = ang0 + math.radians(12) * (i - n / 2)
+                q = pl if i == 0 else Plancha(p.x + math.cos(a) * 16, p.y + math.sin(a) * 16, 0, 0)
+                q.vx, q.vy = math.cos(a) * S.PLANCHA_SPEED, math.sin(a) * S.PLANCHA_SPEED
+                if q is not pl:
+                    if hasattr(pl, "atraviesa"):
+                        q.atraviesa = set()
+                    if hasattr(pl, "perfora"):
+                        q.perfora = pl.perfora
+                    self.planchas.append(q)
 
     def _adelantar(self, m):
         """Apunta a donde estará el monstruo cuando llegue la plancha (todos vienen hacia Chais)."""
@@ -547,9 +689,13 @@ class SustiScene(PlayScene):
                 self.cartel = None
         if self.ending:
             self.ending["t"] += dt
-            if self.ending["t"] > 3.0:
+            self._animar_final(dt)
+            if self.ending["t"] > FIN_DUR[self.ending["fin"]]:
                 self.app.change(SustiFinScene(self.app, self.resultado), TR.Entrada("iris", 0.6))
             self.update_camera(dt)
+            return
+        if self.eleccion:
+            self.eleccion.t += dt
             return
         antes = self.listos
         self.listos += dt
@@ -576,6 +722,7 @@ class SustiScene(PlayScene):
         fp = self.fp and not self.dentro
         if fp:
             mv = self._mover_fp(dt, mv)
+        p.lento = (1 + 0.12 * self.mejoras["zapatillas"]) * (S.ECO_LENTO if self._en_eco() else 1.0)
         p.update(dt, mv, self.zona)
         if fp:
             p.facing = (math.sin(self.yaw), -math.cos(self.yaw))
@@ -587,6 +734,9 @@ class SustiScene(PlayScene):
         self._horda(dt)
         self._update_monsters(dt, p)
         self._jalones(dt)
+        self._peligros(dt)
+        self._formularios(dt)
+        self._iman(dt)
         for m in self.monsters:
             if not (m.tiger or getattr(m, "es_jefe", False)):
                 m.speech = None
@@ -633,6 +783,100 @@ class SustiScene(PlayScene):
                 if m.radius + 18 < d < S.ATRAE_ALCANCE:
                     k = S.ATRAE_FUERZA * dt
                     p.x, p.y = self.world.move(p.x, p.y, dx / d * k, dy / d * k, p.radius)
+
+    def _en_eco(self):
+        p = self.player
+        return any(math.hypot(e["x"] - p.x, e["y"] - p.y) < S.ECO_RADIO for e in self.ecos)
+
+    def _peligros(self, dt):
+        """Mensajes de la Cadena, ecos del Megáfono, lluvia de capturas y destello."""
+        p = self.player
+        expuesto = not p.riding and p.dorado <= 0
+        for b in self.balas:
+            b["t"] += dt
+            b["x"] += b["vx"] * dt
+            b["y"] += b["vy"] * dt
+            if b["t"] > 2.2 or self.world.blocked(b["x"], b["y"], 4):
+                b["vivo"] = False
+            elif math.hypot(b["x"] - p.x, b["y"] - p.y) < 14 + p.radius:
+                b["vivo"] = False
+                if expuesto:
+                    self._herir(S.REENVIO_DANO)
+        self.balas = [b for b in self.balas if b.get("vivo", True)]
+        for e in self.ecos:
+            e["t"] -= dt
+        self.ecos = [e for e in self.ecos if e["t"] > 0]
+        for c in self.caidas:
+            c["t"] -= dt
+            if c["t"] <= 0:
+                self.effects.append({"type": "polvo", "x": c["x"], "y": c["y"], "t": 0.0})
+                self.audio.play("hit")
+                if expuesto and math.hypot(c["x"] - p.x, c["y"] - p.y) < S.LLUVIA_RADIO + p.radius:
+                    self._herir(S.LLUVIA_DANO)
+        self.caidas = [c for c in self.caidas if c["t"] > 0]
+        for o in self.ondas:
+            o["t"] += dt
+        self.ondas = [o for o in self.ondas if o["t"] < 0.5]
+        self.encandila = max(0.0, self.encandila - dt)
+
+    def _herir(self, n):
+        p = self.player
+        p.damage(n)
+        self.audio.play("hurt")
+        self.float_text(p.x, p.y, 70, f"-{n}", (255, 130, 80))
+
+    def _formularios(self, dt):
+        p = self.player
+        for fo in self.formularios:
+            fo["t"] += dt
+        if self.derrotados >= self.prox_formulario:
+            self.prox_formulario += S.FORMULARIO_CADA
+            if len(self.formularios) < 2:
+                x, y = self._punto_lejos(110, 230)
+                self.formularios.append({"x": x, "y": y, "t": 0.0})
+                self.toast("¡Apareció un FORMULARIO! Recógelo y elige una mejora", 3, (140, 230, 255))
+                self.audio.play("source")
+        for fo in self.formularios:
+            if not p.riding and math.hypot(fo["x"] - p.x, fo["y"] - p.y) < 36:
+                self.formularios.remove(fo)
+                oferta = self.mejoras.ofrecer()
+                if oferta:
+                    self.eleccion = Eleccion(self, oferta)
+                    self.audio.play("pickup")
+                break
+
+    def _iman(self, dt):
+        n = self.mejoras["iman"]
+        if not n:
+            return
+        p, r = self.player, 70 + 90 * n
+        for it in self.pickups:
+            d = math.hypot(it.x - p.x, it.y - p.y)
+            if it.active and it.kind in ("heyfit", "planchas") and 24 < d < r:
+                paso = min(d, 380 * dt)
+                it.x += (p.x - it.x) / d * paso
+                it.y += (p.y - it.y) / d * paso
+
+    def _animar_final(self, dt):
+        e, p = self.ending, self.player
+        if e["fin"] == "meta":
+            self.luz += (1.0 - self.luz) * min(1.0, dt * 1.2)
+            for q in self.confeti:
+                q["vz"] -= 520 * dt
+                q["x"] += q["vx"] * dt
+                q["y"] += q["vy"] * dt
+                q["z"] = max(0.0, q["z"] + q["vz"] * dt)
+                q["giro"] += q["w"] * dt
+        elif e["fin"] == "sueño":
+            for m in self.monsters:
+                dx, dy = p.x - m.x, p.y - m.y
+                d = math.hypot(dx, dy) or 1
+                m.anim_t += dt * 0.7
+                if d > m.radius + 60:
+                    paso = m.speed * 0.6 * dt
+                    m.x, m.y = m.x + dx / d * paso, m.y + dy / d * paso
+                    m.andando = True
+                    m._girar(dx, dy, min(1.0, dt * 6))
 
     def _elegir_musica(self, frac):
         n = ("dorado" if self.amanece > 0 or self.player.dorado > 0 else
@@ -774,8 +1018,42 @@ class SustiScene(PlayScene):
         self.effects.append({"type": "altavoz", "x": x, "y": y, "t": 0.0})
 
     def _golpe_tigre(self, m, tipo, dato):
+        p = self.player
         if tipo == "grito":
             self._grito(m)
+            if math.hypot(p.x - m.x, p.y - m.y) < S.MEGAFONO_ALCANCE + 80:
+                self.ecos.append({"x": p.x, "y": p.y, "t": S.ECO_DUR})
+            else:
+                self.ecos.append({"x": m.x + dato[0] * 240, "y": m.y + dato[1] * 240, "t": S.ECO_DUR})
+        elif tipo == "reenvio":
+            base = math.atan2(dato[1], dato[0])
+            for k in (-1, 0, 1):
+                a = base + math.radians(S.REENVIO_ABANICO) * k
+                self.balas.append({"x": m.x + math.cos(a) * 20, "y": m.y + math.sin(a) * 20, "t": 0.0,
+                                   "vx": math.cos(a) * S.REENVIO_VEL, "vy": math.sin(a) * S.REENVIO_VEL})
+            self.audio.play("seed")
+        elif tipo == "pulso":
+            self.ondas.append({"x": m.x, "y": m.y, "t": 0.0})
+            self.audio.play("wave")
+            dx, dy = p.x - m.x, p.y - m.y
+            d = math.hypot(dx, dy) or 1
+            if d < S.PULSO_RADIO + p.radius and not p.riding and p.dorado <= 0:
+                self._herir(S.PULSO_DANO)
+                self._empujar(dx / d, dy / d, 140)
+        elif tipo == "lluvia":
+            puntos = [(p.x, p.y)]
+            a0 = self.rnd.uniform(0, math.tau)
+            for i in range(dato - 1):
+                a = a0 + i * math.tau / (dato - 1)
+                r = self.rnd.uniform(80, 190)
+                puntos.append((p.x + math.cos(a) * r, p.y + math.sin(a) * r))
+            for x, y in puntos:
+                if not self.world.blocked(x, y, 8):
+                    self.caidas.append({"x": x, "y": y, "t": S.LLUVIA_AVISO})
+        elif tipo == "flash":
+            self.encandila = S.FLASH_DUR
+            self.audio.play("obturador")
+            self.float_text(m.x, m.y, m.height + 10, "¡CLIC!", (255, 255, 255))
         elif tipo == "embiste":
             p = self.player
             if not p.riding and p.dorado <= 0:
@@ -809,7 +1087,8 @@ class SustiScene(PlayScene):
             self.float_text(p.x, p.y, 70, f"-{S.MEGAFONO_DANO}", (255, 130, 80))
 
     def _update_planchas(self, dt):
-        """Como siempre, pero en la AMANECIDA las planchas atraviesan."""
+        """Como siempre, pero en la AMANECIDA (o con grapas) las planchas atraviesan."""
+        dano = S.PLANCHA_DAMAGE * (1 + 0.3 * self.mejoras["bond"])
         for pl in self.planchas:
             pl.update(dt, self.zona)
             if not pl.alive:
@@ -824,13 +1103,18 @@ class SustiScene(PlayScene):
                         self.aviso_cabeza = 1.2
                         self.float_text(m.x, m.y, m.height, "¡A la cabeza!", (255, 220, 120))
                 else:
-                    m.hit(S.PLANCHA_DAMAGE)
-                    self.float_text(m.x, m.y, m.height, f"-{S.PLANCHA_DAMAGE}", (255, 255, 255))
+                    m.hit(dano)
+                    self.float_text(m.x, m.y, m.height, f"-{int(dano)}", (255, 255, 255))
                 self.audio.play("hit")
                 if pasa is None:
                     pl.alive = False
                     break
                 pasa.add(id(m))
+                if hasattr(pl, "perfora"):
+                    pl.perfora -= 1
+                    if pl.perfora < 0:
+                        pl.alive = False
+                        break
         self.planchas = [pl for pl in self.planchas if pl.alive]
 
     @property
@@ -861,11 +1145,12 @@ class SustiScene(PlayScene):
         viral = getattr(m, "viral", False)
         if n:
             self.combo = self.combo + 1 if self.combo_t > 0 else 1
-            self.combo_t = S.COMBO_VENTANA
+            self.combo_t = self.ventana
+            self.ultimo = (m.x, m.y)
             self.mejor_combo = max(self.mejor_combo, self.combo)
             pts = int((S.VIRAL_PUNTOS if viral else m.valor * 10) * self.multiplicador)
             self.puntos += pts
-            gana = S.SUSTI_TIEMPO_KILL
+            gana = S.SUSTI_TIEMPO_KILL + 0.4 * self.mejoras["reloj"]
             if self.modo == "infinito":
                 gana *= max(0.3, 1 - self.derrotados / 500)
             self.sumar_tiempo(S.VIRAL_TIEMPO if viral else round(gana, 1))
@@ -875,7 +1160,7 @@ class SustiScene(PlayScene):
             self.float_text(m.x, m.y, m.height * 0.6, f"+{pts}", (255, 220, 90) if viral else (160, 230, 255))
         if self.amanece <= 0 and n:
             lleno = self.amanecida >= 1
-            self.amanecida = min(1.0, self.amanecida + n / S.AMANECIDA_LLENA)
+            self.amanecida = min(1.0, self.amanecida + n / S.AMANECIDA_LLENA * (1 + 0.3 * self.mejoras["cafe"]))
             if self.amanecida >= 1 and not lleno:
                 self.toast("¡AMANECIDA lista! Presiona Q", 3, (255, 200, 110))
         self.effects.append({"type": "polvo", "x": m.x, "y": m.y, "t": 0.0})
@@ -913,10 +1198,20 @@ class SustiScene(PlayScene):
         self.resultado = {"modo": self.modo, "gano": gano, "derrotados": self.derrotados, "meta": self.meta,
                           "puntos": self.puntos, "tiempo": self.time, "record": self.record, "nuevo": nuevo,
                           "jugadores": self.jugadores, "causa": causa, "combo": self.mejor_combo, "bono": bono}
-        self.ending = {"win": gano, "reason": "susti", "t": 0.0, "causa": causa}
+        self.ending = {"win": gano, "reason": "susti", "t": 0.0, "causa": causa, "fin": "meta" if gano else causa}
         self.shake = 0.6
+        self.fp, self.eleccion = False, None
+        self.balas, self.caidas, self.encandila = [], [], 0.0
+        if causa == "tiempo":
+            self.audio.play("alarma")
+        if gano:
+            x, y = self.ultimo
+            self.confeti = [{"x": x, "y": y, "z": 40.0, "vx": self.rnd.uniform(-170, 170),
+                             "vy": self.rnd.uniform(-170, 170), "vz": self.rnd.uniform(280, 560),
+                             "giro": self.rnd.uniform(0, 360), "w": self.rnd.uniform(-720, 720)} for _ in range(60)]
         self.app.musica.parar(600)
-        self.audio.play("win" if gano else "lose")
+        if causa != "tiempo":
+            self.audio.play("win" if gano else "lose")
 
     def _terminar_salida(self):
         if self.salida["tipo"] == "rebobinar":
@@ -941,6 +1236,23 @@ class SustiScene(PlayScene):
             super()._draw_juego(surf)
         finally:
             S.CIELO = cielo
+        if self.eleccion:
+            self.eleccion.draw(surf)
+
+    def _draw_player(self, surf, cam):
+        e = self.ending
+        if not e or e["fin"] == "tiempo":
+            return super()._draw_player(surf, cam)
+        p = self.player
+        draw_shadow(surf, cam, p.x, p.y, 12)
+        if e["fin"] == "meta":
+            cuadros = self.sprites.chais_celebra
+            blit_billboard(surf, cam, cuadros[int(e["t"] * 6) % len(cuadros)], p.x, p.y, 0, p.height)
+            return
+        k = min(1.0, e["t"] / 0.9)
+        base = self.sprites.chais["frente"][0]
+        img = pygame.transform.rotate(base, 90 * k * k + math.sin(e["t"] * 14) * 10 * (1 - k))
+        blit_billboard(surf, cam, img, p.x, p.y, 0, p.height * img.get_height() / base.get_height())
 
     def _post_mundo(self, surf):
         """Noche cerrada: sólo se ve cerca de Chais y el brillo de los monstruos; la AMANECIDA trae el alba."""
@@ -956,10 +1268,88 @@ class SustiScene(PlayScene):
             if q and -120 < q[0] < S.WIDTH + 120 and -120 < q[1] < S.HEIGHT + 120:
                 ojo = self._ojo_oro if getattr(mo, "viral", False) else self._ojo
                 m.blit(ojo, ojo.get_rect(center=(int(q[0]), int(q[1]))), special_flags=pygame.BLEND_RGB_MAX)
+        for fo in self.formularios:
+            q = cam.project(fo["x"], fo["y"], 20)
+            if q:
+                m.blit(self._ojo_celeste, self._ojo_celeste.get_rect(center=(int(q[0]), int(q[1]))),
+                       special_flags=pygame.BLEND_RGB_MAX)
         c = (S.WIDTH // 2, int(S.HEIGHT * 0.62)) if cam.fp else cam.project(p.x, p.y, 30)
         if c:
             m.blit(self._halo, self._halo.get_rect(center=(int(c[0]), int(c[1]))), special_flags=pygame.BLEND_RGB_MAX)
         surf.blit(m, (0, 0), special_flags=pygame.BLEND_RGB_MULT)
+        self._draw_peligros(surf)
+        for fo in self.formularios:
+            dibujar_formulario(self, surf, fo, self._hoja)
+        if self.encandila > 0:
+            blanco = pygame.Surface((S.WIDTH, S.HEIGHT))
+            blanco.fill((255, 255, 255))
+            blanco.set_alpha(int(210 * self.encandila / S.FLASH_DUR))
+            surf.blit(blanco, (0, 0))
+        if self.ending:
+            self._efectos_final(surf)
+
+    def _draw_peligros(self, surf):
+        cam = self.cam
+        for e in self.ecos:
+            a = min(1.0, e["t"] / 0.5)
+            self._circulo(e["x"], e["y"], S.ECO_RADIO, (int(255 * a), int(170 * a), int(60 * a)), 3, surf)
+            self._circulo(e["x"], e["y"], S.ECO_RADIO * (0.3 + 0.6 * ((self.time * 1.3) % 1)), (255, 200, 120), 2,
+                          surf)
+        for c in self.caidas:
+            k = c["t"] / S.LLUVIA_AVISO
+            col = (255, 60, 60) if int(c["t"] * 10) % 2 else (255, 255, 255)
+            self._circulo(c["x"], c["y"], S.LLUVIA_RADIO, col, 3, surf)
+            if k < 1:
+                self._circulo(c["x"], c["y"], max(4, S.LLUVIA_RADIO * (1 - k)), (255, 160, 160), 2, surf)
+            if c["t"] < 0.35:
+                blit_billboard(surf, cam, self._captura_img, c["x"], c["y"], 260 * c["t"] / 0.35, 40)
+        for o in self.ondas:
+            r = S.PULSO_RADIO * min(1.0, o["t"] / 0.25)
+            self._circulo(o["x"], o["y"], r, (255, 220, 120), 5, surf)
+        for b in self.balas:
+            q = cam.project(b["x"], b["y"], 26)
+            if not q:
+                continue
+            r = max(5, int(13 * q[2]))
+            x, y = int(q[0]), int(q[1])
+            pygame.draw.circle(surf, S.CHAT, (x, y), r)
+            pygame.draw.circle(surf, (255, 255, 255), (x, y), r, 2)
+            for i in (-1, 0, 1):
+                pygame.draw.circle(surf, (255, 255, 255), (x + i * r // 2, y), max(1, r // 6))
+
+    def _efectos_final(self, surf):
+        e, cam, p = self.ending, self.cam, self.player
+        t = e["t"]
+        q = cam.project(p.x, p.y, 30)
+        if e["fin"] == "meta":
+            if not hasattr(self, "_sol"):
+                self._sol = _sol()
+            self._sol.set_alpha(int(255 * min(1.0, t / 2.2)))
+            surf.blit(self._sol, self._sol.get_rect(center=(int(S.WIDTH * 0.86), -40 + int(60 * min(1.0, t / 3)))))
+            for c in self.confeti:
+                img = pygame.transform.rotate(self.sprites.plancha, c["giro"])
+                blit_billboard(surf, cam, img, c["x"], c["y"], c["z"], 12, anchor="center")
+        elif e["fin"] == "sueño" and q:
+            k = min(1.0, max(0.0, (t - 0.3) / 2.0))
+            radio = int(760 - 620 * k)
+            velo = pygame.Surface((S.WIDTH, S.HEIGHT), pygame.SRCALPHA)
+            alfa = int(240 * min(1.0, t / 0.5))
+            velo.fill((0, 0, 0, alfa))
+            centro = (int(q[0]), int(q[1]))
+            for i in range(6, -1, -1):
+                pygame.draw.circle(velo, (0, 0, 0, int(alfa * i / 7)), centro, radio + i * 14)
+            surf.blit(velo, (0, 0))
+            if t > 1.0:
+                for i in range(3):
+                    sube = ((t - 1.0) * 0.8 + i * 0.33) % 1
+                    ui.text(surf, self.fonts, "z", (centro[0] + 20 + i * 12 + int(sube * 20), centro[1] - 30 - int(sube * 70)),
+                            18 + i * 6, (210, 210, 255), True)
+        elif e["fin"] == "tiempo":
+            k = min(1.0, max(0.0, (t - 0.6) / 0.9))
+            if k > 0:
+                gris = pygame.transform.grayscale(surf)
+                gris.set_alpha(int(255 * k))
+                surf.blit(gris, (0, 0))
 
     def _hud(self, surf):
         f, p = self.fonts, self.player
@@ -996,6 +1386,7 @@ class SustiScene(PlayScene):
         self.map_renderer.draw(surf, self, (S.WIDTH - 185, S.HEIGHT - 372, 170, 357))
         ui.text(surf, f, "M: mapa grande", (S.WIDTH - 100, S.HEIGHT - 398), 13, (230, 230, 230), anchor="midtop")
         self._draw_combo(surf)
+        self._draw_mejoras(surf)
         self._draw_cartel(surf)
         self._draw_listos(surf)
 
@@ -1009,11 +1400,22 @@ class SustiScene(PlayScene):
             ui.text(surf, f, "COMBO", (caja.x + 12, caja.y + 8), 14, (255, 214, 120), True)
             ui.text(surf, f, f"x{self.combo}", (caja.x + 12, caja.y + 24), 28, (255, 255, 255), True)
             ui.bar(surf, pygame.Rect(caja.x + 12, caja.bottom - 14, caja.w - 24, 7),
-                   max(0.0, self.combo_t) / S.COMBO_VENTANA, (255, 170, 60))
+                   max(0.0, self.combo_t) / self.ventana, (255, 170, 60))
         ui.text(surf, f, f"×{self.multiplicador:.1f}", (caja.right - 12, caja.y + 10), 22,
                 (255, 236, 160) if self.amanece > 0 else (200, 230, 255), True, "topright")
         ui.text(surf, f, "puntos" + (" (AMANECIDA)" if self.amanece > 0 else ""), (caja.right - 12, caja.y + 36),
                 12, (210, 200, 230), False, "topright")
+
+    def _draw_mejoras(self, surf):
+        tomadas = self.mejoras.tomadas
+        if not tomadas:
+            return
+        caja = pygame.Rect(S.WIDTH - 232, 126, 220, 8 + 18 * len(tomadas))
+        ui.panel(surf, caja)
+        for i, (nombre, n) in enumerate(tomadas):
+            y = caja.y + 4 + i * 18
+            ui.text(surf, self.fonts, nombre, (caja.x + 10, y), 13, (190, 230, 255), True)
+            ui.text(surf, self.fonts, f"Nv {n}", (caja.right - 10, y), 13, (255, 214, 120), True, "topright")
 
     def _draw_listos(self, surf):
         t = self.listos
@@ -1078,28 +1480,40 @@ class SustiScene(PlayScene):
     def _draw_ending_banner(self, surf):
         win, t = self.ending["win"], self.ending["t"]
         causa = self.ending.get("causa")
-        if win and t < 0.25:
-            blanco = pygame.Surface((S.WIDTH, S.HEIGHT))
-            blanco.fill((255, 255, 255))
-            blanco.set_alpha(int(255 * (1 - t / 0.25)))
-            surf.blit(blanco, (0, 0))
+        fin = self.ending["fin"]
+        if fin == "tiempo" and t < FIN_BANNER["tiempo"] + 0.2:
+            fm = self.app.fonts_menu
+            dx = int(math.sin(t * 70) * 8 * max(0.0, 1 - t / 1.4))
+            img = fm.get(170, True).render("0:00", True, (255, 80, 70))
+            r = img.get_rect(center=(S.WIDTH // 2 + dx, S.HEIGHT // 2 - 30))
+            surf.blit(fm.get(170, True).render("0:00", True, (20, 6, 8)), r.move(5, 6))
+            surf.blit(img, r)
+            ui.text(surf, fm, "¡RIIIIING!", (S.WIDTH // 2 - dx, r.top - 10), 40, (255, 230, 120), True, "midbottom")
+        t -= FIN_BANNER[fin]
+        if t < 0:
+            if win and self.ending["t"] < 0.25:
+                blanco = pygame.Surface((S.WIDTH, S.HEIGHT))
+                blanco.fill((255, 255, 255))
+                blanco.set_alpha(int(255 * (1 - self.ending["t"] / 0.25)))
+                surf.blit(blanco, (0, 0))
+            return
         a = min(1.0, t / 0.3)
         band = pygame.Surface((S.WIDTH, 190), pygame.SRCALPHA)
         band.fill((60, 40, 0, int(230 * a)) if win else (70, 10, 20, int(230 * a)) if causa == "tiempo"
                   else (40, 20, 70, int(230 * a)))
-        surf.blit(band, (0, S.HEIGHT // 2 - 95))
+        surf.blit(band, (0, BANNER_Y - 95))
         titulo, sub = FINALES[causa if not win else "meta"]
         escala = 1.0 + max(0.0, 0.3 - t) * 3
         fm = self.app.fonts_menu
         col = (255, 214, 90) if win else (255, 110, 100) if causa == "tiempo" else (200, 190, 255)
         img = fm.get(int(80 * escala), True).render(titulo, True, col)
         sombra = fm.get(int(80 * escala), True).render(titulo, True, (10, 6, 10))
-        r = img.get_rect(center=(S.WIDTH // 2, S.HEIGHT // 2 - 18))
+        r = img.get_rect(center=(S.WIDTH // 2, BANNER_Y - 18))
         surf.blit(sombra, r.move(4, 5))
         surf.blit(img, r)
         if t > 0.4:
             sub = sub.format(d=self.derrotados, m=self.meta)
-            ui.text(surf, fm, sub, (S.WIDTH // 2, S.HEIGHT // 2 + 48), 26, (240, 234, 240), False, "center")
+            ui.text(surf, fm, sub, (S.WIDTH // 2, BANNER_Y + 48), 26, (240, 234, 240), False, "center")
 
 
 def _halo(w, h, tope):
@@ -1108,6 +1522,27 @@ def _halo(w, h, tope):
         k = i / 40
         v = int(tope * (1 - k) ** 0.8)
         pygame.draw.ellipse(s, (v, v, min(255, v + 6)), (w / 2 - w / 2 * k, h / 2 - h / 2 * k, w * k, h * k))
+    return s
+
+
+def _captura_img():
+    """Pantallazo que cae en la Lluvia de capturas."""
+    s = pygame.Surface((20, 34), pygame.SRCALPHA)
+    pygame.draw.rect(s, (30, 30, 36), (0, 0, 20, 34), border_radius=4)
+    pygame.draw.rect(s, (240, 244, 250), (2, 4, 16, 26))
+    pygame.draw.rect(s, S.CHAT, (2, 4, 16, 5))
+    for y in (13, 18, 23):
+        pygame.draw.line(s, (120, 130, 150), (4, y), (15, y), 1)
+    return s
+
+
+def _sol():
+    s = pygame.Surface((520, 520), pygame.SRCALPHA)
+    for i in range(26, 0, -1):
+        k = i / 26
+        pygame.draw.circle(s, (255, int(200 + 40 * (1 - k)), int(120 + 80 * (1 - k)), int(150 * (1 - k) ** 1.5)),
+                           (260, 260), int(260 * k))
+    pygame.draw.circle(s, (255, 236, 170), (260, 260), 70)
     return s
 
 

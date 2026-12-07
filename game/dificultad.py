@@ -25,7 +25,7 @@ NIVELES = {
     },
 }
 NIVELES["susti"] = dict(NIVELES["apeligrado"], MONSTER_SPEED=74, MONSTER_DAMAGE_PER_SEC=20, TIGER_SPEED=76,
-                        PICKUP_RESPAWN=20.0, PLANCHA_PACK=8)
+                        PICKUP_RESPAWN=20.0, PLANCHA_PACK=8, PLAYER_MAX_AMMO=S.PLAYER_MAX_AMMO)
 BASE = {k: getattr(S, k) for nivel in NIVELES.values() for k in nivel}
 
 

@@ -1520,3 +1520,124 @@ def test_menu_susti_elige_meta_o_infinito():
     assert isinstance(a.scene, SustiScene) and a.scene.modo == "infinito"
     a.scene.draw(a.screen)
     a.guardado.finales = set()
+
+
+def test_cadena_reenvia_mensajes_en_abanico_y_enrosca():
+    s = _susti()
+    p = s.player
+    s._aparecer(("jefe", "cadena"))
+    cab = s.monsters[0]
+    for e in s.monsters:
+        e.x, e.y = s.world.nearest_free(p.x + 420, p.y, 20)
+    cab.est["cd"] = 0
+    s.update(1 / 60)
+    assert cab.est["modo"] == "reenvio" and cab.parpadeo
+    s.draw(app().screen)
+    for _ in range(int(S.REENVIO_AVISO * 60) + 2):
+        s.update(1 / 60)
+    assert len(s.balas) == 3
+    hp = p.hp
+    for _ in range(120):
+        s.update(1 / 60)
+        if p.hp < hp:
+            break
+    assert p.hp <= hp - S.REENVIO_DANO
+    cab.x, cab.y = s.world.nearest_free(p.x + 200, p.y, 20)
+    cab.est.update(modo=None, cd=0)
+    s.update(1 / 60)
+    assert cab.est["modo"] == "enrosque"
+    for _ in range(60):
+        s.update(1 / 60)
+    assert math.hypot(cab.x - p.x, cab.y - p.y) < S.ENROSQUE_RADIO + 60
+
+
+def test_megafono_pulso_si_te_pegas_y_eco_que_frena():
+    from game.susti import Megafono
+    s = _susti()
+    p = s.player
+    m = Megafono(*s.world.nearest_free(p.x + 100, p.y, 20))
+    m.grito_t, m.llama_t, m.pulso_t = 99, 99, 0
+    s.monsters = [m]
+    hp = p.hp
+    for _ in range(int((S.PULSO_AVISO + 0.1) * 60)):
+        s.update(1 / 60)
+    assert p.hp <= hp - S.PULSO_DANO and s.ondas
+    s.ecos.append({"x": p.x, "y": p.y, "t": 2.0})
+    s.update(1 / 60)
+    assert p.lento < 1
+
+
+def test_captura_viral_lluvia_de_capturas_y_destello():
+    from game.susti import CapturaViral
+    s = _susti()
+    p = s.player
+    c = CapturaViral(*s.world.nearest_free(p.x + 300, p.y, 30), 3)
+    c.lluvia_t, c.flash_t = 0, 0
+    s.monsters = [c]
+    s.update(1 / 60)
+    assert s.caidas and s.encandila > 0
+    s.draw(app().screen)
+    hp = p.hp
+    px, py = s.caidas[0]["x"], s.caidas[0]["y"]
+    for _ in range(int(S.LLUVIA_AVISO * 60) + 2):
+        p.x, p.y = px, py
+        s.update(1 / 60)
+    assert p.hp <= hp - S.LLUVIA_DANO
+
+
+def test_formulario_ofrece_3_mejoras_distintas_y_se_aplican():
+    from game.susti_mejoras import MEJORAS
+    s = _susti()
+    p = s.player
+    s.monsters, s.aparece_t = [], 1e9
+    _matar(s, S.FORMULARIO_CADA)
+    s._formularios(0)
+    assert s.formularios
+    fo = s.formularios[0]
+    p.x, p.y = fo["x"], fo["y"]
+    s.update(1 / 60)
+    assert s.eleccion and len(set(s.eleccion.oferta)) == 3
+    primera = set(s.eleccion.oferta)
+    reloj = s.reloj
+    s.update(1)
+    assert s.reloj == reloj                                 # el juego espera mientras eliges
+    s.draw(app().screen)
+    s.eleccion.t = 1
+    k = s.eleccion.oferta[1]
+    s.handle_event(_tecla(pygame.K_2))
+    assert not s.eleccion and s.mejoras[k] == 1 and k in MEJORAS
+    assert not primera & set(s.mejoras.ofrecer())
+
+
+def test_mejoras_doble_grapas_bond_mochila():
+    s = _susti()
+    p = s.player
+    s.mejoras.nivel.update(doble=2, grapas=1, bond=1)
+    p.ammo, p.shoot_cd = 10, 0
+    s.shoot(target=(p.x + 300, p.y))
+    assert len(s.planchas) == 3 and p.ammo == 9
+    assert all(pl.perfora == 1 for pl in s.planchas)
+    s.mejoras.aplicar("mochila", s)
+    assert S.PLAYER_MAX_AMMO == 35
+    PlayScene(app(), seed=3)
+    assert S.PLAYER_MAX_AMMO == 25                          # no se pasa al modo normal
+
+
+def test_finales_animados_de_susti_llegan_a_resultados():
+    from game.susti import FIN_DUR, SustiFinScene
+    for causa, gano in (("sueño", False), ("tiempo", False), ("meta", True)):
+        s = _susti()
+        a = app()
+        a.scene = s
+        s.monsters.append(Monster(s.player.x + 200, s.player.y, 3))
+        s._terminar(gano, causa)
+        for _ in range(int(FIN_DUR[s.ending["fin"]] * 30) // 2):
+            s.update(1 / 30)
+        s.draw(a.screen)
+        if causa == "meta":
+            assert s.confeti and s.luz > 0.5
+        for _ in range(int(FIN_DUR[s.ending["fin"]] * 30)):
+            s.update(1 / 30)
+        assert isinstance(a.scene, SustiFinScene)
+        a.scene.draw(a.screen)
+    a.guardado.record_meta = 0
