@@ -1265,6 +1265,7 @@ def _susti(modo="meta"):
     s.students, s.monsters = [], []
     s.player.x, s.player.y = s.world.nearest_free(800, 1500, 60)
     s.player.max_hp = s.player.hp = 1e6
+    s.listos = S.SUSTI_LISTOS + 1
     return s
 
 
@@ -1288,9 +1289,9 @@ def test_susti_sin_gente_y_monstruos_sin_parar():
     assert not s.students
 
 
-def test_susti_meta_jefes_por_derrotados_y_tigre_final():
+def test_susti_meta_son_150_contados_y_el_ultimo_es_el_tigre():
     s = _susti("meta")
-    assert [v for _, v in s.pendientes] == [30, 64, 105, 150]
+    assert s.bolsa == 146 and [v for _, v in s.pendientes] == [30, 64, 105]
     _matar(s, 30)
     s._horda(0.01)
     assert s.jefe == "cadena" and len(s.partes_jefe()) == S.ESLABONES
@@ -1298,16 +1299,19 @@ def test_susti_meta_jefes_por_derrotados_y_tigre_final():
         e.alive = False
     s._update_monsters(1 / 60, s.player)
     s.monsters = []
-    assert s.derrotados == 31
+    assert s.derrotados == 31 and s.quedan == 119
     s._horda(0.01)
     assert s.jefe is None and s.siguiente[0] == "megafono"
-    s.pendientes = [("tigre", 150)]
-    _matar(s, 150 - s.derrotados)
+    s.pendientes, s.por_salir = [], 0
     s._horda(0.01)
-    assert s.jefe == "tigre"
+    assert s.jefe == "tigre" and s.tigre_salio
+    s.aparece_t = 0
+    s._horda(0.01)
+    assert len(s.monsters) == 1                     # con la bolsa vacía ya no sale nadie más
     s.monsters = []
+    s.derrotados = 150
     s._horda(0.01)
-    assert s.ending and s.ending["win"] and s.resultado["derrotados"] == 150
+    assert s.ending and s.ending["win"] and s.resultado["bono"] > 0
     assert app().guardado.record_meta == s.puntos
     app().guardado.record_meta = 0
 
@@ -1315,7 +1319,108 @@ def test_susti_meta_jefes_por_derrotados_y_tigre_final():
 def test_susti_cooperativo_pide_300():
     from game.susti import SustiScene
     s = SustiScene(app(), "meta", seed=3, jugadores=2)
-    assert s.meta == 300 and s.pendientes[-1] == ("tigre", 300)
+    assert s.meta == 300 and s.bolsa == 296
+
+
+def test_susti_listos_congela_y_luego_comienza():
+    from game.susti import SustiScene
+    s = SustiScene(app(), "meta", seed=3)
+    x = s.player.x
+    s.player.ammo = 5
+    s.shoot(target=(x + 100, s.player.y))
+    for _ in range(30):
+        s.update(1 / 60)
+    assert not s.planchas and s.reloj == S.SUSTI_TIEMPO and not s.monsters
+    s.draw(app().screen)
+    for _ in range(int(S.SUSTI_LISTOS * 60) + 30):
+        s.update(1 / 60)
+    assert s.reloj < S.SUSTI_TIEMPO and s.monsters
+    s.draw(app().screen)
+
+
+def test_susti_reloj_derrotas_suman_tiempo_y_se_pierde_por_tiempo():
+    s = _susti()
+    s.reloj = 10
+    _matar(s, 3)
+    assert s.reloj == 10 + 3 * S.SUSTI_TIEMPO_KILL and s.combo == 3
+    assert abs(s.multiplicador - 1.2) < 1e-9
+    s.amanece = 1
+    assert abs(s.multiplicador - 2.4) < 1e-9
+    s.amanece = 0
+    s.combo_t = 0.01
+    s.update(1 / 30)
+    assert s.combo == 0
+    s.reloj = 0.01
+    s.update(1 / 30)
+    assert s.ending and not s.ending["win"] and s.resultado["causa"] == "tiempo"
+    s.draw(app().screen)
+    app().guardado.record_meta = 0
+
+
+def test_susti_combo_de_10_da_tiempo():
+    s = _susti()
+    s.reloj = 50
+    _matar(s, 10)
+    assert s.reloj == 50 + 10 * S.SUSTI_TIEMPO_KILL + S.COMBO_TIEMPO and s.mejor_combo == 10
+
+
+def test_viral_dorado_da_tiempo_y_puntos():
+    from game.susti import Viral
+    s = _susti()
+    s.viral_t, s.aparece_t, s.primeros = 0, 0, 0
+    s._horda(0.01)
+    v = s.monsters[-1]
+    assert isinstance(v, Viral) and v.max_hp > 3 * S.MONSTER_HP_PER_MEMBER
+    s.reloj, s.puntos = 20, 0
+    v.alive = False
+    s._update_monsters(1 / 60, s.player)
+    assert s.reloj == 20 + S.VIRAL_TIEMPO and s.puntos == S.VIRAL_PUNTOS
+    s.draw(app().screen)
+
+
+def test_captura_embiste_y_si_falla_queda_aturdida():
+    from game.susti import Embestidora
+    s = _susti()
+    p = s.player
+    e = Embestidora(*s.world.nearest_free(p.x + 250, p.y, 20), 3)
+    e.embiste_t = 0
+    s.monsters = [e]
+    s.update(1 / 60)
+    assert e.ataque and e.ataque["fase"] == "aviso" and e.parpadeo
+    s.draw(app().screen)
+    hp = p.hp
+    for _ in range(int((S.EMBISTE_AVISO + S.EMBISTE_DUR) * 60) + 5):
+        s.update(1 / 60)
+    assert p.hp <= hp - S.EMBISTE_DANO
+    e.x, e.y = p.x + 250, p.y
+    e.ataque, e.embiste_t, e.stun = None, 0, 0
+    s.update(1 / 60)
+    for _ in range(int(S.EMBISTE_AVISO * 0.7 * 60)):
+        s.update(1 / 60)
+    p.x, p.y = s.world.nearest_free(p.x, p.y + 220, 20)          # se hace a un lado
+    for _ in range(int((S.EMBISTE_AVISO * 0.3 + S.EMBISTE_DUR) * 60) + 5):
+        s.update(1 / 60)
+    assert e.stun > 0
+
+
+def test_nota_de_voz_jala_y_un_golpe_la_corta():
+    from game.susti import Atrayente
+    s = _susti()
+    p = s.player
+    v = Atrayente(*s.world.nearest_free(p.x + 250, p.y, 20), 3)
+    v.jala_t = 0
+    s.monsters = [v]
+    s.update(1 / 60)
+    for _ in range(int(S.ATRAE_AVISO * 60) + 20):
+        s.update(1 / 60)
+    assert v.ataque["fase"] == "jala"
+    d0 = math.hypot(v.x - p.x, v.y - p.y)
+    for _ in range(20):
+        s.update(1 / 60)
+    assert math.hypot(v.x - p.x, v.y - p.y) < d0 - 20
+    s.draw(app().screen)
+    v.hit(1)
+    assert v.ataque is None
 
 
 def test_susti_infinito_jefes_en_ciclo_y_sube_la_vida():

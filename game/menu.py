@@ -93,9 +93,9 @@ class TitleScene:
             return [(k, n, d, True) for k, n, d in DIFICULTADES] + [("volver", "Volver", "", True)]
         if self.pantalla == "susti":
             return [("meta", f"Meta: {S.SUSTI_META} enemigos",
-                     f"Derrota {S.SUSTI_META} monstruos; en el camino llegan los minijefes y al final, el Tigre. "
+                     f"{S.SUSTI_META} monstruos contados contra reloj; cada derrota suma tiempo. Al final, el Tigre. "
                      f"Récord: {g.record_meta} pts", True),
-                    ("infinito", "Infinito", f"Monstruos sin fin, cada vez más rápido. Récord: {g.record_susti} pts",
+                    ("infinito", "Infinito", f"Monstruos sin fin contra reloj. ¿Hasta dónde llega tu combo? Récord: {g.record_susti} pts",
                      True),
                     ("volver", "Volver", "", True)]
         if self.pantalla == "finales":

@@ -1327,7 +1327,10 @@ class PlayScene:
         sx, sy, z = m.forma if m.tiger else (1, 1, 0)
         if (sx, sy) != (1, 1):
             img = pygame.transform.scale(img, (max(1, round(img.get_width() * sx)), max(1, round(img.get_height() * sy))))
-        if m.tiger and m.avisando and int((m.salto or m.ataque)["t"] * 14) % 2:
+        if getattr(m, "viral", False):
+            img = self._dorada(img)
+        if (m.tiger and m.avisando and int((m.salto or m.ataque)["t"] * 14) % 2) or \
+                (getattr(m, "parpadeo", False) and int(self.time * 14) % 2):
             img = img.copy()
             img.fill((90, 30, 0), special_flags=pygame.BLEND_RGB_ADD)
         r = blit_billboard(surf, cam, img, m.x, m.y, z, m.height * sy)

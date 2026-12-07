@@ -24,7 +24,7 @@ NIVELES = {
         "EMBESTIDA_AVISO": 0.65, "EMBESTIDA_CD": 4.5, "RUGIDO_DANO": 16, "RUGIDO_CD": 5.5,
     },
 }
-NIVELES["susti"] = dict(NIVELES["apeligrado"], MONSTER_SPEED=64, MONSTER_DAMAGE_PER_SEC=24, TIGER_SPEED=70,
+NIVELES["susti"] = dict(NIVELES["apeligrado"], MONSTER_SPEED=74, MONSTER_DAMAGE_PER_SEC=20, TIGER_SPEED=76,
                         PICKUP_RESPAWN=20.0, PLANCHA_PACK=8)
 BASE = {k: getattr(S, k) for nivel in NIVELES.values() for k in nivel}
 
