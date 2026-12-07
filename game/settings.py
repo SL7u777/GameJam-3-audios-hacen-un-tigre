@@ -116,12 +116,19 @@ ALTAVOZ_RADIO = 140
 ENTREVISTA_TIEMPO = 5.0
 
 # --- Modo SUSTI sin piedad (siempre con las cifras de Apeligrado) ------------------
-SUSTI_META = 150             # personas desmentidas para que aparezca el Tigre final
-SUSTI_DESCANSO = 6.0
-SUSTI_APARECE_CADA = 1.0
-SUSTI_SUELTA_PLANCHAS = 0.35  # probabilidad de que un monstruo deje un paquete
+SUSTI_META = 150             # enemigos derrotados para que llegue el Tigre (×2 en cooperativo)
+SUSTI_JEFES_META = (("cadena", 0.2), ("megafono", 0.43), ("captura", 0.7))   # fracción de la meta
+SUSTI_JEFE_CADA = 35         # en Infinito, derrotados entre jefe y jefe
+SUSTI_SUBE_VIDA = 0.3        # en Infinito, tras cada Tigre todos tienen +30 % de vida
+SUSTI_CADA = (1.3, 0.4)      # segundos entre monstruo y monstruo: al empezar y a tope
+SUSTI_TOPE = (7, 18)         # monstruos a la vez: al empezar y a tope
+SUSTI_RAMPA = 180.0          # segundos hasta llegar a tope
+SUSTI_INICIO = (1150, 750)  # explanada abierta: ahí empieza Chais
+SUSTI_APARECE = (420, 700)   # distancia a Chais donde aparecen
+SUSTI_VIDA_NORMAL = 0.45     # los monstruos normales son más frágiles: vienen muchos
+SUSTI_SUELTA_PLANCHAS = 0.5  # probabilidad de que un monstruo deje un paquete
 AMANECIDA_DUR = 8.0
-AMANECIDA_LLENA = 40         # personas desmentidas para llenar la barra
+AMANECIDA_LLENA = 20         # derrotados para llenar la barra
 AMANECIDA_CADENCIA = 0.35    # el disparo espera esto × lo normal
 ESLABONES = 7
 ESLABON_HP = 70
@@ -177,5 +184,7 @@ ROJO = (220, 50, 50)
 NARANJA = (240, 140, 40)
 CIELO = (200, 224, 242)        # celeste del horizonte (y de la bruma lejana)
 CIELO_ALTO = (78, 140, 222)    # azul del cielo arriba en primera persona
+CIELO_NOCHE = (44, 40, 86)
+CIELO_NOCHE_ALTO = (6, 8, 26)
 GRANO = 0.0                    # grano de las texturas: 0 = colores planos (estilo anime), 1 = con ruido
 SOMBRA_TINTE = (1.2, 1.05, 0.5)  # las sombras oscurecen menos el azul: sombras azuladas como en el anime

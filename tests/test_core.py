@@ -1268,42 +1268,67 @@ def _susti(modo="meta"):
     return s
 
 
-def _fin_oleada(s):
-    s.cola, s.monsters = [], []
-    s._oleadas(0.01)
+def _matar(s, n):
+    for _ in range(n):
+        m = Monster(s.player.x + 300, s.player.y, 3)
+        s.monsters.append(m)
+        m.alive = False
+        s._update_monsters(1 / 60, s.player)
+        s.monsters = [x for x in s.monsters if x.alive]
 
 
-def test_susti_meta_jefes_por_desmentidos_y_tigre_final():
+def test_susti_sin_gente_y_monstruos_sin_parar():
     s = _susti("meta")
-    s.descanso = 0
-    s._oleadas(0.01)
-    assert s.oleada == 1 and s.estado == "oleada" and not s.jefe and len(s.cola) == 4
-    _fin_oleada(s)
-    assert s.estado == "descanso" and s.puntos == 100
-    s._miembros = 40
-    s.descanso = 0
-    s._oleadas(0.01)
-    assert s.jefe == "cadena" and ("jefe", "cadena") in s.cola
-    _fin_oleada(s)
-    s.pendientes, s._miembros = [("tigre", S.SUSTI_META)], S.SUSTI_META
-    s.descanso = 0
-    s._oleadas(0.01)
+    assert not s.students and not s.canchas and s.world.noche
+    for _ in range(60 * 20):
+        s.update(1 / 60)
+    normales = [m for m in s.monsters if not m.tiger]
+    assert len(normales) >= 6 and all(m.caza for m in normales)
+    assert not any(m.speech for m in normales)
+    assert not s.students
+
+
+def test_susti_meta_jefes_por_derrotados_y_tigre_final():
+    s = _susti("meta")
+    assert [v for _, v in s.pendientes] == [30, 64, 105, 150]
+    _matar(s, 30)
+    s._horda(0.01)
+    assert s.jefe == "cadena" and len(s.partes_jefe()) == S.ESLABONES
+    for e in s.partes_jefe():
+        e.alive = False
+    s._update_monsters(1 / 60, s.player)
+    s.monsters = []
+    assert s.derrotados == 31
+    s._horda(0.01)
+    assert s.jefe is None and s.siguiente[0] == "megafono"
+    s.pendientes = [("tigre", 150)]
+    _matar(s, 150 - s.derrotados)
+    s._horda(0.01)
     assert s.jefe == "tigre"
-    _fin_oleada(s)
-    assert s.ending and s.ending["win"] and s.resultado["gano"]
+    s.monsters = []
+    s._horda(0.01)
+    assert s.ending and s.ending["win"] and s.resultado["derrotados"] == 150
     assert app().guardado.record_meta == s.puntos
     app().guardado.record_meta = 0
 
 
-def test_susti_infinito_jefes_cada_tres_y_sube_la_vida():
+def test_susti_cooperativo_pide_300():
+    from game.susti import SustiScene
+    s = SustiScene(app(), "meta", seed=3, jugadores=2)
+    assert s.meta == 300 and s.pendientes[-1] == ("tigre", 300)
+
+
+def test_susti_infinito_jefes_en_ciclo_y_sube_la_vida():
     s = _susti("infinito")
-    jefes = []
-    for n in range(1, 12):
-        s.oleada = n - 1
-        s._empezar_oleada()
-        jefes.append(s.jefe)
-    assert jefes[2:4] == ["cadena", None] and jefes[5] == "megafono" and jefes[8] == "captura"
-    assert jefes[9] == "tigre" and s.mult == 1.35
+    vistos = []
+    for _ in range(5):
+        _matar(s, s.siguiente[1] - s.derrotados)
+        s._horda(0.01)
+        vistos.append(s.jefe)
+        s.monsters = []
+        s._horda(0.01)
+    assert vistos == ["cadena", "megafono", "captura", "tigre", "cadena"]
+    assert s.mult == 1 + S.SUSTI_SUBE_VIDA
     s._terminar(False)
     assert not s.resultado["gano"] and app().guardado.record_susti == s.puntos
     app().guardado.record_susti = 0
@@ -1324,21 +1349,22 @@ def test_cadena_solo_le_duele_la_cabeza():
     assert math.hypot(cadena[2].x - cadena[1].x, cadena[2].y - cadena[1].y) <= 31
 
 
-def test_megafono_grita_en_cono_y_convierte():
+def test_megafono_grita_en_cono():
     s = _susti()
     p = s.player
     from game.susti import Megafono
     m = Megafono(p.x - 250, p.y)
     m.grito_t, m.llama_t = 0.0, 99
     m.mira = (1, 0)
-    st = Student(p.x - 100, p.y, 0, s.rnd)
-    lejos = Student(p.x - 250, p.y - 200, 1, s.rnd)
-    s.students, s.monsters = [st, lejos], [m]
-    assert m.en_cono(p.x, p.y) and not m.en_cono(lejos.x, lejos.y)
+    s.monsters = [m]
+    assert m.en_cono(p.x, p.y) and not m.en_cono(p.x - 250, p.y - 200)
     hp = p.hp
+    for _ in range(10):
+        s.update(1 / 60)
+    assert m.speech
     for _ in range(int((S.MEGAFONO_AVISO + 0.3) * 60)):
         s.update(1 / 60)
-    assert p.hp == hp - S.MEGAFONO_DANO and st.state == BELIEVER and lejos.state != BELIEVER
+    assert p.hp == hp - S.MEGAFONO_DANO
 
 
 def test_captura_viral_se_divide_hasta_nivel_uno():
@@ -1349,10 +1375,17 @@ def test_captura_viral_se_divide_hasta_nivel_uno():
     s._monster_defeated(c)
     hijas = [m for m in s.monsters if m is not c]
     assert len(hijas) == 2 and all(h.nivel == 2 and h.hp == S.CAPTURA_VIRAL_HP[2] for h in hijas)
-    nieta = CapturaViral(800, 1200, 1)
-    s.monsters = [nieta]
-    s._monster_defeated(nieta)
-    assert s.monsters == [nieta]
+    for h in hijas:
+        h.alive = False
+    s._monster_defeated(hijas[0])
+    assert s.derrotados == 0
+    nietas = s.monsters[3:]
+    for x in s.monsters:
+        x.alive = False
+    for x in nietas:
+        s._monster_defeated(x)
+    s._monster_defeated(hijas[1])
+    assert s.derrotados == 1
 
 
 def test_amanecida_con_q_planchas_infinitas_que_atraviesan():

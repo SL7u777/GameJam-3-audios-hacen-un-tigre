@@ -159,14 +159,24 @@ CANCIONES = {
                       "E6/2 D6/2 C6/2 B5/2 A5/4 E6/4 | F6/2 E6/2 D6/2 C6/2 A5/4 C6/4 |"
                       "D6/4 F6/4 E6/2 D6/2 B5/2 G#5/2 | A5/4 C#6/4 E6/8",
            "bajo": "ostinato", "armonia": "arp8", "bateria": "march"},
+
+    # ---------------- 9. Modo SUSTI (frenético) -------------------------------------------
+    "9a": {"titulo": "Sin piedad", "bpm": 192, "duty": 0.25,
+           "acordes": ["Dm", "Bb", "C", "A", "Dm", "Bb", "Gm A", "Dm"],
+           "melodia": "D6/1 D6/1 r/2 A5/2 D6/2 F6/2 E6/2 D6/2 C6/2 | Bb5/2 D6/2 F6/2 Bb6/4 A6/2 F6/2 D6/2 |"
+                      "C6/2 E6/2 G6/2 C7/2 Bb6/2 G6/2 E6/2 C6/2 | A5/2 C#6/2 E6/2 A6/2 G6/2 E6/2 C#6/4 |"
+                      "D6/1 D6/1 F6/2 A6/2 D7/4 C7/2 A6/4 | Bb6/2 A6/2 F6/2 D6/2 F6/2 A6/2 Bb6/4 |"
+                      "G6/2 Bb6/2 D7/2 Bb6/2 A6/2 C#7/2 E7/2 C#7/2 | D7/4 A6/2 F6/2 D6/4 r/4",
+           "bajo": "gallop", "armonia": "arp16", "bateria": "boss"},
 }
 
 MOMENTOS = {
     "1": "Campus alegre (fase 1)", "2": "Groove misterioso (fase 2)", "3": "Rumor tenso (fase 3)",
     "4": "El Tigre (jefe)", "5": "Hey Fit dorado",
     "6": "Aula R-205 (tutorial)", "7": "Comedor (almuerzo)", "8": "Despacho del rector (final)",
+    "9": "Modo SUSTI",
 }
 
 # canción que usa el juego en cada momento (se cambia cuando el equipo escoja)
 ELEGIDAS = {"fase1": "1b", "fase2": "2b", "tigre": "4a", "dorado": "5a", "apuro": "4a",
-            "aula": "6a", "rectorado": "8b"}
+            "aula": "6a", "rectorado": "8b", "susti": "9a", "susti_jefe": "4c"}

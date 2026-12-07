@@ -128,6 +128,31 @@ def _nubes(img, rng):
         img[cols % ancho, y0:y1] = trozo
 
 
+def _estrellas(img, rng):
+    """Cielo nocturno: estrellas y una luna."""
+    ancho, filas = img.shape[0], img.shape[1]
+    for _ in range(900):
+        x, y = int(rng.uniform(0, ancho)), int(rng.uniform(0, filas - 30))
+        v = rng.uniform(150, 255)
+        img[x, y] = (v, v, min(255, v + 20))
+    cx, cy, r = int(ancho * 0.18), filas - 220, 26
+    X = np.arange(cx - r, cx + r + 1)[:, None]
+    Y = np.arange(cy - r, cy + r + 1)[None, :]
+    luna = (X - cx) ** 2 + (Y - cy) ** 2 <= r * r
+    sombra = (X - cx - 10) ** 2 + (Y - cy + 6) ** 2 <= r * r
+    trozo = img[cx - r:cx + r + 1, cy - r:cy + r + 1]
+    trozo[luna & ~sombra] = (250, 244, 210)
+    img[cx - r:cx + r + 1, cy - r:cy + r + 1] = trozo
+
+
+def _luces_ciudad(img, ciudad, alto, rng):
+    """Ventanitas encendidas en la ciudad lejana."""
+    for x in np.nonzero(ciudad > 2)[0][::3]:
+        if rng.random() < 0.35:
+            y = img.shape[1] - 1 - int(rng.uniform(1, ciudad[x] - 1))
+            img[x, y] = (255, 220, 130)
+
+
 # ----------------------------------------------------------------------------
 # Suelo
 # ----------------------------------------------------------------------------
@@ -150,6 +175,7 @@ class Suelo:
         self.tw, self.th = base.get_size()
         self.plano = pygame.surfarray.array2d(base).ravel()
         self._fp = None
+        self.noche = getattr(world, "noche", False)
         w2, h2 = cam.w // 2, cam.h // 2
         self.chica = pygame.Surface((w2, h2), 0, base)
         xs = ((np.arange(w2) * 2 + 1 - cam.cx) / cam.focal).astype(np.float32)
@@ -188,13 +214,14 @@ class Suelo:
         base = int(cam.h * S.HORIZONTE / 2)
         u = np.arange(h2 + 1)[::-1]
         t = np.clip(1 - u / max(1, base), 0, 1)[:, None]
-        cielo = (1 - t) * np.array(S.CIELO_ALTO) + t * np.array(S.CIELO)
+        alto, horiz = (S.CIELO_NOCHE_ALTO, S.CIELO_NOCHE) if self.noche else (S.CIELO_ALTO, S.CIELO)
+        cielo = (1 - t) * np.array(alto) + t * np.array(horiz)
         self._ang = np.arctan(sx / cam.focal)
         self._pano = self._panorama(cielo)
-        bruma = self.chica.map_rgb(S.CIELO)
+        bruma = self.chica.map_rgb(horiz)
         franja = pygame.Surface((cam.w, 90), pygame.SRCALPHA)
         for i in range(90):
-            franja.fill((*S.CIELO, int(200 * (1 - i / 90) ** 1.6)), (0, i, cam.w, 1))
+            franja.fill((*horiz, int(200 * (1 - i / 90) ** 1.6)), (0, i, cam.w, 1))
         self._fp = (cam.focal, adelante, costado, bruma, franja)
 
     def _panorama(self, cielo, ancho=4096):
@@ -227,10 +254,16 @@ class Suelo:
         img = np.repeat(cielo[None].astype(np.float32), ancho, axis=0)
         alto = filas - 1 - np.arange(filas)
         pie = np.clip((alto + 1) / 9, 0, 1)[None, :, None]
-        for capa, color, k in ((lejos, (128, 150, 204), 0.7), (medio, (156, 142, 150), 0.8), (ciudad, (152, 166, 196), 0.75)):
+        colores = ((24, 26, 52), (30, 28, 48), (36, 38, 62)) if self.noche else             ((128, 150, 204), (156, 142, 150), (152, 166, 196))
+        if self.noche:
+            _estrellas(img, rng)
+        for capa, color, k in zip((lejos, medio, ciudad), colores, (0.7, 0.8, 0.75)):
             m = (alto[None, :] < capa[:, None])[..., None] * pie * k
             img = img * (1 - m) + np.array(color, np.float32) * m
-        _nubes(img, rng)
+        if self.noche:
+            _luces_ciudad(img, ciudad, alto, rng)
+        else:
+            _nubes(img, rng)
         return self._mapear(np.clip(img, 0, 255))
 
     def _mapear(self, img):

@@ -92,10 +92,11 @@ class TitleScene:
         if self.pantalla == "dificultad":
             return [(k, n, d, True) for k, n, d in DIFICULTADES] + [("volver", "Volver", "", True)]
         if self.pantalla == "susti":
-            return [("meta", f"Meta: {S.SUSTI_META} desmentidos",
-                     f"Desmiente a {S.SUSTI_META} personas entre oleadas y minijefes, y vence al Tigre. "
+            return [("meta", f"Meta: {S.SUSTI_META} enemigos",
+                     f"Derrota {S.SUSTI_META} monstruos; en el camino llegan los minijefes y al final, el Tigre. "
                      f"Récord: {g.record_meta} pts", True),
-                    ("infinito", "Infinito", f"Oleadas sin fin, cada vez más duras. Récord: {g.record_susti} pts", True),
+                    ("infinito", "Infinito", f"Monstruos sin fin, cada vez más rápido. Récord: {g.record_susti} pts",
+                     True),
                     ("volver", "Volver", "", True)]
         if self.pantalla == "finales":
             return [(k, n if k in g.finales else "???", d, k in g.finales) for k, n, d in FINALES] + \
