@@ -1289,7 +1289,7 @@ def _susti(modo="meta"):
     s.students, s.monsters = [], []
     s.player.x, s.player.y = s.world.nearest_free(800, 1500, 60)
     s.player.max_hp = s.player.hp = 1e6
-    s.listos = S.SUSTI_LISTOS + 1
+    s.listos, s.guia = S.SUSTI_LISTOS + 1, 0.0
     return s
 
 
@@ -1350,6 +1350,13 @@ def test_susti_cooperativo_pide_300():
 def test_susti_listos_congela_y_luego_comienza():
     from game.susti import SustiScene
     s = SustiScene(app(), "meta", seed=3)
+    assert s.guia > 0
+    for _ in range(20):
+        s.update(1 / 60)
+    s.draw(app().screen)
+    assert s.guia > 0 and s.listos == 0                   # la guía va primero
+    s.handle_event(_tecla(pygame.K_x))                    # cualquier tecla la salta
+    assert s.guia == 0
     x = s.player.x
     s.player.ammo = 5
     s.shoot(target=(x + 100, s.player.y))
@@ -1935,3 +1942,20 @@ def test_el_rumor_ya_no_pone_un_tigre_fijo_en_la_puerta():
     play.player.sources = {"ENFEN", "SENAMHI", "INDECI"}
     play.rumor.update(0.1, 0.3, play.students, play.monsters, play.player, play.world)
     assert not any(m.tiger for m in play.monsters)
+
+
+def test_globos_no_forman_torres():
+    play = _empty_play()
+    p = play.player
+    p.x, p.y = play.world.nearest_free(800, 1500, 60)
+    m = Monster(p.x + 60, p.y, 6)
+    m.alive = False
+    play.monsters.append(m)
+    play._update_monsters(1 / 60, p)
+    libres = [st for st in play.students if st.speech]
+    assert len(libres) == 1                               # de 6 liberados sólo grita uno
+    surf = pygame.Surface((S.WIDTH, S.HEIGHT))
+    ocupados = []
+    from game import ui
+    dibujados = [ui.bubble(surf, play.fonts, "¡Era fake!", 400, 400, "curado", ocupados=ocupados) for _ in range(10)]
+    assert sum(1 for b in dibujados if b) <= 2            # en el mismo punto: como mucho 2, nunca una torre

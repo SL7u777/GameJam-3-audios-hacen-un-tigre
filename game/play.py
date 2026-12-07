@@ -1038,6 +1038,8 @@ class PlayScene:
                 x, y = m.x, m.y
             s = Student(x, y, self.rnd.randrange(S.VARIANTES_ESTUDIANTE), self.rnd)
             s.cure()
+            if i >= (2 if m.tiger else 1):          # sólo uno (o dos) gritan al liberarse: si no, se amontonan
+                s.speech = None
             self.students.append(s)
         quedan = sum(t.alive for t in m.grupo["tigres"]) if m.grupo else 0
         if quedan:
@@ -1714,7 +1716,8 @@ class PlayScene:
             if pr and cam.on_screen(pr[0], pr[1], 0):
                 visibles.append((pr, e))
         ocupados = []
-        for pr, e in sorted(visibles, key=lambda v: -v[0][1]):
+        prioridad = lambda v: (0 if v[1] is p else 1 if isinstance(v[1], Monster) else 2, -v[0][1])
+        for pr, e in sorted(visibles, key=prioridad):
             ui.bubble(surf, self.fonts, e.speech[0], pr[0], pr[1], e.speech[1], ocupados=ocupados)
 
     def _draw_goal_marker(self, surf):

@@ -491,6 +491,7 @@ class SustiScene(PlayScene):
         self.reloj, self.mas_tiempo = float(S.SUSTI_TIEMPO), None
         self.combo, self.combo_t, self.mejor_combo = 0, 0.0, 0
         self.listos, self.viral_t, self.tigre_salio = 0.0, S.VIRAL_CADA * 0.6, False
+        self.guia = S.SUSTI_GUIA
         if modo == "meta":
             self.bolsa = self.por_salir = self.meta - len(S.SUSTI_JEFES_META) - 1
             self.pendientes = [(k, round(f * self.meta)) for k, f in S.SUSTI_JEFES_META]
@@ -575,6 +576,9 @@ class SustiScene(PlayScene):
 
     # --- entrada -------------------------------------------------------------------
     def handle_event(self, ev):
+        if self.guia > 0 and ev.type in (pygame.KEYDOWN, pygame.MOUSEBUTTONDOWN):
+            self.guia = 0.0
+            return
         if self.eleccion:
             k = self.eleccion.handle_event(ev)
             if k:
@@ -706,6 +710,11 @@ class SustiScene(PlayScene):
             return
         if self.hitstop > 0:
             self.hitstop -= dt
+            self.update_camera(dt)
+            return
+        if self.guia > 0:
+            self.guia -= dt
+            self._elegir_musica(0.0)
             self.update_camera(dt)
             return
         antes = self.listos
@@ -1431,7 +1440,10 @@ class SustiScene(PlayScene):
         self._draw_combo(surf)
         self._draw_mejoras(surf)
         self._draw_cartel(surf)
-        self._draw_listos(surf)
+        if self.guia > 0:
+            self._draw_guia(surf)
+        else:
+            self._draw_listos(surf)
 
     def _draw_combo(self, surf):
         if self.combo < 2 and self.amanece <= 0:
@@ -1459,6 +1471,63 @@ class SustiScene(PlayScene):
             y = caja.y + 4 + i * 17
             ui.text(surf, self.fonts, nombre, (caja.x + 10, y), 13, (190, 230, 255), True)
             ui.text(surf, self.fonts, f"Nv {n}", (caja.right - 10, y), 13, (255, 214, 120), True, "topright")
+
+    def _draw_guia(self, surf):
+        """Lo nuevo de SUSTI en 3 cartas que aparecen al toque; cualquier tecla empieza ya."""
+        f, t = self.app.fonts_menu, S.SUSTI_GUIA - self.guia
+        a = min(1.0, self.guia / 0.3, t / 0.15)
+        velo = pygame.Surface((S.WIDTH, S.HEIGHT), pygame.SRCALPHA)
+        velo.fill((8, 6, 20, int(160 * a)))
+        surf.blit(velo, (0, 0))
+        cartas = [("Q", "AMANECIDA", "Llénala derrotando monstruos: planchas sin límite, disparo rápido y puntos x2."),
+                  ("cada 25", "FORMULARIO", "Aparece una hoja celeste: tómala y elige una mejora entre 3.")]
+        if S.ESQUIVE:
+            cartas.append(("SHIFT", "VOLTERETA", "Rueda para esquivar: un instante eres intocable."))
+        w, gap = 300, 30
+        x0 = S.WIDTH // 2 - (len(cartas) * w + (len(cartas) - 1) * gap) // 2
+        titulo = f.get(30, True).render("Lo nuevo de esta amanecida", True, (255, 236, 160))
+        titulo.set_alpha(int(255 * a))
+        surf.blit(titulo, titulo.get_rect(midtop=(S.WIDTH // 2, 180)))
+        for i, (tecla, nombre, desc) in enumerate(cartas):
+            k = min(1.0, max(0.0, (t - 0.1 - 0.15 * i) / 0.25))
+            if k <= 0:
+                continue
+            caja = pygame.Rect(x0 + i * (w + gap), 236 + int(40 * (1 - k) ** 2), w, 230)
+            capa = pygame.Surface(caja.size, pygame.SRCALPHA)
+            ui.panel(capa, capa.get_rect(), color=(24, 20, 48), alpha=240, border=(150, 130, 220), radius=14)
+            self._icono_guia(capa, i, (w // 2, 58), t)
+            ui.text(capa, f, tecla, (w - 14, 12), 16, (255, 214, 120), True, "topright")
+            ui.text(capa, f, nombre, (w // 2, 104), 26, (255, 255, 255), True, "midtop")
+            y = 144
+            for ln in ui.wrap(desc, f.get(18), w - 36):
+                ui.text(capa, f, ln, (w // 2, y), 18, (226, 222, 240), False, "midtop")
+                y += 24
+            capa.set_alpha(int(255 * min(a, k)))
+            surf.blit(capa, caja)
+        pie = f.get(18).render("Cualquier tecla: empezar ya", True, (210, 204, 230))
+        pie.set_alpha(int(255 * a))
+        surf.blit(pie, pie.get_rect(midtop=(S.WIDTH // 2, 486)))
+
+    def _icono_guia(self, surf, i, c, t):
+        if i == 0:
+            for j in range(8):
+                ang = t * 1.5 + j * math.tau / 8
+                pygame.draw.line(surf, (255, 200, 110), (c[0] + math.cos(ang) * 30, c[1] + math.sin(ang) * 30),
+                                 (c[0] + math.cos(ang) * 42, c[1] + math.sin(ang) * 42), 4)
+            pygame.draw.circle(surf, (255, 196, 90), c, 24)
+            pygame.draw.circle(surf, (255, 236, 170), c, 14)
+        elif i == 1:
+            pygame.draw.circle(surf, (60, 110, 150), c, 40)
+            hoja = pygame.transform.scale(self._hoja, (52, 64))
+            surf.blit(hoja, hoja.get_rect(center=(c[0], c[1] + int(math.sin(t * 4) * 4))))
+        else:
+            chais = a_alto(self.sprites.chais["frente"][0], 74)
+            for j in (2, 1):
+                fantasma = chais.copy()
+                fantasma.fill((120, 180, 255), special_flags=pygame.BLEND_RGB_MULT)
+                fantasma.set_alpha(60 + 40 * (2 - j))
+                surf.blit(fantasma, fantasma.get_rect(center=(c[0] - 22 * j, c[1] + 6)))
+            surf.blit(chais, chais.get_rect(center=(c[0] + 10, c[1] + 6)))
 
     def _draw_listos(self, surf):
         t = self.listos
