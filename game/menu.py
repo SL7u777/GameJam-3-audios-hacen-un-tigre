@@ -15,9 +15,9 @@ from .sprites import a_alto, caminando
 from .world import World, point_on_route, route_length
 
 DIFICULTADES = [
-    ("pacifista", "Pacifista", "Menos creyentes, el Tigre va lento y las recargas dan más planchas."),
+    ("pacifista", "Pacifista", "Menos rumor y menos daño; el Tigre es lento, sólo salta y da zarpazos."),
     ("regular", "Regular", "El día normal en la UNI. Recomendado para la primera vez."),
-    ("apeligrado", "Apeligrado", "Más rumor, más daño y el Tigre con todo su repertorio."),
+    ("apeligrado", "Apeligrado", "Más rumor, más daño y un Tigre que ataca sin descanso."),
 ]
 PRINCIPAL = [
     ("ciclo", "Salvar el ciclo", "Consigue las 3 fuentes oficiales y llévaselas al rector antes de las 3:00 pm."),
@@ -162,7 +162,7 @@ class TitleScene:
                 self.aviso = ("¡Pronto! El modo SUSTI está en camino.", 2.6)
             elif clave == "tutorial":
                 self.app.audio.play("blip")
-                self.app.change(TutorialScene(self.app))
+                self.app.change(TutorialScene(self.app, desde_menu=True))
             elif clave in ("finales", "opciones"):
                 self.ir(clave)
             else:

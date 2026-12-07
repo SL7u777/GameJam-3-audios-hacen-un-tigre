@@ -1,0 +1,35 @@
+"""Pacifista / Regular / Apeligrado: al empezar la partida se reemplazan las cifras de settings."""
+from . import settings as S
+
+NIVELES = {
+    "pacifista": {
+        "SEED_INTERVAL": (30.0, 22.0, 16.0), "PRIMER_AUDIO": 12.0, "HUDDLE_TIME": 1.8,
+        "INFECT_BASE": 0.09, "VIRAL_MULT": (1.0, 1.15, 1.3),
+        "PROB_VOZ": (0.0, 0.05, 0.10), "PROB_CAPTURA": (0.0, 0.10, 0.20),
+        "MONSTER_SPEED": 38, "MONSTER_DAMAGE_PER_SEC": 10,
+        "PLAYER_START_AMMO": 18, "PLANCHA_PACK": 10, "HEYFIT_HEAL": 45,
+        "TIGER_HP": 280, "TIGER_SPEED": 46, "TIGRE_GOLPE": 12, "TIGRE_SALTO_CD": 3.2,
+        "TIGRE_ATAQUES": ("zarpazo",), "TIGRE_PAUSA": 2.0, "ZARPAZO_DANO": 12, "ZARPAZO_AVISO": 0.5,
+        "TIGRE_SE_DIVIDE": False,
+    },
+    "regular": {},
+    "apeligrado": {
+        "SEED_INTERVAL": (18.0, 13.0, 9.0), "PRIMER_AUDIO": 2.0, "HUDDLE_TIME": 1.0,
+        "INFECT_BASE": 0.14, "VIRAL_MULT": (1.1, 1.35, 1.65),
+        "PROB_VOZ": (0.05, 0.15, 0.25), "PROB_CAPTURA": (0.10, 0.25, 0.35),
+        "MONSTER_SPEED": 52, "MONSTER_DAMAGE_PER_SEC": 20, "MONSTER_HP_PER_MEMBER": 34,
+        "PLAYER_START_AMMO": 12, "PLANCHA_PACK": 7, "HEYFIT_HEAL": 30, "PICKUP_RESPAWN": 30.0,
+        "TIGER_HP": 440, "TIGER_SPEED": 62, "TIGRE_GOLPE": 25, "TIGRE_SALTO_CD": 1.9,
+        "TIGRE_PAUSA": 0.9, "ZARPAZO_DANO": 22, "ZARPAZO_AVISO": 0.33, "EMBESTIDA_DANO": 30,
+        "EMBESTIDA_AVISO": 0.65, "EMBESTIDA_CD": 4.5, "RUGIDO_DANO": 16, "RUGIDO_CD": 5.5,
+    },
+}
+BASE = {k: getattr(S, k) for nivel in NIVELES.values() for k in nivel}
+
+
+def aplicar(nivel):
+    for k, v in BASE.items():
+        setattr(S, k, v)
+    for k, v in NIVELES.get(nivel, {}).items():
+        setattr(S, k, v)
+    S.DIFICULTAD = nivel if nivel in NIVELES else "regular"

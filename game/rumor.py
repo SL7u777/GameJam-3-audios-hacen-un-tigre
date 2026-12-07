@@ -17,7 +17,7 @@ from .entities import BELIEVER, NEUTRAL, Monster
 class RumorSystem:
     def __init__(self, rnd=None):
         self.rnd = rnd or random.Random()
-        self.seed_t = 4.0
+        self.seed_t = S.PRIMER_AUDIO
         self.infect_t = 0.0
         self.seek_t = 0.0
         self.tiger_spawned = False

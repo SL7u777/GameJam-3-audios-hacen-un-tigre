@@ -1136,3 +1136,118 @@ def test_penal_bryan_ataja_solo_si_adivina_lado_y_altura():
         assert (t["res"] == "atajada") == (t["adivina"] == -1 and not t["salta"])
         res.add(t["res"])
     assert res == {"gol", "atajada"}
+
+
+def test_como_se_juega_desde_el_menu_vuelve_al_menu():
+    from game.menu import TitleScene
+    from game.scenes import TutorialScene
+    a = app()
+    t = TutorialScene(a, desde_menu=True)
+    t.draw(a.screen)
+    t.handle_event(_tecla(pygame.K_RETURN))
+    assert isinstance(a.scene, TitleScene)
+    TutorialScene(a).handle_event(_tecla(pygame.K_RETURN))
+    assert isinstance(a.scene, PlayScene)
+
+
+def test_dificultades_cambian_el_juego_y_se_restauran():
+    from game.dificultad import BASE
+    a = app()
+    base = (BASE["SEED_INTERVAL"], BASE["TIGER_HP"], BASE["MONSTER_DAMAGE_PER_SEC"])
+    try:
+        a.dificultad = "pacifista"
+        PlayScene(a, seed=1)
+        assert S.SEED_INTERVAL[0] > base[0][0] and S.TIGER_HP < base[1] and not S.TIGRE_SE_DIVIDE
+        assert S.TIGRE_ATAQUES == ("zarpazo",)
+        a.dificultad = "apeligrado"
+        play = PlayScene(a, seed=1)
+        assert S.SEED_INTERVAL[2] < base[0][2] and S.MONSTER_DAMAGE_PER_SEC > base[2] and S.TIGRE_SE_DIVIDE
+        assert play.player.ammo == S.PLAYER_START_AMMO < 15
+    finally:
+        a.dificultad = "regular"
+        PlayScene(a, seed=1)
+    assert (S.SEED_INTERVAL, S.TIGER_HP, S.MONSTER_DAMAGE_PER_SEC) == base
+
+
+def _tigre_listo(play, dx, dy, mira=(1.0, 0.0), **kw):
+    p = play.player
+    p.x, p.y = play.world.nearest_free(800, 1500, 60)
+    t = Monster(p.x - dx, p.y - dy, 6, tiger=True, **kw)
+    t.mira, t.pausa = mira, 0.0
+    play.monsters.append(t)
+    return t
+
+
+def test_zarpazo_pega_de_frente_y_no_por_detras():
+    play = _empty_play()
+    t = _tigre_listo(play, 90, 0)
+    play.update(1 / 60)
+    assert t.ataque and t.ataque["tipo"] == "zarpazo"
+    play.draw(app().screen)
+    for _ in range(int(S.ZARPAZO_AVISO * 60) + 2):
+        play.update(1 / 60)
+    assert play.player.hp == S.PLAYER_MAX_HP - S.ZARPAZO_DANO
+    play2 = _empty_play()
+    t2 = _tigre_listo(play2, 90, 0)
+    play2.update(1 / 60)
+    play2.player.x -= 190                                 # se pasa por detrás durante el aviso
+    for _ in range(int(S.ZARPAZO_AVISO * 60) + 2):
+        t2.mira = (1.0, 0.0)
+        play2.update(1 / 60)
+    assert play2.player.hp == S.PLAYER_MAX_HP
+
+
+def test_embestida_contra_la_pared_lo_aturde():
+    from game.entities import Player
+    w = World(app().fonts)
+    x, y = w.nearest_free(800, 1500, 60)
+    tg = Monster(x, y, 6, tiger=True)
+    tg.pausa, tg.cds["zarpazo"], tg.cds["rugido"] = 0.0, 99, 99
+    largo = 0
+    while not w.blocked(x + largo, y, 10):
+        largo += 10
+    p = Player(x + min(largo - 40, 300), y)
+    tg.update(1 / 60, w, p)
+    assert tg.ataque and tg.ataque["tipo"] == "embestida"
+    for i in range(200):
+        if i == int(S.EMBESTIDA_AVISO * 0.8 * 60):
+            p.x, p.y = x, y + 300                         # Chais se quita de la línea ya fijada
+        tg.update(1 / 60, w, p)
+        if tg.stun > 0:
+            break
+    assert tg.stun > 1.0 and any(g[0] == "choque" for g in tg.golpes)
+
+
+def test_rugido_es_un_anillo_que_pega_una_vez():
+    play = _empty_play()
+    t = _tigre_listo(play, 160, 0)
+    t.cds["zarpazo"] = 99
+    for _ in range(int((S.RUGIDO_AVISO + 0.7) * 60)):
+        t.cds["embestida"] = 99
+        play.update(1 / 60)
+    p = play.player
+    assert p.hp == S.PLAYER_MAX_HP - S.RUGIDO_DANO
+    assert math.hypot(p.x - t.x, p.y - t.y) > 200
+
+
+def test_tigre_se_divide_a_media_vida_y_se_vuelve_a_juntar():
+    play = _empty_play()
+    p = play.player
+    p.x, p.y = play.world.nearest_free(800, 1500, 60)
+    p.max_hp = p.hp = 1e6
+    t = Monster(p.x, p.y - 1100, 6, tiger=True)
+    play.monsters.append(t)
+    t.hit(S.TIGER_HP / 2 + 10)
+    play.update(1 / 60)
+    med = [m for m in play.monsters if m.tiger]
+    assert sorted(m.mediano for m in med) == ["embestida", "rugido", "zarpazo"]
+    assert abs(sum(m.hp for m in med) - (S.TIGER_HP / 2 - 10)) < 1e-6
+    play.draw(app().screen)
+    med[0].hit(med[0].hp + 1)
+    for _ in range(int((S.TIGRE_DIVIDIDO + 5) * 30)):
+        play.update(1 / 30)
+    tig = [m for m in play.monsters if m.tiger]
+    assert len(tig) == 1 and not tig[0].mediano and tig[0].dividido
+    assert abs(tig[0].hp - sum(m.hp for m in med[1:])) < 1e-6
+    tig[0].hit(1)
+    assert not tig[0].dividir                             # no se vuelve a partir

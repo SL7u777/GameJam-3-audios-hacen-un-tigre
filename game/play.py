@@ -6,6 +6,7 @@ from types import SimpleNamespace
 import pygame
 
 from . import content as C
+from . import dificultad
 from . import settings as S
 from . import transiciones as TR
 from . import ui
@@ -32,6 +33,7 @@ APURO = 150 / 180            # 2:30 pm: suena la versión rápida
 class PlayScene:
     def __init__(self, app, seed=None, en_aula=False):
         self.app = app
+        dificultad.aplicar(getattr(app, "dificultad", "regular"))
         self.fonts, self.sprites, self.audio = app.fonts, app.sprites, app.audio
         self.rnd = random.Random(seed)
         self.world = World(self.fonts)
@@ -750,6 +752,7 @@ class PlayScene:
 
     def _update_monsters(self, dt, obj):
         p = self.player
+        self._tigres_medianos(dt)
         for m in self.monsters:
             if not m.alive:
                 self._monster_defeated(m)
@@ -758,6 +761,9 @@ class PlayScene:
             if m.rugido:
                 m.rugido = False
                 self.audio.play("tiger")
+            for tipo, dato in m.golpes:
+                self._golpe_tigre(m, tipo, dato)
+            m.golpes.clear()
             d, eje = (1e9, None) if self.dentro else m.contacto(p.x, p.y)
             toca = d < m.alcance(p.radius)
             if toca and p.dorado > 0 and not p.riding:
@@ -781,12 +787,109 @@ class PlayScene:
                                (255, 200, 150))
             elif m.reached:
                 m.alive = False
-                self.meter += self.misiones.absorber(2 if m.tiger else 1)
+                self.meter += self.misiones.absorber(2 if m.tiger and not m.mediano else 1)
                 self.shake = 0.6
                 self.audio.play("gong")
                 who = "¡EL TIGRE" if m.tiger else "¡Un monstruo"
                 self.toast(f"{who} le contó el rumor al rector! ({min(self.meter, 3)}/3)", 4, (255, 120, 120))
         self.monsters = [m for m in self.monsters if m.alive]
+        self._ondas_rugido()
+
+    def _empujar(self, ux, uy, dist):
+        p = self.player
+        for _ in range(max(1, int(dist // 8))):
+            p.x, p.y = self.world.move(p.x, p.y, ux * 8, uy * 8, p.radius)
+
+    def _golpe_tigre(self, m, tipo, dato):
+        """Efecto de los ataques del Tigre sobre Chais (zarpazo, embestida, choque contra pared, rugido)."""
+        p = self.player
+        if tipo == "rugido":
+            self.effects.append({"type": "rugido", "x": dato[0], "y": dato[1], "t": 0.0, "pego": False})
+            self.shake = max(self.shake, 0.35)
+            return
+        if tipo == "choque":
+            self.shake = max(self.shake, 0.5)
+            self.audio.play("gong")
+            self.effects.append({"type": "polvo", "x": dato[0], "y": dato[1], "t": 0.0})
+            self.float_text(dato[0], dato[1], 60, "¡ATURDIDO!", S.AMARILLO)
+            return
+        if self.dentro or p.riding:
+            return
+        if tipo == "zarpazo":
+            dano, (ux, uy), dist = S.ZARPAZO_DANO, dato, 50
+        else:
+            ux, uy = dato
+            lado = 1 if (p.x - m.x) * -uy + (p.y - m.y) * ux >= 0 else -1
+            dano, (ux, uy), dist = S.EMBESTIDA_DANO, (-uy * lado * 0.8 + ux * 0.6, ux * lado * 0.8 + uy * 0.6), 90
+        if p.dorado > 0:
+            return
+        p.damage(dano)
+        self._empujar(ux, uy, dist)
+        self.cd["tigre"] = S.TIGRE_GOLPE_CD
+        self.shake = max(self.shake, 0.35)
+        self.audio.play("hurt")
+        self.float_text(p.x, p.y, 70, f"-{dano}", (255, 130, 80))
+
+    def _ondas_rugido(self):
+        p = self.player
+        for e in self.effects:
+            if e["type"] != "rugido" or e["pego"] or self.dentro or p.riding or p.dorado > 0:
+                continue
+            r = S.RUGIDO_RADIO * min(1.0, e["t"] / 0.55)
+            d = math.hypot(p.x - e["x"], p.y - e["y"])
+            if r - 34 < d < r + p.radius:
+                e["pego"] = True
+                p.damage(S.RUGIDO_DANO)
+                self._empujar((p.x - e["x"]) / (d or 1), (p.y - e["y"]) / (d or 1), 70)
+                self.audio.play("hurt")
+                self.float_text(p.x, p.y, 70, f"-{S.RUGIDO_DANO}", (255, 130, 80))
+
+    def _tigres_medianos(self, dt):
+        """A media vida el Tigre se parte en 3 medianos (zarpazo, embestida, rugido); a los 20 s se juntan."""
+        for m in [m for m in self.monsters if m.dividir and m.alive]:
+            m.dividir = False
+            self.monsters.remove(m)
+            g = {"tigres": [], "t": S.TIGRE_DIVIDIDO, "max": m.max_hp, "guard": m.guard, "punto": None}
+            base = math.atan2(m.mira[1], m.mira[0])
+            for i, tipo in enumerate(("zarpazo", "embestida", "rugido")):
+                a = base + (i - 1) * 2.1
+                x, y = self.world.nearest_free(m.x + math.cos(a) * 110, m.y + math.sin(a) * 110, 20)
+                guard = (m.guard[0] + math.cos(a) * 90, m.guard[1] + math.sin(a) * 90) if m.guard else None
+                t = Monster(x, y, 2, tiger=True, guard=guard, mediano=tipo)
+                t.max_hp = t.hp = m.hp / 3
+                t.route_i, t.grupo, t.mira = m.route_i, g, (math.cos(a), math.sin(a))
+                t.stun, t.pausa = 0.5, 0.6 + 0.6 * i
+                g["tigres"].append(t)
+                self.monsters.append(t)
+            self.effects.append({"type": "polvo", "x": m.x, "y": m.y, "t": 0.0})
+            self.audio.play("tiger")
+            self.shake = 0.6
+            self.toast(f"¡EL TIGRE SE PARTIÓ EN TRES! Derrótalos antes de {int(S.TIGRE_DIVIDIDO)} s "
+                       "o se vuelven a juntar.", 4.5, (255, 180, 80))
+        grupos = {id(m.grupo): m.grupo for m in self.monsters if m.grupo and m.alive}
+        for g in grupos.values():
+            vivos = [t for t in g["tigres"] if t.alive]
+            g["t"] -= dt
+            if g["t"] > 0:
+                continue
+            if g["punto"] is None:
+                cx, cy = sum(t.x for t in vivos) / len(vivos), sum(t.y for t in vivos) / len(vivos)
+                g["punto"] = self.world.nearest_free(cx, cy, 20)
+                for t in vivos:
+                    t.reunion, t.ataque = g["punto"], None
+            cx, cy = g["punto"]
+            if g["t"] > -4 and any(math.hypot(t.x - cx, t.y - cy) > 40 for t in vivos):
+                continue
+            tigre = Monster(cx, cy, 6, tiger=True, guard=g["guard"])
+            tigre.dividido, tigre.max_hp, tigre.hp = True, g["max"], sum(t.hp for t in vivos)
+            tigre.route_i, tigre.stun = vivos[0].route_i, 0.6
+            for t in vivos:
+                self.monsters.remove(t)
+            self.monsters.append(tigre)
+            self.effects.append({"type": "polvo", "x": cx, "y": cy, "t": 0.0})
+            self.audio.play("tiger")
+            self.shake = 0.6
+            self.toast("¡Los tigres se volvieron a juntar!", 3.5, (255, 180, 80))
 
     def _empujon_tigre(self, m, d, eje):
         """El Tigre es sólido: saca a Chais de encima y, si no está aturdido, le pega.
@@ -824,7 +927,7 @@ class PlayScene:
     def _monster_defeated(self, m):
         self.stats["monstruos"] += 1
         self.audio.play("cure")
-        n = 6 if m.tiger else m.members
+        n = (2 if m.mediano else 6) if m.tiger else m.members
         for i in range(n):
             ang = i / n * math.tau
             x, y = m.x + math.cos(ang) * 30, m.y + math.sin(ang) * 30
@@ -833,7 +936,10 @@ class PlayScene:
             s = Student(x, y, self.rnd.randrange(12), self.rnd)
             s.cure()
             self.students.append(s)
-        if m.tiger:
+        quedan = sum(t.alive for t in m.grupo["tigres"]) if m.grupo else 0
+        if quedan:
+            self.toast(f"¡Cayó un tigre! Queda{'n' if quedan > 1 else ''} {quedan}.", 3, (255, 230, 120))
+        elif m.tiger:
             self.toast("¡EL TIGRE SE DESHIZO! Eran solo audios sin fuente.", 4, (255, 230, 120))
             self.shake = 0.5
         else:
@@ -1015,7 +1121,7 @@ class PlayScene:
     def _update_effects(self, dt):
         for e in self.effects:
             e["t"] += dt
-        life = {"wave": 0.7, "text": 1.0, "bark": 0.5, "vaquita": 3.0, "altavoz": 0.6}
+        life = {"wave": 0.7, "text": 1.0, "bark": 0.5, "vaquita": 3.0, "altavoz": 0.6, "rugido": 0.7, "polvo": 0.6}
         self.effects = [e for e in self.effects if e["t"] < life[e["type"]]]
 
     # ------------------------------------------------------------------
@@ -1054,6 +1160,7 @@ class PlayScene:
         self._draw_flechas_borde(surf)
         self.avisos.draw(surf, self.cam, self.player)
         self.misiones.draw_hud(surf)
+        self._draw_reloj_tigres(surf)
         self._draw_premio(surf)
         if self.interact and not self.dialogo:
             w = max(380, self.fonts.get(19, True).size(f"[E] {self.interact[0]}")[0] + 40)
@@ -1088,8 +1195,11 @@ class PlayScene:
         surf.fill(S.SUELO)
         self.world.draw_ground(surf, cam, focus)
         for e in self.effects:
-            if e["type"] in ("wave", "bark", "altavoz"):
+            if e["type"] in ("wave", "bark", "altavoz", "rugido", "polvo"):
                 self._draw_ring(surf, e)
+        for m in self.monsters:
+            if m.tiger and m.ataque:
+                self._draw_aviso_tigre(surf, m)
         self.eventos.draw_suelo(surf, cam)
 
         items = []
@@ -1209,7 +1319,7 @@ class PlayScene:
         sx, sy, z = m.forma if m.tiger else (1, 1, 0)
         if (sx, sy) != (1, 1):
             img = pygame.transform.scale(img, (max(1, round(img.get_width() * sx)), max(1, round(img.get_height() * sy))))
-        if m.salto and m.salto["fase"] == "aviso" and int(m.salto["t"] * 14) % 2:
+        if m.tiger and m.avisando and int((m.salto or m.ataque)["t"] * 14) % 2:
             img = img.copy()
             img.fill((90, 30, 0), special_flags=pygame.BLEND_RGB_ADD)
         r = blit_billboard(surf, cam, img, m.x, m.y, z, m.height * sy)
@@ -1221,6 +1331,8 @@ class PlayScene:
         bar.midbottom = (r.centerx, r.top - 4)
         ui.bar(surf, bar, m.hp / m.max_hp, S.NARANJA if m.tiger else S.CHAT, border=(0, 0, 0))
         tag = "EL TIGRE" if m.tiger else f"x{m.members}"
+        if m.mediano:
+            tag = m.mediano.upper()
         img = self.fonts.get(14, True).render(tag, True, (255, 255, 255))
         surf.blit(img, img.get_rect(midbottom=(bar.centerx, bar.top - 1)))
         if m.stun > 0:
@@ -1304,6 +1416,20 @@ class PlayScene:
         elif e["type"] == "altavoz":
             r = S.ALTAVOZ_RADIO * min(1.0, e["t"] / 0.45)
             col = S.CHAT
+        elif e["type"] == "rugido":
+            r = S.RUGIDO_RADIO * min(1.0, e["t"] / 0.55)
+            for k, col in ((0, (255, 110, 30)), (16, (255, 200, 90)), (30, (200, 60, 20))):
+                if r > k:
+                    self._circulo(e["x"], e["y"], r - k, col, 6 if k == 0 else 3, surf)
+            return
+        elif e["type"] == "polvo":
+            k = min(1.0, e["t"] / 0.5)
+            for i in range(8):
+                a = i / 8 * math.tau + 0.3
+                d = 30 + 60 * k
+                self._circulo(e["x"] + math.cos(a) * d, e["y"] + math.sin(a) * d, 14 * (1 - k) + 4,
+                              (215, 200, 170), 0, surf)
+            return
         else:
             r = S.MANCHAS_BARK_RADIUS * min(1.0, e["t"] / 0.35)
             col = (255, 255, 255)
@@ -1313,8 +1439,82 @@ class PlayScene:
         if len(sp) > 2:
             pygame.draw.polygon(surf, col, sp, 4)
 
+    def _circulo(self, x, y, r, col, ancho, surf, n=24):
+        sp = self.cam.poly([(x + math.cos(a / n * math.tau) * r, y + math.sin(a / n * math.tau) * r, 1)
+                            for a in range(n)])
+        if len(sp) > 2:
+            pygame.draw.polygon(surf, col, sp, ancho)
+
+    def _draw_aviso_tigre(self, surf, m):
+        """Marca en el suelo dónde va a pegar el Tigre, para que se pueda esquivar."""
+        a, cam = m.ataque, self.cam
+        parpadeo = int(a["t"] * 12) % 2
+        rojo = (255, 60, 40) if parpadeo else (255, 160, 60)
+        if a["tipo"] == "zarpazo" and a["fase"] == "aviso":
+            hx, hy = m.cabeza()
+            self._circulo(hx, hy, S.ZARPAZO_ALCANCE, rojo, 4, surf)
+        elif a["tipo"] == "embestida" and a["fase"] == "aviso":
+            largo = m.carril(self.world)
+            ux, uy = m.mira
+            w = m.cuerpo[1]
+            x0, y0 = m.x, m.y
+            pts = [(x0 - uy * w, y0 + ux * w, 1), (x0 + ux * largo - uy * w, y0 + uy * largo + ux * w, 1),
+                   (x0 + ux * largo + uy * w, y0 + uy * largo - ux * w, 1), (x0 + uy * w, y0 - ux * w, 1)]
+            sp = cam.poly(pts)
+            if len(sp) > 2:
+                pygame.draw.polygon(surf, (255, 200, 60) if a["t"] > S.EMBESTIDA_AVISO * 0.7 else rojo, sp, 3)
+            for d in range(60, int(largo), 70):
+                cx, cy = x0 + ux * d, y0 + uy * d
+                sp = cam.poly([(cx - uy * w * 0.6 - ux * 14, cy + ux * w * 0.6 - uy * 14, 1), (cx + ux * 14, cy + uy * 14, 1),
+                               (cx + uy * w * 0.6 - ux * 14, cy - ux * w * 0.6 - uy * 14, 1)])
+                if len(sp) > 1:
+                    pygame.draw.lines(surf, rojo, False, sp, 3)
+        elif a["tipo"] == "rugido" and a["fase"] == "aviso":
+            k = min(1.0, a["t"] / S.RUGIDO_AVISO)
+            self._circulo(m.x, m.y, S.RUGIDO_RADIO, rojo, 2, surf, 40)
+            self._circulo(m.x, m.y, S.RUGIDO_RADIO * k, (255, 140, 50), 2, surf, 40)
+
+    def _draw_reloj_tigres(self, surf):
+        g = next((m.grupo for m in self.monsters if m.grupo), None)
+        if not g:
+            return
+        caja = pygame.Rect(12, 172, 230, 46)
+        ui.panel(surf, caja, color=(60, 26, 10), alpha=220, border=S.NARANJA, radius=10)
+        txt = f"Se juntan en {int(g['t']) + 1} s" if g["t"] > 0 else "¡Se están juntando!"
+        ui.text(surf, self.fonts, txt, (caja.x + 14, caja.y + 4), 18, (255, 236, 210), True)
+        ui.bar(surf, pygame.Rect(caja.x + 14, caja.y + 30, caja.w - 28, 8), max(0.0, g["t"]) / S.TIGRE_DIVIDIDO,
+               S.NARANJA)
+
+    def _draw_zarpazos(self, surf):
+        """Tres rayas de garra que cruzan delante de la cabeza del Tigre."""
+        for m in self.monsters:
+            a = m.ataque
+            if not (m.tiger and a and a["tipo"] == "zarpazo" and a["fase"] == "golpe"):
+                continue
+            hx, hy = m.cabeza(S.ZARPAZO_ALCANCE * 0.4)
+            c = self.cam.project(hx, hy, m.height * 0.4)
+            if not c:
+                continue
+            k = min(1.0, a["t"] / 0.12)
+            alfa = max(0.0, 1 - max(0.0, a["t"] - 0.15) / 0.15)
+            esc = min(120, c[2] * 46)
+            capa = pygame.Surface((int(esc * 3), int(esc * 3)), pygame.SRCALPHA)
+            o = esc * 1.5
+            for j in (-1, 0, 1):
+                pts = []
+                for i in range(int(2 + 6 * k)):
+                    u = i / 7 * 2 - 1
+                    pts.append((o + u * esc * 1.1 + j * esc * 0.32, o - u * esc * 0.9 + j * esc * 0.18 - (1 - u * u) * esc * 0.25))
+                if len(pts) > 1:
+                    pygame.draw.lines(capa, (255, 150, 60, int(220 * alfa)), False, pts, max(3, int(esc * 0.16)))
+                    pygame.draw.lines(capa, (255, 250, 235, int(255 * alfa)), False, pts, max(1, int(esc * 0.07)))
+            if m.mira[0] < 0:
+                capa = pygame.transform.flip(capa, True, False)
+            surf.blit(capa, capa.get_rect(center=(c[0], c[1])))
+
     def _draw_effects_top(self, surf):
         cam = self.cam
+        self._draw_zarpazos(surf)
         for e in self.effects:
             if e["type"] == "text":
                 p = cam.project_sprite(e["x"], e["y"], e["z"] + e["t"] * 50)

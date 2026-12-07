@@ -211,9 +211,10 @@ class Student(Entity):
 class Monster(Entity):
     """Grupo de creyentes fusionados. Camina hacia el Rectorado."""
 
-    def __init__(self, x, y, members, tiger=False, guard=None, tipo="audio"):
+    def __init__(self, x, y, members, tiger=False, guard=None, tipo="audio", mediano=None):
         super().__init__(x, y)
         self.tiger = tiger
+        self.mediano = mediano   # Tigre mediano: nombre de su único ataque
         self.tipo = "tigre" if tiger else tipo
         self.pulso = S.ALTAVOZ_CADA
         self.aviso = False
@@ -234,37 +235,68 @@ class Monster(Entity):
         self.salto = None        # Tigre: {fase: aviso|salto, t, ...}
         self.salto_cd = 0.0
         self.rugido = False
+        self.ataque = None       # Tigre: {tipo: zarpazo|embestida|rugido, fase, t, ...}
+        self.pausa = 1.0
+        self.cds = {}
+        self.golpes = []         # lo que play resuelve contra Chais: (tipo, dato)
+        self.dividido = bool(mediano)
+        self.dividir = False
+        self.grupo = None        # medianos: datos compartidos para volver a juntarse
+        self.reunion = None
 
     @property
     def radius(self):
-        return 46 if self.tiger else 16 + 3 * self.members
+        if self.tiger:
+            return 32 if self.mediano else 46
+        return 16 + 3 * self.members
 
     @property
     def height(self):
-        return 120 if self.tiger else 44 + 7 * self.members
+        if self.tiger:
+            return 86 if self.mediano else 120
+        return 44 + 7 * self.members
 
     @property
     def speed(self):
-        return S.TIGER_SPEED if self.tiger else S.MONSTER_SPEED * (1.0 + 0.04 * (6 - min(6, self.members)))
+        if self.tiger:
+            return S.TIGER_SPEED * (1.2 if self.mediano else 1.0)
+        return S.MONSTER_SPEED * (1.0 + 0.04 * (6 - min(6, self.members)))
 
     CUERPO_TIGRE = (36, 38)        # medio largo del lomo y grosor: el cuerpo es una cápsula, no un círculo
+    CUERPO_MEDIANO = (25, 27)
+
+    @property
+    def cuerpo(self):
+        return self.CUERPO_MEDIANO if self.mediano else self.CUERPO_TIGRE
+
+    @property
+    def avisando(self):
+        a = self.salto or self.ataque
+        return bool(a) and a["fase"] == "aviso"
+
+    def cabeza(self, extra=10):
+        L = self.cuerpo[0] + extra
+        return self.x + self.mira[0] * L, self.y + self.mira[1] * L
 
     def contacto(self, x, y):
         """(distancia al cuerpo, punto más cercano del eje). El Tigre es alargado en la dirección en que camina."""
         if not self.tiger:
             return math.hypot(x - self.x, y - self.y), (self.x, self.y)
-        L = self.CUERPO_TIGRE[0]
+        L = self.cuerpo[0]
         ax, ay = self.mira
         t = max(-L, min(L, (x - self.x) * ax + (y - self.y) * ay))
         cx, cy = self.x + ax * t, self.y + ay * t
         return math.hypot(x - cx, y - cy), (cx, cy)
 
     def alcance(self, r):
-        return (self.CUERPO_TIGRE[1] if self.tiger else self.radius) + r
+        return (self.cuerpo[1] if self.tiger else self.radius) + r
 
     @property
     def forma(self):
         """(ancho, alto, elevación) del sprite: se agacha antes de saltar, se estira en el aire y amortigua al caer."""
+        a = self.ataque
+        if a:
+            return self._forma_ataque(a)
         s = self.salto
         if s is None:
             k = max(0.0, (self.salto_cd - (S.TIGRE_SALTO_CD - 0.18)) / 0.18)
@@ -275,6 +307,136 @@ class Monster(Entity):
         p = min(1.0, s["t"] / S.TIGRE_SALTO_DUR)
         e, c = math.sin(math.pi * p), max(0.0, 1 - p * 5)
         return 1 + 0.08 * c - 0.05 * e * (1 - c), 1 - 0.12 * c + 0.06 * e * (1 - c), 16 * e
+
+    def _forma_ataque(self, a):
+        f, t = a["fase"], a["t"]
+        if a["tipo"] == "zarpazo":
+            if f == "aviso":
+                k = min(1.0, t / S.ZARPAZO_AVISO)
+                return 1 - 0.06 * k, 1 + 0.09 * k, 0.0
+            k = max(0.0, 1 - t / 0.3)
+            return 1 + 0.14 * k, 1 - 0.08 * k, 0.0
+        if a["tipo"] == "embestida":
+            if f == "aviso":
+                return 1.08 + 0.03 * math.sin(t * 60), 0.9, 0.0
+            if f == "carga":
+                return 1.14, 0.9, 5 * abs(math.sin(t * 14))
+            return 1.0, 1.0, 0.0
+        if f == "aviso":
+            k = min(1.0, t / S.RUGIDO_AVISO)
+            return 1 - 0.05 * k, 1 + 0.16 * k, 6 * k
+        k = max(0.0, 1 - t / 0.5)
+        return 1 + 0.1 * k + 0.03 * math.sin(t * 40), 1 + 0.06 * k, 0.0
+
+    def _despejado(self, world, x, y):
+        d = math.hypot(x - self.x, y - self.y)
+        n = max(1, int(d // 24))
+        return not any(world.blocked(self.x + (x - self.x) * i / n, self.y + (y - self.y) * i / n, 10)
+                       for i in range(1, n))
+
+    def carril(self, world):
+        """Hasta dónde llegaría la embestida en la dirección en que mira (se corta en la primera pared)."""
+        largo = 0
+        while largo < S.EMBESTIDA_VEL * S.EMBESTIDA_DUR:
+            nx, ny = self.x + self.mira[0] * (largo + 20), self.y + self.mira[1] * (largo + 20)
+            if world.blocked(nx, ny, 10):
+                break
+            largo += 20
+        return largo
+
+    def _atacar(self, dt, world, player):
+        """Zarpazo, embestida o rugido. Todos avisan antes para que se puedan esquivar."""
+        for k in self.cds:
+            self.cds[k] = max(0.0, self.cds[k] - dt)
+        self.pausa = max(0.0, self.pausa - dt)
+        a = self.ataque
+        if a is None:
+            tipo = self._elegir(world, player)
+            if not tipo:
+                return False
+            self.ataque = {"tipo": tipo, "fase": "aviso", "t": 0.0}
+            if tipo == "embestida":
+                self.say("¡REENVIADO MUCHAS VECES!", "tigre", 1.2)
+            return True
+        a["t"] += dt
+        {"zarpazo": self._zarpazo, "embestida": self._embestida, "rugido": self._rugido}[a["tipo"]](a, dt, world,
+                                                                                                    player)
+        return True
+
+    def _elegir(self, world, player):
+        if self.pausa > 0 or self.salto or player.riding or player.hp <= 0:
+            return None
+        listos = [k for k in ((self.mediano,) if self.mediano else S.TIGRE_ATAQUES) if self.cds.get(k, 0) <= 0]
+        d = math.hypot(player.x - self.x, player.y - self.y)
+        if "zarpazo" in listos and d < self.cuerpo[0] + S.ZARPAZO_ALCANCE + player.radius + 16:
+            return "zarpazo"
+        if "rugido" in listos and d < S.RUGIDO_RADIO * 0.7:
+            return "rugido"
+        if "embestida" in listos and 150 < d < 470 and self._despejado(world, player.x, player.y):
+            return "embestida"
+        return None
+
+    def _fin(self, a, cd):
+        self.cds[a["tipo"]] = cd
+        self.pausa = S.TIGRE_PAUSA
+        self.ataque = None
+
+    def _zarpazo(self, a, dt, world, player):
+        if a["fase"] == "aviso":
+            self._girar(player.x - self.x, player.y - self.y, min(1.0, dt * 8))
+            if a["t"] >= S.ZARPAZO_AVISO:
+                a["fase"], a["t"] = "golpe", 0.0
+                hx, hy = self.cabeza()
+                if math.hypot(player.x - hx, player.y - hy) < S.ZARPAZO_ALCANCE + player.radius:
+                    self.golpes.append(("zarpazo", self.mira))
+        elif a["t"] >= 0.3:
+            self._fin(a, S.ZARPAZO_CD)
+
+    def _embestida(self, a, dt, world, player):
+        if a["fase"] == "aviso":
+            if a["t"] < S.EMBESTIDA_AVISO * 0.7:
+                self._girar(player.x - self.x, player.y - self.y, min(1.0, dt * 10))
+            if a["t"] >= S.EMBESTIDA_AVISO:
+                a.update(fase="carga", t=0.0, u=self.mira, pego=False)
+        elif a["fase"] == "carga":
+            ux, uy = a["u"]
+            paso = S.EMBESTIDA_VEL * dt
+            ox, oy = self.x, self.y
+            self.x, self.y = world.move(self.x, self.y, ux * paso, uy * paso, 10)
+            self.anim_t += dt * 3
+            if not a["pego"] and self.contacto(player.x, player.y)[0] < self.alcance(player.radius) + 6:
+                a["pego"] = True
+                self.golpes.append(("embestida", a["u"]))
+            if math.hypot(self.x - ox, self.y - oy) < paso * 0.5:      # de frente contra una pared
+                self.golpes.append(("choque", self.cabeza(0)))
+                self.say("¡PUM!", "tigre", 1.0)
+                self._fin(a, S.EMBESTIDA_CD)
+                self.stun = S.EMBESTIDA_ATONTA
+            elif a["t"] >= S.EMBESTIDA_DUR:
+                a["fase"], a["t"] = "frena", 0.0
+        elif a["t"] >= 0.4:
+            self._fin(a, S.EMBESTIDA_CD)
+
+    def _rugido(self, a, dt, world, player):
+        if a["fase"] == "aviso":
+            if a["t"] >= S.RUGIDO_AVISO:
+                a["fase"], a["t"] = "ruge", 0.0
+                self.rugido = True
+                self.golpes.append(("rugido", (self.x, self.y)))
+                self.say("¡¡AUDIO DE 8 MINUTOS!!", "tigre", 1.2)
+        elif a["t"] >= 0.6:
+            self._fin(a, S.RUGIDO_CD)
+
+    def _ir(self, dt, world, tx, ty, k=1.0):
+        dx, dy = tx - self.x, ty - self.y
+        d = math.hypot(dx, dy)
+        if d < 4:
+            return
+        step = min(d, self.speed * k * dt)
+        self.x, self.y = world.move(self.x, self.y, dx / d * step, dy / d * step, 10)
+        self._girar(dx, dy, min(1.0, dt * 6))
+        self.anim_t += dt
+        self.andando = True
 
     def _girar(self, dx, dy, k):
         d = math.hypot(dx, dy)
@@ -334,22 +496,27 @@ class Monster(Entity):
         self.stun = max(self.stun, stun)
         if self.hp <= 0:
             self.alive = False
+        elif self.tiger and not self.dividido and S.TIGRE_SE_DIVIDE and self.hp <= self.max_hp / 2:
+            self.dividido = self.dividir = True
 
     def update(self, dt, world, player):
         self.tick_speech(dt)
         self.flash = max(0.0, self.flash - dt)
         self.anim_t += dt * 0.7
         self.taunt_t -= dt
-        if self.taunt_t <= 0:
+        if self.taunt_t <= 0 and not self.mediano:
             self.taunt_t = random.uniform(2.0, 4.0)
             lines = {"tigre": C.TIGER_TAUNTS, "captura": C.CAPTURA_TAUNTS,
                      "voz": C.VOZ_TAUNTS}.get(self.tipo, C.MONSTER_TAUNTS)
             self.say(random.choice(lines), "tigre" if self.tiger else "monstruo", 1.8)
         if self.stun > 0:
             self.stun -= dt
-            self.salto = None
+            self.salto = self.ataque = None
             return
-        if self.tiger and self._saltar(dt, world, player):
+        if self.reunion:
+            self._ir(dt, world, *self.reunion, 1.8)
+            return
+        if self.tiger and (self._atacar(dt, world, player) or (not self.mediano and self._saltar(dt, world, player))):
             return
         pd = math.hypot(player.x - self.x, player.y - self.y)
         chase_range = S.MONSTER_CHASE_RANGE * (1.3 if self.tiger else 1.0)

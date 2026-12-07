@@ -191,11 +191,22 @@ class IntroScene(Scene):
 
 
 class TutorialScene(Scene):
+    """Desde el menú sólo informa y vuelve; después de la intro da paso a la partida."""
+
+    def __init__(self, app, desde_menu=False):
+        super().__init__(app)
+        self.desde_menu = desde_menu
+
     def handle_event(self, ev):
-        if ev.type == pygame.KEYDOWN and ev.key in (pygame.K_RETURN, pygame.K_SPACE, pygame.K_KP_ENTER):
+        if ev.type != pygame.KEYDOWN:
+            return
+        if ev.key in (pygame.K_RETURN, pygame.K_SPACE, pygame.K_KP_ENTER):
             self.app.audio.play("blip")
-            self.app.start_game()
-        elif ev.type == pygame.KEYDOWN and ev.key == pygame.K_ESCAPE:
+            if self.desde_menu:
+                self.app.go_title()
+            else:
+                self.app.start_game()
+        elif ev.key == pygame.K_ESCAPE:
             self.app.go_title()
 
     def draw(self, surf):
@@ -239,7 +250,9 @@ class TutorialScene(Scene):
                 (95, 590), 19, (150, 255, 180), True)
         ui.text(surf, f, "PIERDES: 3 monstruos llegan al rector, se acaba el tiempo o Chais se queda sin vida.",
                 (95, 620), 19, (255, 160, 160), True)
-        if int(self.t * 2) % 2 == 0:
+        if self.desde_menu:
+            ui.text(surf, f, "ENTER o ESC: volver al menú", (S.WIDTH // 2, 688), 24, (235, 225, 210), True, "center")
+        elif int(self.t * 2) % 2 == 0:
             ui.text(surf, f, "ENTER para empezar", (S.WIDTH // 2, 688), 26, S.AMARILLO, True, "center")
 
 

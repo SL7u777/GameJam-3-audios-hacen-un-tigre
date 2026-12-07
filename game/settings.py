@@ -68,6 +68,7 @@ HUDDLE_TIME = 1.2
 IMMUNE_TIME = 25.0
 # segundos entre "audios reenviados" (nuevos creyentes) en cada fase
 SEED_INTERVAL = (22.0, 16.0, 11.0)
+PRIMER_AUDIO = 4.0
 VIRAL_MULT = (1.0, 1.25, 1.5)
 
 # --- Monstruos ------------------------------------------------------------------
@@ -86,6 +87,25 @@ TIGRE_SALTO_CD = 2.4
 TIGRE_GOLPE = 20         # el Tigre es sólido: si lo tocas te empuja y te quita esto
 TIGRE_EMPUJE = 45
 TIGRE_GOLPE_CD = 0.8
+# repertorio del Tigre además del salto; entre un ataque y otro descansa TIGRE_PAUSA
+TIGRE_ATAQUES = ("zarpazo", "embestida", "rugido")
+TIGRE_PAUSA = 1.3
+ZARPAZO_ALCANCE = 62       # desde la cabeza
+ZARPAZO_AVISO = 0.4
+ZARPAZO_DANO = 18
+ZARPAZO_CD = 1.2
+EMBESTIDA_AVISO = 0.8      # raspa el suelo y marca la línea; se fija el rumbo al final
+EMBESTIDA_VEL = 520
+EMBESTIDA_DUR = 1.1
+EMBESTIDA_DANO = 25
+EMBESTIDA_ATONTA = 2.4     # si se estrella contra una pared queda aturdido
+EMBESTIDA_CD = 6.0
+RUGIDO_AVISO = 0.65
+RUGIDO_RADIO = 290
+RUGIDO_DANO = 12
+RUGIDO_CD = 7.0
+TIGRE_SE_DIVIDE = True     # a media vida se parte en 3 tigres medianos (un ataque cada uno)
+TIGRE_DIVIDIDO = 20.0      # segundos hasta que los medianos se vuelven a juntar
 RECTOR_METER_MAX = 3
 # tipos de monstruo por fase (antes 1 pm, 1-2 pm, desde 2 pm); el resto es audio
 PROB_VOZ = (0.0, 0.10, 0.20)
