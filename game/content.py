@@ -157,7 +157,6 @@ FIJAS_GRACIAS = ["¡Gracias, Chais!", "¡Ahora sí estudio lo correcto!", "¡Est
 FIJAS_DIALOGO = ["¡Chais! Estamos estudiando con unas fijas que pasaron en el grupo... dicen que vienen sí o sí.",
                  "Pero no sé, causa... Tú siempre tienes las buenas. Si nos ayudas, te debemos una."]
 RYDEL_PISTA = "Rydel: «¡Gracias, causa! Ve Donde Willy y dile que vas de parte de Rydel. Tiene algo para ti.»"
-WILLY_DORADO = "Chais: «Me manda Rydel.»  Willy: «¡Ah, el de las fijas! Toma, invita la casa: un Hey Fit DORADO.»"
 
 MORAL ="Antes de reenviar, verifica: ENFEN · SENAMHI · INDECI"
 
@@ -179,6 +178,11 @@ CONSEJOS = {
         "ENFEN sale a la 1:00 pm frente a la Biblioteca e INDECI a la 1:40 pm en el Coliseo.",
     ],
 }
+CONSEJOS["tigre"] = [
+    "Cuando el Tigre cae de rodillas tienes pocos segundos: acércate y reprodúcele la fuente [E].",
+    "En el cerco aparecen planchas y Hey Fit: recógelos entre fase y fase.",
+    "Los rugidos se esquivan alejándote del Tigre; sus embestidas, moviéndote de costado.",
+]
 CONSEJO_SECRETO = "A veces, ayudar a los demás trae su recompensa..."
 
 # --- Interiores ------------------------------------------------------------------
@@ -198,7 +202,23 @@ COMEDOR_LINEAS = ["¿Ya viste la tele?", "Dicen que mañana no hay comedor...", 
 COMEDOR_ATIENDE = ["¡Provecho, joven!", "¡Siguiente!", "Hoy hay arroz con pollo"]
 COMEDOR_COLADO = ["¡Oe, no te cueles!", "¡A la cola, causa!", "¡Habla, colado!"]
 COMEDOR_ALMUERZO = "¡Arroz con pollo y chicha morada! Vida al máximo"
+# en el despacho, con las 3 fuentes: (quién habla, línea)
+RECTOR_FINAL = [
+    ("rector", "Chais... afuera todos dicen que voy a cerrar la UNI. ¿Qué me traes?"),
+    ("chais", "Puros audios sin fuente, rector. Aquí están los comunicados oficiales."),
+    ("rector", "ENFEN: no hay desborde. SENAMHI: sin alerta roja. INDECI: no hay evacuación..."),
+    ("rector", "Entonces no hay nada que cerrar. ¡La UNI sigue abierta! Y tú... ¡al examen!"),
+]
+RECTOR_FINAL_COOP = [
+    ("rector", "¿Chais y Crackpi? Afuera todos dicen que voy a cerrar la UNI. ¿Qué me traen?"),
+    ("chais", "Puros audios sin fuente, rector. Aquí están los comunicados oficiales."),
+    ("crackpi", "Ninguno dice que se desborde el Rímac. Lo revisamos los dos."),
+    ("rector", "ENFEN: no hay desborde. SENAMHI: sin alerta roja. INDECI: no hay evacuación..."),
+    ("rector", "Entonces no hay nada que cerrar. ¡La UNI sigue abierta! Y ustedes... ¡al examen!"),
+]
+RECTOR_AYUDARON = ("rector", "Y me cuentan que medio campus salió a ayudarlos. Así se para un rumor.")
 RECTOR_SECRETARIA = "El rector lo espera, joven. ¿Trae las fuentes?"
+RECTOR_SECRETARIA_COOP = "El rector los espera, jóvenes. ¿Traen las fuentes?"
 RECTOR_LINEAS = ["¿Qué es ese alboroto afuera?", "Sin fuentes oficiales no firmo nada."]
 
 
@@ -216,7 +236,22 @@ BRYAN_REVANCHA = "¿La revancha? Esta vez no me la metes."
 BRYAN_GANASTE = ["¡Qué tal zurdazo! Trato es trato.", "Toma tus planchas. Y cuando veas monstruos, grita: ¡llego volando!"]
 BRYAN_PERDISTE = "¡Atajadón! Vuelve cuando quieras, aquí te espero."
 BRYAN_LISTO = "Ya sabes: si te ven en apuros, aparezco. ¡Dale!"
-BRYAN_LLEGA = ("¡Bryan al ataque!", "¡Pelotazo!", "¡Llegué, Chais!", "¡Toma, audio!")
+BRYAN_LLEGA = ("¡Edy al ataque!", "¡Pelotazo!", "¡Llegué, Chais!", "¡Toma, audio!")
+
+DARCY_RETO = ["¡Chais! Apuesto a que hoy cierran la UNI. Me lo dijo un audio, ¿qué más quieres?",
+              "Juguemos al trilero: tres cartas, una es el comunicado oficial y las otras son audios reenviados.",
+              "Si me ganas tres rondas, dejo de apostar a chismes y le cuento la verdad a todo el campus. ¿Va?"]
+DARCY_REVANCHA = "¿Otra mano? La casa siempre gana... casi siempre."
+DARCY_GANASTE = ["Ya fue, causa: me ganaste limpio.", "Desde hoy solo apuesto a fuentes oficiales. Voy a contárselo a todos."]
+DARCY_PERDISTE = "¡La casa gana! El rumor se mueve más rápido que tus ojos. Vuelve cuando quieras."
+DARCY_LISTO = "Ya le conté a media UNI: ENFEN, SENAMHI e INDECI. Apuesto a que nadie cierra nada."
+DARCY_INFORMA = ("¡Fuente oficial, causa!", "ENFEN dice que no hay desborde.", "¿Audio? Pide la fuente.",
+                 "Apuesto a que no cierran.")
+# las 3 rondas del trilero: (comunicado real, falsa que se le parece o None)
+TRILERO_RONDAS = [("ENFEN: no hay desborde del Rímac", None),
+                  ("INDECI: no hay evacuación", None),
+                  ("SENAMHI: sin alerta roja", "SENAMI: ¡ALERTA ROJA! Cierren la UNI")]
+TRILERO_AUDIOS = ("Audio reenviado muchas veces", "«Me dijo un amigo de un amigo...»", "¡¡Pásalo a todos!!")
 
 TESISTA_PIDE = ["Hola... ¿tienes un minuto? Hago mi tesis sobre cómo se difunden los rumores en la UNI.",
                 "Mandé una encuesta por WhatsApp, pero me llenaron de cadenas y spam.",

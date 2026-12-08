@@ -5,27 +5,36 @@ import pygame
 
 from . import settings as S
 from . import ui
+from .iconos import icono
 
 TOPE = 3
 MEJORAS = {
     "doble": ("Plancha doble", lambda n: f"Lanzas {n + 1} plancha{'s' if n else ''} extra en abanico."),
     "grapas": ("Grapas", lambda n: f"Cada plancha atraviesa {n + 1} monstruo{'s' if n else ''} más."),
-    "bond": ("Papel bond grueso", lambda n: f"+30 % de daño (en total +{30 * (n + 1)} %)."),
+    "bond": ("Papel bond grueso", lambda n: f"+30 % de daño (en total +{30 * (n + 1)} %)."),
     "mochila": ("Mochila grande", lambda n: "+10 planchas máximas y 10 de regalo."),
-    "zapatillas": ("Zapatillas", lambda n: f"Caminas {12 * (n + 1)} % más rápido."),
+    "zapatillas": ("Zapatillas", lambda n: f"Caminas {12 * (n + 1)} % más rápido."),
     "taper": ("Taper del comedor", lambda n: "+25 de vida máxima y te cura 40."),
-    "cafe": ("Café cargado", lambda n: "La AMANECIDA se llena 30 % más rápido."),
+    "cafe": ("Café cargado", lambda n: "Tu barra de CAOS se llena 30 % más rápido."),
     "racha": ("Racha", lambda n: "El combo aguanta 1.5 s más."),
     "reloj": ("Reloj adelantado", lambda n: "Cada derrota da 0.3 s más de tiempo."),
     "iman": ("Imán", lambda n: "Atraes paquetes y Hey Fit desde más lejos."),
     "pesada": ("Plancha pesada", lambda n: "Cada plancha empuja hacia atrás y frena un instante al monstruo."),
-    "amanecida_larga": ("Amanecida larga", lambda n: "La AMANECIDA dura 2 s más."),
+    "amanecida_larga": ("Amanecida larga", lambda n: "Tu AMANECIDA dura 2 s más."),
     "segundo_aire": ("Segundo aire", lambda n: "Al activar la AMANECIDA te curas 25."),
     "capi_grande": ("Capibara grande", lambda n: "El pisotón del capibara llega más lejos."),
     "capi_terco": ("Capibara terco", lambda n: "El modo capibara dura 2 s más."),
+    "grupo_grande": ("Grupo grande", lambda n: f"Llega{'n' if n else ''} {n + 1} compañero{'s' if n else ''} más del grupo."),
+    "apuntes": ("Apuntes compartidos", lambda n: "Tu grupo lanza planchas 25 % más rápido."),
+    "mas_lluvia": ("Tormenta de goles", lambda n: "Cada lluvia trae 2 pelotas más."),
+    "golazo_largo": ("Tiempo extra", lambda n: "El MODO GOLAZO dura 2 s más."),
+    "mecha_corta": ("Mecha corta", lambda n: "Las cajas sorpresa revientan más rápido."),
+    "caja_grande": ("Caja premium", lambda n: "Sorpresas más fuertes: más radio, cartas y bombitas."),
 }
 EQUIPO = {"mochila", "reloj", "racha"}         # de a dos: cuentan para los dos
-PROPIAS = {"amanecida_larga": "chais", "segundo_aire": "chais", "capi_grande": "crackpi", "capi_terco": "crackpi"}
+PROPIAS = {"amanecida_larga": "chais", "segundo_aire": "chais", "capi_grande": "crackpi", "capi_terco": "crackpi",
+           "grupo_grande": "willy", "apuntes": "willy", "mas_lluvia": "edy", "golazo_largo": "edy",
+           "mecha_corta": "darcy", "caja_grande": "darcy"}
 
 
 class Mejoras:
@@ -68,9 +77,9 @@ class Mejoras:
 
 class Eleccion:
     """Pantalla de las 3 cartas (el juego queda en pausa)."""
-    W, H, GAP = 300, 210, 30
+    W, H, GAP = 300, 262, 30
 
-    TECLAS = {"chais": ((pygame.K_a,), (pygame.K_d,)), "crackpi": ((pygame.K_LEFT,), (pygame.K_RIGHT,))}
+    TECLAS = (((pygame.K_a,), (pygame.K_d,)), ((pygame.K_LEFT,), (pygame.K_RIGHT,)))
 
     def __init__(self, play, oferta, mej=None, quien=None):
         self.play, self.oferta, self.sel, self.t = play, oferta, 0, 0.0
@@ -80,8 +89,8 @@ class Eleccion:
         """De a dos: cada uno elige con sus teclas. Devuelve la clave elegida o None."""
         if self.t < 0.3 or ev.type != pygame.KEYDOWN:
             return None
-        izq, der = self.TECLAS[self.quien.pj]
-        chais = self.quien.pj == "chais"
+        chais = getattr(self.quien, "slot", 0) == 0
+        izq, der = self.TECLAS[0 if chais else 1]
         if ev.key in izq:
             self.sel = (self.sel - 1) % len(self.oferta)
         elif ev.key in der:
@@ -94,42 +103,40 @@ class Eleccion:
         return None
 
     def texto(self, k, n):
-        t = MEJORAS[k][1](n)
-        if k == "cafe" and self.quien and self.quien.pj == "crackpi":
-            t = t.replace("La AMANECIDA", "El CAPIBARA")
-        return t
+        return MEJORAS[k][1](n)
 
     def draw_mitad(self, surf):
         """Las 3 cartas en la mitad de quien recogió el Formulario (el juego sigue)."""
         f, w = self.play.app.fonts_menu, surf.get_width()
         resta = max(0.0, S.ELECCION_TIEMPO - self.t)
-        ui.text(surf, f, f"¡FORMULARIO!  {int(resta) + 1} s", (w // 2, 362), 28, (140, 230, 255), True, "midtop")
-        ui.bar(surf, pygame.Rect(w // 2 - 120, 397, 240, 8), resta / S.ELECCION_TIEMPO, (140, 230, 255))
+        ui.text(surf, f, f"¡FORMULARIO!  {int(resta) + 1} s", (w // 2, 346), 28, (140, 230, 255), True, "midtop")
+        ui.bar(surf, pygame.Rect(w // 2 - 120, 381, 240, 8), resta / S.ELECCION_TIEMPO, (140, 230, 255))
         cw, gap = 186, 10
         x0 = w // 2 - (3 * cw + 2 * gap) // 2
         for i, k in enumerate(self.oferta):
             elegida = i == self.sel
-            r = pygame.Rect(x0 + i * (cw + gap), 418 - (6 if elegida else 0), cw, 164)
+            r = pygame.Rect(x0 + i * (cw + gap), 396 - (4 if elegida else 0), cw, 188)
             ui.panel(surf, r, color=(20, 30, 52), alpha=240, border=(140, 230, 255) if elegida else (90, 110, 140),
                      radius=12)
-            nombre, desc = MEJORAS[k]
+            nombre = MEJORAS[k][0]
             n = self.mej[k]
             ui.text(surf, f, "NUEVA" if n == 0 else f"Nivel {n + 1}", (r.right - 10, r.y + 8), 13, (255, 214, 120),
                     True, "topright")
             if k in EQUIPO:
                 ui.text(surf, f, "PARA LOS 2", (r.x + 10, r.y + 8), 13, (170, 255, 190), True)
-            y = r.y + 30
+            surf.blit(icono(k, 44), (r.centerx - 22, r.y + 22))
+            y = r.y + 68
             for ln in ui.wrap(nombre, f.get(19, True), r.w - 16):
                 ui.text(surf, f, ln, (r.centerx, y), 19, (255, 255, 255), True, "midtop")
                 y += 22
-            y += 4
-            for ln in ui.wrap(self.texto(k, n), f.get(15), r.w - 20)[:4]:
+            y += 2
+            for ln in ui.wrap(self.texto(k, n), f.get(15), r.w - 20)[:3]:
                 ui.text(surf, f, ln, (r.centerx, y), 15, (232, 238, 248), False, "midtop")
                 y += 19
             for j in range(TOPE):
                 c = (140, 230, 255) if j < n else (255, 214, 120) if j == n else (60, 70, 90)
-                pygame.draw.circle(surf, c, (r.centerx + (j - 1) * 18, r.bottom - 14), 5)
-        pista = "A / D elegir · E tomar" if self.quien.pj == "chais" else "flechas elegir · J / K tomar"
+                pygame.draw.circle(surf, c, (r.centerx + (j - 1) * 18, r.bottom - 10), 5)
+        pista = "A / D elegir · E tomar" if getattr(self.quien, "slot", 0) == 0 else "flechas elegir · J / K tomar"
         ui.text(surf, f, pista, (w // 2, 590), 15, (200, 210, 230), False, "midtop")
 
     def rects(self):
@@ -173,20 +180,22 @@ class Eleccion:
             r = r.move(0, -8 if elegida else 0)
             ui.panel(surf, r, color=(20, 30, 52), alpha=245, border=(140, 230, 255) if elegida else (90, 110, 140),
                      radius=14)
-            nombre, desc = MEJORAS[k]
+            nombre = MEJORAS[k][0]
             n = self.mej[k]
             ui.text(surf, f, f"[{i + 1}]", (r.x + 14, r.y + 12), 18, (170, 190, 220), True)
             ui.text(surf, f, "NUEVA" if n == 0 else f"Nivel {n + 1}", (r.right - 14, r.y + 14), 16,
                     (255, 214, 120), True, "topright")
-            ui.text(surf, f, nombre, (r.centerx, r.y + 48), 28, (255, 255, 255), True, "midtop")
-            y = r.y + 100
-            for ln in ui.wrap(desc(n), f.get(19), r.w - 36):
+            pygame.draw.circle(surf, (36, 52, 84), (r.centerx, r.y + 52), 38)
+            surf.blit(icono(k, 62), (r.centerx - 31, r.y + 21))
+            ui.text(surf, f, nombre, (r.centerx, r.y + 98), 28, (255, 255, 255), True, "midtop")
+            y = r.y + 146
+            for ln in ui.wrap(self.texto(k, n), f.get(19), r.w - 36):
                 ui.text(surf, f, ln, (r.centerx, y), 19, (220, 228, 240), False, "midtop")
                 y += 26
             for j in range(TOPE):
                 c = (140, 230, 255) if j < n else (255, 214, 120) if j == n else (60, 70, 90)
                 pygame.draw.circle(surf, c, (r.centerx + (j - 1) * 22, r.bottom - 22), 7)
-        ui.text(surf, f, "1 / 2 / 3, flechas + ENTER o clic", (S.WIDTH // 2, 490), 17, (190, 200, 220), False,
+        ui.text(surf, f, "1 / 2 / 3, flechas + ENTER o clic", (S.WIDTH // 2, 526), 17, (190, 200, 220), False,
                 "midtop")
 
 

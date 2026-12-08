@@ -1,24 +1,29 @@
-"""Misiones secundarias: Bryan H. (penales) y la tesista (encuesta).
+"""Misiones secundarias: Edy (penales), la tesista (encuesta) y Darcy (trilero).
 
-Bryan, si le ganas, aparece cada cierto tiempo a patearle pelotazos a los monstruos.
+Edy, si le ganas, aparece cada cierto tiempo a patearle pelotazos a los monstruos.
 La tesista, si la ayudas, le baja un punto al rector y camina al Rectorado.
-Hacer las dos, ayudar al grupo de Rydel y ganar da el final verdadero.
+Darcy, si le ganas, deja de apostar a chismes y le cuenta la verdad al campus.
+Hacer las tres, ayudar al grupo de Rydel y ganar da el final verdadero.
 """
 import math
 
 import pygame
 
+from . import balon
+
 from . import content as C
 from . import settings as S
 from . import ui
+from . import vida
 from .engine3d import blit_billboard, draw_shadow
-from .entities import Entity
-from .minijuegos import Encuesta, Penales
+from .entities import BELIEVER, Entity
+from .minijuegos import Encuesta, Penales, Trilero
 from .sprites import a_alto, vista
 from .world import ROUTE
 
 BRYAN_POS = (1188, 960)          # al costado de la cancha de pasto
 TESISTA_POS = (540, 1965)        # junto a la Fotocopiadora
+DARCY_POS = (985, 2790)          # frente a la FIIS, con su mesita de trilero
 BRYAN_CADA, BRYAN_DURA = 30.0, 7.0
 PELOTA_VEL, PATADA_CD = 560, 0.7
 CAMINO_TESISTA = [(560, 2045), (760, 2045)] + ROUTE[2:]
@@ -39,6 +44,9 @@ class Misiones:
         self.bryan = NPC(*BRYAN_POS, "bryan")
         self.bryan.mira = (-1.0, 0.0)
         self.tesista = NPC(*TESISTA_POS, "tesista")
+        self.darcy = NPC(*DARCY_POS, "darcy")
+        self.darcy_estado = "reto"        # reto -> revancha -> informa
+        self.oyentes = []
         self.bryan_estado = "reto"        # reto -> revancha -> ayuda
         self.tesista_estado = "pide"      # pide -> reintento -> camina -> listo
         self.bryan_cd, self.bryan_vis, self.patada = BRYAN_CADA * 0.5, 0.0, 0.0
@@ -52,7 +60,7 @@ class Misiones:
     @property
     def completas(self):
         return (self.bryan_estado == "ayuda" and self.tesista_estado in ("camina", "listo")
-                and self.play.secreto.ayudo)
+                and self.darcy_estado == "informa" and self.play.secreto.ayudo)
 
     def _cerca(self, e, r=S.INTERACT_RANGE):
         p = self.play.player
@@ -61,24 +69,34 @@ class Misiones:
     # ------------------------------------------------------------------
     def interaccion(self):
         if self._cerca(self.bryan) and not self.ayuda:
-            return ("Hablar con Bryan H.", "bryan")
+            return ("Hablar con Edy", "bryan")
         if self.tesista_estado in ("pide", "reintento") and self._cerca(self.tesista):
             return ("Hablar con la tesista", "tesista")
+        if self._cerca(self.darcy):
+            return ("Hablar con Darcy", "darcy")
         return None
 
     def interactuar(self, kind):
         play = self.play
         if kind == "bryan":
             if self.bryan_estado == "ayuda":
-                play.hablar("Bryan H.", ["bryan"], [C.BRYAN_LISTO])
+                play.hablar("Edy", ["bryan"], [C.BRYAN_LISTO])
                 return
             lineas = C.BRYAN_RETO if self.bryan_estado == "reto" else [C.BRYAN_REVANCHA]
-            play.hablar("Bryan H.", ["bryan"], lineas,
+            play.hablar("Edy", ["bryan"], lineas,
                         opciones=[("¡Va, a los penales!", lambda: play.jugar(Penales(play, self._fin_penales))),
+                                  ("Ahora no", None)])
+        elif kind == "darcy":
+            if self.darcy_estado == "informa":
+                play.hablar("Darcy", ["darcy"], [C.DARCY_LISTO])
+                return
+            lineas = C.DARCY_RETO if self.darcy_estado == "reto" else [C.DARCY_REVANCHA]
+            play.hablar("Darcy", ["darcy"], lineas,
+                        opciones=[("¡Reparte!", lambda: play.jugar(Trilero(play, self._fin_trilero))),
                                   ("Ahora no", None)])
         elif kind == "tesista":
             lineas = C.TESISTA_PIDE if self.tesista_estado == "pide" else [C.TESISTA_REINTENTO]
-            play.hablar("Lucía, tesista", ["tesista"], lineas,
+            play.hablar("Danna, tesista", ["tesista"], lineas,
                         opciones=[("Te ayudo", lambda: play.jugar(Encuesta(play, self._fin_encuesta))),
                                   ("Ahora no", None)])
 
@@ -86,24 +104,25 @@ class Misiones:
         play, p = self.play, self.play.player
         if not gano:
             self.bryan_estado = "revancha"
-            play.hablar("Bryan H.", ["bryan"], [C.BRYAN_PERDISTE])
+            play.hablar("Edy", ["bryan"], [C.BRYAN_PERDISTE])
             return
         self.bryan_estado = "ayuda"
         self.bryan_cd = 8.0
 
         def premio():
             p.ammo = S.PLAYER_MAX_AMMO
-            play.toast(f"+Planchas al máximo ({S.PLAYER_MAX_AMMO}). Bryan te cubrirá cuando veas monstruos.", 4,
+            play.toast(f"+Planchas al máximo ({S.PLAYER_MAX_AMMO}). Edy te cubrirá cuando veas monstruos.", 4,
                        (150, 255, 180), nivel="personal")
             play.audio.play("pickup")
+            play.desbloquear("edy", "Edy")
             self._aviso_verdadero()
-        play.hablar("Bryan H.", ["bryan"], C.BRYAN_GANASTE, al_cerrar=premio)
+        play.hablar("Edy", ["bryan"], C.BRYAN_GANASTE, al_cerrar=premio)
 
     def _fin_encuesta(self, gano):
         play = self.play
         if not gano:
             self.tesista_estado = "reintento"
-            play.hablar("Lucía, tesista", ["tesista"], [C.TESISTA_PERDISTE])
+            play.hablar("Danna, tesista", ["tesista"], [C.TESISTA_PERDISTE])
             return
         self.tesista_estado = "camina"
 
@@ -117,25 +136,54 @@ class Misiones:
                            (150, 220, 255))
             play.audio.play("source")
             self._aviso_verdadero()
-        play.hablar("Lucía, tesista", ["tesista"], C.TESISTA_GANASTE, al_cerrar=premio)
+        play.hablar("Danna, tesista", ["tesista"], C.TESISTA_GANASTE, al_cerrar=premio)
+
+    def _fin_trilero(self, gano):
+        play = self.play
+        if not gano:
+            self.darcy_estado = "revancha"
+            play.hablar("Darcy", ["darcy"], [C.DARCY_PERDISTE])
+            return
+        self.darcy_estado = "informa"
+
+        def premio():
+            play.toast("Darcy ahora apuesta por la verdad: le cuenta las fuentes oficiales a todo el que pasa.", 4.5,
+                       (150, 220, 255), nivel="personal")
+            play.audio.play("source")
+            self._juntar_oyentes()
+            play.desbloquear("darcy", "Darcy")
+            self._aviso_verdadero()
+        play.hablar("Darcy", ["darcy"], C.DARCY_GANASTE, al_cerrar=premio)
+
+    def _juntar_oyentes(self):
+        """Unos estudiantes se acercan a escuchar a Darcy (quedan inmunes al rumor)."""
+        d = self.darcy
+        libres = [s for s in self.play.students if s.state != BELIEVER and not getattr(s, "sentado", False)]
+        libres.sort(key=lambda s: math.hypot(s.x - d.x, s.y - d.y))
+        for i, s in enumerate(libres[:3]):
+            a = math.pi * (0.25 + 0.25 * i)
+            s.x, s.y = self.play.world.nearest_free(d.x + math.cos(a) * 46, d.y + math.sin(a) * 40, s.radius)
+            s.immune, s.oyente = 1e9, (d.x, d.y)
+            s.mira = ((d.x - s.x) / 46, (d.y - s.y) / 46)
+            self.oyentes.append(s)
 
     def _aviso_verdadero(self):
         if self.completas:
-            self.play.toast("Ayudaste a Bryan, a Lucía y al grupo de Rydel... en el Rectorado pasará algo especial.",
+            self.play.toast("Ayudaste a Edy, a Danna, a Darcy y al grupo de Rydel... en el Rectorado pasará algo especial.",
                             4.5, (255, 230, 150))
 
     def absorber(self, puntos):
         """El rector descuenta lo que la tesis ya le explicó."""
         if self.escudo and puntos:
             self.escudo = 0
-            self.play.toast("El rector recordó la tesis de Lucía y no le hizo caso al monstruo.", 4, (150, 220, 255))
+            self.play.toast("El rector recordó la tesis de Danna y no le hizo caso al monstruo.", 4, (150, 220, 255))
             return puntos - 1
         return puntos
 
     # ------------------------------------------------------------------
     def update(self, dt):
         play = self.play
-        for n in (self.bryan, self.tesista):
+        for n in (self.bryan, self.tesista, self.darcy):
             n.tick_speech(dt)
         self.bryan.anim_t += dt
         self.charla_t -= dt
@@ -146,6 +194,10 @@ class Misiones:
             if self.tesista_estado == "pide" and self._cerca(self.tesista, 380) and not self.tesista.speech:
                 self.tesista.say(play.rnd.choice(("¿Una encuesta?", "Es para mi tesis...", "¡Solo un minuto!")),
                                  "normal", 2.2)
+            if self._cerca(self.darcy, 380) and not self.darcy.speech:
+                frases = C.DARCY_INFORMA if self.darcy_estado == "informa" else ("¿Una manito?", "¡Apuesto a que cierran!",
+                                                                                 "¿Dónde está el oficial?")
+                self.darcy.say(play.rnd.choice(frases), "curado" if self.darcy_estado == "informa" else "normal", 2.2)
         if self.tesista_estado == "camina":
             self._caminar_tesista(dt)
         if self.bryan_estado == "ayuda":
@@ -233,7 +285,7 @@ class Misiones:
 
     # ------------------------------------------------------------------
     def drawables(self, items, vis):
-        npcs = [self.bryan] if not self.ayuda else [self.ayuda]
+        npcs = ([self.bryan] if not self.ayuda else [self.ayuda]) + [self.darcy]
         if self.tesista_estado != "listo":
             npcs.append(self.tesista)
         for n in npcs:
@@ -244,20 +296,24 @@ class Misiones:
         if not self.ayuda and self.bryan_estado != "ayuda":
             b = self.bryan
             items.append((b.x + 1, b.y + 1, lambda s, c: self._draw_dominada(s, c)))
+        if vis(self.darcy):
+            items.append((self.darcy.x, self.darcy.y + 18, lambda s, c: self._draw_mesita(s, c)))
 
     def _draw_npc(self, surf, cam, n):
         draw_shadow(surf, cam, n.x, n.y, 10)
         hoja = getattr(self.play.sprites, n.hoja)
-        img = hoja[vista(cam, n.x, n.y, n.mira)][n.paso]
-        blit_billboard(surf, cam, img, n.x, n.y, 0, n.height, cache=True)
+        mira, alto, z = n.mira, n.height, 0.0
+        if not n.andando:
+            mira = vida.mirada(n.x, n.y, n.mira, self.play.jugadores)
+            alto, z = vida.respira(alto, n.x, n.y), vida.gesto(n)
+        img = hoja[vista(cam, n.x, n.y, mira)][n.paso]
+        blit_billboard(surf, cam, img, n.x, n.y, z, alto, cache=True)
 
     @staticmethod
     def _bola(surf, cam, x, y, z, radio=5):
         p = cam.project(x, y, z)
         if p and cam.on_screen(p[0], p[1]):
-            r = max(2, int(radio * p[2]))
-            pygame.draw.circle(surf, (250, 250, 250), (int(p[0]), int(p[1])), r)
-            pygame.draw.circle(surf, (40, 40, 40), (int(p[0]), int(p[1])), r, 1)
+            balon.dibujar(surf, p, max(4, int(radio * p[2])), (x + y + z) * 0.12)
 
     def _draw_pelota(self, surf, cam, b):
         v = math.hypot(b[2], b[3]) or 1
@@ -273,10 +329,26 @@ class Misiones:
         z = 8 + 26 * abs(math.sin(b.anim_t * 3.2))
         self._bola(surf, cam, b.x - 10, b.y + 6, z)
 
+    def _draw_mesita(self, surf, cam):
+        """La mesita del trilero: tres cartas boca abajo (o el comunicado, si ya informa)."""
+        if self.__dict__.get("_mesa") is None:
+            m = pygame.Surface((26, 16), pygame.SRCALPHA)
+            pygame.draw.rect(m, (110, 76, 50), (2, 8, 3, 8))
+            pygame.draw.rect(m, (110, 76, 50), (21, 8, 3, 8))
+            pygame.draw.rect(m, (30, 110, 70), (0, 4, 26, 6), border_radius=2)
+            for i in range(3):
+                pygame.draw.rect(m, (150, 30, 48), (3 + i * 7, 1, 6, 6), border_radius=1)
+                pygame.draw.rect(m, (236, 190, 70), (3 + i * 7, 1, 6, 6), 1, border_radius=1)
+            self._mesa = m
+        d = self.darcy
+        draw_shadow(surf, cam, d.x, d.y + 18, 12)
+        blit_billboard(surf, cam, self._mesa, d.x, d.y + 18, 0, 22, cache=True)
+
     def draw_top(self, surf, cam):
         play = self.play
         marcar = [(self.bryan, self.bryan_estado != "ayuda" and not self.ayuda),
-                  (self.tesista, self.tesista_estado in ("pide", "reintento"))]
+                  (self.tesista, self.tesista_estado in ("pide", "reintento")),
+                  (self.darcy, self.darcy_estado != "informa")]
         if self.ayuda:
             marcar.append((self.ayuda, False))
         if self.tesista_estado == "listo":
@@ -302,11 +374,11 @@ class Misiones:
             cuadros = play.sprites.voz("bryan")
             img = a_alto(cuadros[int(play.time * 10) % 2][1], 150)
             surf.blit(img, img.get_rect(midbottom=(caja.x + 62, caja.bottom - 2)))
-            ui.text(surf, f, "¡BRYAN H.", (caja.x + 124, caja.y + 22), 36, (255, 240, 210), True)
+            ui.text(surf, f, "¡EDY", (caja.x + 124, caja.y + 22), 36, (255, 240, 210), True)
             ui.text(surf, f, "AL RESCATE!", (caja.x + 124, caja.y + 64), 30, (255, 214, 70), True)
             return
         caja = pygame.Rect(12, 400, 230, 46)
         ui.panel(surf, caja, color=(60, 16, 26), alpha=220, border=(255, 214, 70), radius=10)
-        ui.text(surf, f, "Bryan te cubre", (caja.x + 14, caja.y + 4), 18, (255, 240, 210), True)
+        ui.text(surf, f, "Edy te cubre", (caja.x + 14, caja.y + 4), 18, (255, 240, 210), True)
         ui.bar(surf, pygame.Rect(caja.x + 14, caja.y + 30, caja.w - 28, 8), self.bryan_vis / BRYAN_DURA,
                (255, 214, 70))

@@ -551,17 +551,37 @@ class Rectorado(Cuarto):
 
     def actualizar(self, dt):
         play = self.play
-        if self.listo or play.ending or not self.cerca((self.rector.x, self.rector.y + 30), 110):
+        r = self.rector
+        cerca = [q for q in play.jugadores if math.hypot(r.x - q.x, r.y + 30 - q.y) < 110]
+        if self.listo or play.ending or play.dialogo or not cerca:
             return
-        if len(play.player.sources) == 3:
+        if any(len(q.sources) == 3 for q in play.jugadores):
             self.listo = True
-            self.rector.say("¡Fuentes oficiales! La UNI sigue abierta.", "curado", 4.0)
+            self._reunion()
+        elif not r.speech:
+            r.say(play.rnd.choice(C.RECTOR_LINEAS), "normal", 2.5)
+
+    def _reunion(self):
+        """Le entregan las fuentes al rector: charla con Chais (y Crackpi) y recién ahí el final."""
+        play = self.play
+        guion = list(C.RECTOR_FINAL_COOP if play.coop else C.RECTOR_FINAL)
+        if play.misiones.completas:
+            guion.insert(-1, C.RECTOR_AYUDARON)
+        quienes = ["rector", "chais"] + (["crackpi"] if play.coop else [])
+        nombres = {"rector": "Rector", "chais": "Chais", "crackpi": "Crackpi"}
+
+        def fin():
+            self.rector.say("¡La UNI sigue abierta!", "curado", 4.0)
             play.ganar()
-        elif not self.rector.speech:
-            self.rector.say(play.rnd.choice(C.RECTOR_LINEAS), "normal", 2.5)
+
+        play.hablar("Rector", quienes, [t for _, t in guion], al_cerrar=fin, nombres=[nombres[q] for q in quienes],
+                    turnos=[quienes.index(q) for q, _ in guion])
+
+    def _saludo(self):
+        return C.RECTOR_SECRETARIA_COOP if self.play.coop else C.RECTOR_SECRETARIA
 
     def al_entrar(self):
-        self.secretaria.say(C.RECTOR_SECRETARIA, "normal", 3.0)
+        self.secretaria.say(self._saludo(), "normal", 3.0)
 
     def propia(self):
         if self.cerca((self.secretaria.x, self.secretaria.y + 50)):
@@ -570,7 +590,7 @@ class Rectorado(Cuarto):
 
     def interactuar(self, kind):
         if kind == "secretaria":
-            self.secretaria.say(C.RECTOR_SECRETARIA, "normal", 2.6)
+            self.secretaria.say(self._saludo(), "normal", 2.6)
 
     def objetivo(self):
         if len(self.play.player.sources) == 3:

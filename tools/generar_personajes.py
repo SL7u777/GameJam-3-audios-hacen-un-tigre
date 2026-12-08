@@ -547,7 +547,7 @@ def torso(lz, p, f, d):
         nx, ny = math.cos(ang) * 1.9, -math.sin(ang) * 1.9
         lz.pintar(poligono([(hx - nx, hy - ny), (hx + nx, hy + ny), (ex + nx, ey + ny), (ex - nx, ey - ny)]),
                   ropa, ("cil", 12, 3))
-        if p.get("camiseta"):
+        if (p.get("camiseta") or p.get("polo")):
             mx, my = hx + (ex - hx) * 0.4, hy + (ey - hy) * 0.4
             lz.pintar(poligono([(mx - nx, my - ny), (mx + nx, my + ny), (ex + nx, ey + ny), (ex - nx, ey - ny)]),
                       p["piel"], ("cil", 12, 3), borde=False)
@@ -567,15 +567,18 @@ def torso(lz, p, f, d):
         lz.pintar(elipse(hx, hy, 1.9, 1.9), p["piel"])
         sw = ((0, 0), (0, 0), (0, 0))[f]
     for (x0, x1), dy in zip(((3.4, 6.8), (19.2, 22.6)), sw):
+        if d == "espalda" and ("izq" if x0 < 10 else "der") in p.get("alza", ()):
+            continue
         if p.get("saluda") and d == "frente" and x0 > 10:
             continue
-        if d == "frente" and (p.get("laptop") or p.get("lee") or p.get("pose") or (p.get("habla") and f and x0 < 10)):
+        if d == "frente" and (p.get("laptop") or p.get("lee") or p.get("pose") or (p.get("habla") and f and x0 < 10)
+                              or (p.get("bebe") and x0 > 10)):
             continue
         if p.get("celular"):
             lz.pintar(caja(x0, 24.5, x1, 32, 1.6), ropa, ("cil", (x0 + x1) / 2 - 0.5, 3))
             continue
         lz.pintar(caja(x0, 24.5 + dy, x1, 37 + dy, 1.6), ropa, ("cil", (x0 + x1) / 2 - 0.5, 3))
-        if p.get("camiseta"):
+        if (p.get("camiseta") or p.get("polo")):
             lz.pintar(caja(x0 + 0.3, 29.5 + dy, x1 - 0.3, 37 + dy), p["piel"], ("cil", (x0 + x1) / 2 - 0.5, 3),
                       borde=False)
             for x in range(int(x0 + 0.5), int(x1)):
@@ -645,6 +648,15 @@ def torso(lz, p, f, d):
             crucecita(lz)
         for i in range(8):
             lz.px(9 + i // 2, 24 + i, t[0]); lz.px(16 - i // 2, 24 + i, t[0])
+    elif p.get("polo"):                      # cuello de polo y tapeta con botones
+        cuello = tonos(ropa)[0] if sum(ropa) > 200 else tuple(min(255, c + 46) for c in ropa)
+        for i in range(3):
+            lz.px(10 + i, 23 + i, cuello); lz.px(15 - i, 23 + i, cuello)
+            lz.px(10 + i, 24 + i, cuello); lz.px(15 - i, 24 + i, cuello)
+        for y in range(25, 30):
+            lz.px(12, y, cuello)
+        for y in (26, 28):
+            lz.px(13, y, (200, 200, 206))
     elif p.get("camiseta"):
         dt = p["detalle"]
         for i in range(4):
@@ -750,7 +762,7 @@ def pose_brazos(lz, p, f):
     der = q[2:] if len(q) > 2 else ((sim(q[0][0]), q[0][1]), (sim(q[1][0]), q[1][1]))
     for hombro, (codo, mano) in (((5.1, 25.5), izq), ((20.9, 25.5), der)):
         brazo(lz, p["ropa"], hombro, codo, 1.8)
-        brazo(lz, p["piel"] if p.get("camiseta") else p["ropa"], codo, mano, 1.7)
+        brazo(lz, p["piel"] if (p.get("camiseta") or p.get("polo")) else p["ropa"], codo, mano, 1.7)
         lz.pintar(elipse(mano[0], mano[1], 1.9, 1.8), p["piel"])
 
 
@@ -804,6 +816,46 @@ def boca(lz, p):
         lz.px(x, y, (96, 36, 44)); lz.px(x, y + 1, (176, 84, 92))
 
 
+GESTOS = {        # (ojo izquierdo, ojo derecho) en una grilla de 4x5 dentro de cada ojo
+    "dolor": (((0, 0), (1, 1), (2, 2), (3, 2), (1, 3), (0, 4)), ((3, 0), (2, 1), (1, 2), (0, 2), (2, 3), (3, 4))),
+    "feliz": (((0, 3), (1, 2), (2, 2), (3, 3)),) * 2,
+    "parpadeo": (((0, 3), (1, 3), (2, 3), (3, 3)),) * 2,
+    "mareado": (((1, 0), (2, 0), (0, 1), (3, 1), (0, 2), (3, 2), (1, 3), (2, 3), (1, 1)),
+                ((1, 0), (2, 0), (0, 1), (3, 1), (0, 2), (3, 2), (1, 3), (2, 3), (2, 2))),
+    "mareado2": (((1, 0), (2, 0), (0, 1), (3, 1), (0, 2), (3, 2), (1, 3), (2, 3), (2, 2)),
+                 ((1, 0), (2, 0), (0, 1), (3, 1), (0, 2), (3, 2), (1, 3), (2, 3), (1, 1))),
+}
+BOCAS = {"dolor": ((11, 21), (12, 21), (13, 21), (14, 21), (11, 22), (14, 22), (12, 22), (13, 22)),
+         "feliz": ((10, 20), (11, 21), (12, 21), (13, 21), (14, 21), (15, 20)),
+         "cansado": ((11, 22), (12, 22), (13, 22), (14, 22)),
+         "mareado": ((10, 22), (11, 21), (12, 22), (13, 21), (14, 22), (15, 21))}
+
+
+def expresion(lz, p, gesto):
+    """Ojos y boca de la carita del HUD (sólo de frente)."""
+    piel, y0 = p["piel"], 16
+    base = gesto.rstrip("2")
+    for x0, ojo in zip((7, 15), GESTOS.get(gesto, ((),) * 2) if gesto != "cansado" else ((), ())):
+        if gesto == "cansado":
+            continue
+        for x in range(x0, x0 + 4):
+            for y in range(y0, y0 + 5):
+                lz.px(x, y, piel)
+        for dx, dy in ojo:
+            lz.px(x0 + dx, y0 + dy, OUT)
+    if gesto == "cansado":                      # párpados a media asta y una gota de sudor
+        for x0 in (7, 15):
+            for x in range(x0, x0 + 4):
+                lz.px(x, y0, piel); lz.px(x, y0 + 1, piel); lz.px(x, y0 + 2, OUT)
+        for x, y in ((21, 12), (21, 13), (20, 13), (21, 14)):
+            lz.px(x, y, (150, 210, 255))
+    for x, y in BOCAS.get(base, ()):
+        lz.px(x, y, (96, 36, 44))
+    if base == "dolor":
+        for x in (12, 13):
+            lz.px(x, 22, (176, 84, 92))
+
+
 def sprite(p, d, f=0, abierta=0):
     lz = Lienzo()
     vista = "lado" if d in ("izquierda", "derecha") else d
@@ -821,6 +873,8 @@ def sprite(p, d, f=0, abierta=0):
             bigote(lz, p, vista)
         if abierta and vista == "frente":
             boca(lz, p)
+        if p.get("gesto") and vista == "frente":
+            expresion(lz, p, p["gesto"])
     if p.get("audifonos") and vista == "frente" and not p.get("celular"):
         audifonos(lz, p)
     if p.get("pose") and vista == "frente":
@@ -913,6 +967,9 @@ REPARTO["crackpi"] = dict(piel=(120, 82, 58), pelo=(16, 14, 12), peinado="corto"
                           detalle=(70, 70, 80), pantalon=(40, 54, 112), zapato=(28, 26, 30))
 REPARTO["crackpi_saluda"] = dict(REPARTO["crackpi"], saluda=True)
 REPARTO["crackpi_celebra"] = dict(REPARTO["crackpi"], pose="celebra")
+# Darcy, el apostador del trilero (amigo de los autores): polo negro, algo moreno, pelo negro y lentes
+REPARTO["darcy"] = dict(piel=(200, 150, 112), pelo=(22, 20, 20), peinado="peinado", lentes=True, ropa=(32, 32, 36),
+                        polo=True, detalle=(40, 40, 46), pantalon=(48, 52, 86), zapato=(30, 28, 30))
 MENU = {"chais_lee", "chais_saluda", "crackpi", "crackpi_saluda"}
 REPARTO.update({f"estudiante_{v:02d}": estudiante(v) for v in range(N_ESTUDIANTES)})
 # el grupo secreto: cada uno con su ropa
@@ -957,6 +1014,8 @@ REPARTO["tesista"] = dict(piel=(240, 200, 170), pelo=(70, 40, 30), peinado="larg
 for _pose in ("arquero", "celebra", "lamenta"):
     REPARTO["bryan_" + _pose] = dict(REPARTO["bryan"], pose=_pose)
 REPARTO["chais_celebra"] = dict(REPARTO["chais"], pose="celebra")
+for _n in ("willy", "darcy"):
+    REPARTO[_n + "_celebra"] = dict(REPARTO[_n], pose="celebra")
 for _pose in ("celebra", "lamenta"):
     REPARTO["tesista_" + _pose] = dict(REPARTO["tesista"], pose=_pose, planchas=False)
 REPARTO.update({f"estudiante_{v:02d}_celebra": dict(estudiante(v), pose="celebra") for v in range(N_ESTUDIANTES)})
@@ -969,7 +1028,7 @@ for _i, (_v, _t) in enumerate(((3, (150, 40, 40)), (8, (40, 90, 150)), (5, (60, 
                                             tapa=_t)
 
 # retratos que hablan en los diálogos
-HABLAN = ["bryan", "tesista", "chais", "cientifico", "willy", "rector", "profe", "montoya", "secretaria", "copias", "sebas", "isaac"]
+HABLAN = ["bryan", "tesista", "darcy", "chais", "crackpi", "cientifico", "willy", "rector", "profe", "montoya", "secretaria", "copias", "sebas", "isaac"]
 HABLAN += [f"estudiante_{v:02d}" for v in range(N_ESTUDIANTES)] + ["clase_" + n for n in CLASE]
 for _n in HABLAN:
     REPARTO[_n + "_habla"] = dict(REPARTO[_n], habla=True)
@@ -1014,6 +1073,92 @@ def sueno(nombre="chais"):
     return cuadros + cuadros
 
 
+# tomando Hey Fit: (tapa, ángulo de la tapa hacia la base, codo, cabeza atrás, cuánto queda)
+SORBOS = (((19, 23), 90, (23.6, 31.5), 0, 1.0), ((15.6, 24), 14, (25, 31), 0, 1.0),
+          ((13.4, 21.8), -20, (25.2, 27), 0, 0.8), ((13.4, 21.2), -46, (25.4, 23.5), -1, 0.55),
+          ((13.4, 20.8), -56, (25.4, 22), -2, 0.3), ((19, 24.5), 90, (23.6, 32), 0, 0.12))
+HEYFIT = {False: ((250, 176, 196), (226, 36, 74), (238, 70, 96), (214, 236, 60)),
+          True: ((250, 196, 30), (40, 72, 190), (34, 62, 168), (255, 214, 40))}
+
+
+def botella(lz, tapa_en, ang, nivel, dorado):
+    liquido, tapa, etiqueta, letra = HEYFIT[dorado]
+    ux, uy = math.cos(math.radians(ang)), math.sin(math.radians(ang))
+
+    def tramo(a, b, r, color, borde=True):
+        lz.pintar(poligono([(tapa_en[0] + ux * s - uy * k, tapa_en[1] + uy * s + ux * k)
+                            for s, k in ((a, -r), (b, -r), (b, r), (a, r))]), color, borde=borde)
+    tramo(0, 2.2, 1.7, tapa)
+    tramo(2.2, 4, 1.5, (220, 236, 242))
+    tramo(4, 14, 2.9, (224, 238, 244))                       # envase vacío
+    tramo(4, 4 + 10 * nivel, 2.6, liquido, borde=False)
+    tramo(7, 11.5, 2.9, etiqueta, borde=False)
+    tramo(8.4, 9.6, 1.6, (255, 255, 255), borde=False)
+    tramo(10, 10.8, 1.6, letra, borde=False)
+    return tapa_en[0] + ux * 8.5, tapa_en[1] + uy * 8.5
+
+
+def bebe(nombre, dorado):
+    """Toma el Hey Fit de un trago: lo sube, se lo lleva a la boca, echa la cabeza atrás y lo baja."""
+    p = REPARTO[nombre]
+    manga = p["piel"] if (p.get("camiseta") or p.get("polo")) else p["ropa"]
+    cuadros = []
+    for i, (tapa_en, ang, codo, atras, nivel) in enumerate(SORBOS):
+        s = sprite(dict(p, bebe=True, gesto="parpadeo" if i >= 2 else None), "frente")
+        if atras:                          # la cabeza sube sobre el cuerpo, sin dejar hueco en el cuello
+            s.blit(s.subsurface((0, 0, W, PAD + 24)).copy(), (0, atras))
+        lz = Lienzo()
+        brazo(lz, p["ropa"], (20.9, 25.5), codo, 1.8)
+        mano = botella(lz, tapa_en, ang, nivel, dorado)
+        brazo(lz, manga, codo, mano, 1.7)
+        lz.pintar(elipse(mano[0], mano[1], 2.1, 1.9), p["piel"])
+        s.blit(lz.superficie(), (0, 0))
+        cuadros.append(s)
+    return cuadros
+
+
+CARAS = ("normal", "parpadeo", "dolor", "cansado", "mareado", "mareado2", "feliz")
+
+
+def caras(nombre):
+    """Caritas para el HUD: la cabeza de frente con cada gesto, recortada al mismo cuadro."""
+    base = {k: v for k, v in REPARTO[nombre].items() if k not in ("pose", "habla", "celular", "laptop", "lee")}
+    cuadros = [sprite(dict(base, gesto=None if g == "normal" else g), "frente") for g in CARAS]
+    alto = PAD + 26
+    a = np.zeros((W, alto), bool)
+    for c in cuadros:
+        a |= pygame.surfarray.array_alpha(c)[:, :alto] > 0
+    xs, ys = np.nonzero(a.any(1))[0], np.nonzero(a.any(0))[0]
+    r = pygame.Rect(xs[0], ys[0], xs[-1] - xs[0] + 1, ys[-1] - ys[0] + 1)
+    hoja = pygame.Surface((r.w * len(cuadros), r.h), pygame.SRCALPHA)
+    for i, c in enumerate(cuadros):
+        hoja.blit(c, (i * r.w, 0), r)
+    return hoja
+
+
+# (lado, hombro, codo, mano). Solo: las dos manos juntas arriba; de a dos: una mano cada uno, hacia el centro
+EMPUNA = ((("izq", (5.1, 25.5), (0.8, 14.5), (11.4, 1.5)), ("der", (20.9, 25.5), (25.2, 14.5), (14.6, 1.5))),
+          (("der", (20.9, 25.5), (27.2, 17), (28, 5)),),
+          (("izq", (5.1, 25.5), (-1.2, 17), (-2, 2)),))
+
+
+def empuna(nombre):
+    """De espaldas alzando la espada: cuadro 0 solo, 1 quien está a la izquierda, 2 quien está a la derecha."""
+    p = REPARTO[nombre]
+    manga = p["piel"] if (p.get("camiseta") or p.get("polo")) else p["ropa"]
+    cuadros = []
+    for brazos in EMPUNA:
+        s = sprite(dict(p, alza=[b[0] for b in brazos]), "espalda")
+        lz = Lienzo()
+        for _, hombro, codo, mano in brazos:
+            brazo(lz, p["ropa"], hombro, codo, 1.8)
+            brazo(lz, manga, codo, mano, 1.7)
+            lz.pintar(elipse(mano[0], mano[1], 1.9, 1.8), p["piel"])
+        s.blit(lz.superficie(), (0, 0))
+        cuadros.append(s)
+    return cuadros
+
+
 def recorte(hojas):
     a = np.zeros((W, H), bool)
     for cuadros in hojas.values():
@@ -1033,11 +1178,19 @@ def main():
         else:
             hojas[n] = [sprite(p, d, f) for d in VISTAS for f in range(3)]
     hojas["chais_sueno"] = sueno()   # 6 cuadros: los 3 de «frente» y los 3 de «izquierda»
-    hojas["crackpi_sueno"] = sueno("crackpi")
+    for n in ("crackpi", "willy", "bryan", "darcy"):
+        hojas[n + "_sueno"] = sueno(n)
+    for n in ("chais", "crackpi"):
+        hojas[n + "_bebe"] = bebe(n, dorado=True)
+        hojas[n + "_espada"] = empuna(n)
+    for n in CLASE:
+        hojas[f"clase_{n}_bebe"] = bebe("clase_" + n, dorado=False)
 
     def grupo(n):                    # cada grupo con su recorte para no cambiar el tamaño de los demás
-        if n in ("chais_sueno", "crackpi_sueno"):
+        if n.endswith("_sueno"):
             return n
+        if n.endswith(("_bebe", "_espada")):
+            return n.rsplit("_", 1)[1]
         if n in MENU:
             return "menu"
         return ("pose" if n.endswith(("_saluda", "_jala")) else "habla" if n.endswith("_habla")
@@ -1045,12 +1198,20 @@ def main():
                 else "parque" if n.startswith("parque_") else "")
     recortes = {g: recorte({n: c for n, c in hojas.items() if grupo(n) == g}) for g in {grupo(n) for n in hojas}}
     rn = recortes[""]
+    eje = PAD + int(EJE)                             # centrado en el cuerpo aunque el brazo salga a un lado
+    for g in ("bebe", "espada"):
+        r = recortes[g]
+        medio = max(eje - r.left, r.right - eje)
+        recortes[g] = pygame.Rect(eje - medio, r.y, 2 * medio, r.h)
     for n, cuadros in hojas.items():
         r = recortes[grupo(n)]
         hoja = pygame.Surface((r.w * 3, r.h * 4), pygame.SRCALPHA)
         for i, s in enumerate(cuadros):
             hoja.blit(s, ((i % 3) * r.w, (i // 3) * r.h), r)
         pygame.image.save(hoja, os.path.join(SALIDA, n + ".png"))
+    os.makedirs(os.path.join(SALIDA, "caras"), exist_ok=True)
+    for n in ("chais", "crackpi", "willy", "bryan", "darcy"):
+        pygame.image.save(caras(n), os.path.join(SALIDA, "caras", n + ".png"))
     print(f"{len(hojas)} hojas de {rn.w}x{rn.h} en {SALIDA}")
 
 

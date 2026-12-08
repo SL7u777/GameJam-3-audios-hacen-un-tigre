@@ -17,7 +17,7 @@ ALMUERZO = (30 / 180, 90 / 180)          # 12:30 pm a 1:30 pm
 COLA = pygame.Rect(430, 2405, 260, 60)
 PUESTOS = [(665 - i * 19, 2432 + (i % 2) * 6) for i in range(11)]
 MONTOYA_VEL = 150
-MONTOYA_CD = 35.0
+MONTOYA_CD = 60.0
 MONTOYA_GRITOS = ("¡Joven! ¡Joven!", "¡Una preguntita!", "¡Para el canal!", "¡Espere, joven!")
 COLA_LINES = ["¡No se cuelen!", "¿Hoy hay pollo?", "Ya va a abrir...", "Dicen que hay segundo",
               "Guárdame el sitio", "¿Y el ticket?"]
@@ -47,7 +47,8 @@ class Eventos:
         self.entrevista = None
         self.rects = []
         self.montoya = None
-        self.montoya_cd = 8.0     # cuenta solo después de la primera fuente
+        self.objetivo = None       # a quién sigue o entrevista Montoya
+        self.montoya_cd = 20.0     # cuenta solo después de la primera fuente
 
     # ------------------------------------------------------------------
     def update(self, dt):
@@ -75,13 +76,28 @@ class Eventos:
         if q:
             self.preguntas.append(q)
 
+    def _mas_cercano(self):
+        """El jugador libre más cercano a Montoya (cambia solo si el otro está claramente más cerca)."""
+        play, m = self.play, self.montoya
+        libres = [q for q in play.jugadores if not q.riding and q.hp > 0 and q.caido <= 0]
+        if not m or not libres:
+            return libres[0] if libres else play.player
+        dist = lambda q: math.hypot(q.x - m.x, q.y - m.y) - (60 if q is self.objetivo else 0)
+        return min(libres, key=dist)
+
     def _montoya(self, dt):
+        if not (self.montoya and self.montoya.yendo > 0):
+            self.objetivo = self._mas_cercano()
+        with self.play._como(self.objetivo or self.play.player):
+            self._seguir(dt)
+
+    def _seguir(self, dt):
         play, p = self.play, self.play.player
         m = self.montoya
         if not m:
-            if p.sources:
+            if any(q.sources for q in play.jugadores):
                 self.montoya_cd -= dt
-            if self.montoya_cd <= 0 and not play.dentro and not p.riding:
+            if self.montoya_cd <= 0 and not play.dentro and not p.riding and play.final.estado is None:   # tras el Tigre ya no hay nota
                 self._aparecer()
             return
         m.tick_speech(dt)
@@ -214,6 +230,10 @@ class Eventos:
         self.boca = Boca(self.play, "montoya")
 
     def responder(self, i):
+        with self.play._como(self.objetivo or self.play.player):
+            self._responder(i)
+
+    def _responder(self, i):
         e, play, p = self.entrevista, self.play, self.play.player
         if not e or e["res"] is not None:
             return
@@ -240,6 +260,10 @@ class Eventos:
         return e["linea"] + "  " + e["pregunta"] if e["res"] is None else e["linea"]
 
     def update_entrevista(self, dt):
+        with self.play._como(self.objetivo or self.play.player):
+            self._avanzar(dt)
+
+    def _avanzar(self, dt):
         e = self.entrevista
         texto = self._dicho()
         antes = int(e["c"])
@@ -256,7 +280,8 @@ class Eventos:
         elif e["res"] is not None and e["t"] > 2.6:
             play, p = self.play, self.play.player
             if e["elegida"] is not None and e["res"]:
-                play.toast("¡La entrevista se hizo viral! La gente verifica antes de reenviar. +1 VERDAD [Q]",
+                tecla = "L" if play.coop and p is play.jugadores[1] else "Q"
+                play.toast(f"¡La entrevista se hizo viral! La gente verifica antes de reenviar. +1 VERDAD [{tecla}]",
                            4.5, (150, 220, 255))
             elif e["elegida"] is not None:
                 self._meme()
@@ -360,7 +385,7 @@ class Eventos:
             return
         play = self.play
         f = play.app.fonts_menu
-        area = marco(surf, f, [self.boca.imagen()], "Montoya  ·  EN VIVO", e["abierto"], entra=e["abierto"])
+        area = marco(surf, f, [self.boca.imagen()], "Montoya  ·  EN VIVO" + (f" con {self.objetivo.nombre}" if self.play.coop and self.objetivo else ""), e["abierto"], entra=e["abierto"])
         rec = (CAJA.right - 30, CAJA.y + 24)
         ui.text(surf, f, "REC · ENTREVISTA EN LA UNI", rec, 18, (255, 255, 255), True, "midright")
         if int(e["t"] * 2) % 2 == 0:

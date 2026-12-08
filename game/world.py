@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 import pygame
 
 from . import settings as S
+from . import vida
 from .cerro import Cerro
 from .ciudad import Ciudad
 from .engine3d import LADO, blit_billboard, draw_box, draw_poly, draw_tank, shade, wall_quad, windows_south
@@ -253,6 +254,7 @@ class World:
     """Datos del campus + colisiones + dibujo del escenario 3D."""
 
     def __init__(self, fonts):
+        self.arena = None            # batalla final: la arena manda en las colisiones
         self.buildings = _buildings()
         for b in self.buildings:
             b.color = _vivo(b.color)
@@ -284,6 +286,8 @@ class World:
     # Colisiones
     # ------------------------------------------------------------------
     def blocked(self, x, y, r):
+        if self.arena is not None:
+            return self.arena.blocked(x, y, r)
         if not (150 + r <= x <= 1540 - r and 120 + r <= y <= 3740 - r):
             return True
         for b in self.solids:
@@ -394,6 +398,10 @@ class World:
                 h, _, _, crece = DECO[nombre]
                 tapa = not cam.fp and crece and 0 < y - jy < 100 and abs(x - jx) < 48
                 img = self._translucido(sprites.deco[nombre]) if tapa else sprites.deco[nombre]
+                if nombre.startswith("parque_"):            # los que estudian en el parque respiran
+                    out.append((x, y, lambda s, c, x=x, y=y, img=img, h=h:
+                                self._billboard(s, c, img, x, y, vida.respira(h, x, y, 0.025))))
+                    continue
                 out.append((x, y, lambda s, c, x=x, y=y, img=img, h=h, k=crece:
                             self._billboard(s, c, img, x, y, h * (c.zk if k else 1))))
         for poste in self.postes:

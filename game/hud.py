@@ -4,8 +4,10 @@ import math
 import pygame
 
 from . import settings as S
+from . import hud_jugador as HJ
 from . import ui
 from .entities import BELIEVER, CURED
+from .iconos import cara_manchas, icono
 from .sprites import SOURCE_COLORS
 from .world import GOAL, GRASS, HILLS, ROADS, ROUTE, POI
 
@@ -174,42 +176,74 @@ def _clock_text(play):
     return f"{h12}:{m:02d} pm", frac
 
 
+def _panel_arena(surf, play, fonts):
+    """En el cerco el reloj está congelado y las fuentes van en la barra del Tigre: sólo vida y planchas."""
+    p = play.player
+    ui.panel(surf, (12, 12, 330, 96))
+    HJ.carita(surf, play.sprites, p, pygame.Rect(22, 20, 72, 72), (255, 150, 160), p.dorado > 0)
+    HJ.barra_hp(surf, fonts, p, pygame.Rect(104, 26, 226, 18))
+    HJ.planchas(surf, fonts, play.sprites, p, (104, 66), p.dorado > 0)
+    HJ.verdad(surf, fonts, p, (226, 66))
+    if p.dorado > 0:
+        _insignia_dorada(surf, play, fonts)
+
+
+def borde_objetivo(play, obj):
+    """El panel del objetivo parpadea en amarillo un momento cuando el objetivo cambia."""
+    clave = "".join(c for c in obj if not c.isdigit())
+    ahora = pygame.time.get_ticks()
+    if clave != getattr(play, "_obj_clave", clave):
+        play._obj_desde = ahora
+    play._obj_clave = clave
+    k = (ahora - getattr(play, "_obj_desde", -9999)) / 1000
+    return S.AMARILLO if k < 1.6 and int(k * 5) % 2 == 0 else S.GUINDA
+
+
 def draw_hud(surf, play, fonts):
     p = play.player
+    final = getattr(play, "final", None)
+    if final and final.en_arena:
+        _panel_arena(surf, play, fonts)
+        if final.pelea or final.estado == "fuente":
+            final.draw_barra(surf, fonts, pygame.Rect(S.WIDTH // 2 - 170, 12, 340, 58))
+        _objetivo_y_minimapa(surf, play, fonts)
+        return
     # ---- panel izquierdo -------------------------------------------------
-    ui.panel(surf, (12, 12, 300, 150))
+    ui.panel(surf, (12, 12, 330, 170))
     clock, frac = _clock_text(play)
     col = (255, 90, 90) if frac > 0.85 and int(play.time * 3) % 2 else (255, 255, 255)
     ui.text(surf, fonts, clock, (24, 18), 30, col, bold=True)
     ui.text(surf, fonts, "Examen: 3:00 pm", (160, 28), 15, (230, 200, 120))
-    ui.text(surf, fonts, "Vida", (24, 60), 15)
-    _barra_vida(surf, play, pygame.Rect(70, 60, 230, 18))
-    _planchas(surf, p, fonts)
-    ui.text(surf, fonts, f"Verdad [Q]: {p.wave_charges}", (165, 88), 17, (150, 200, 255), bold=True)
-    x = 24
-    if p.boost_t > 0:
-        ui.text(surf, fonts, "¡Hey Fit! +velocidad", (x, 112), 15, (120, 255, 160))
-        x += fonts.get(15).size("¡Hey Fit! +velocidad")[0] + 16
+    HJ.carita(surf, play.sprites, p, pygame.Rect(22, 58, 72, 72), (255, 150, 160), p.boost_t > 0 or p.dorado > 0)
+    HJ.barra_hp(surf, fonts, p, pygame.Rect(104, 62, 226, 18))
+    HJ.planchas(surf, fonts, play.sprites, p, (104, 98), p.dorado > 0)
+    HJ.verdad(surf, fonts, p, (226, 98))
+    x = 104
+    if p.boost_t > 0:                       # zapatilla con los segundos que quedan
+        surf.blit(icono("zapatilla", 28), (x, 112))
+        seg = f"{int(p.boost_t) + 1} s"
+        ui.text(surf, fonts, seg, (x + 32, 126), 14, (120, 255, 160), True, "midleft")
+        x += 32 + fonts.get(14, True).size(seg)[0] + 18
     if play.manchas.following:
-        ui.text(surf, fonts, "Manchas te acompaña", (x, 112), 15, (240, 240, 240))
+        cara_manchas(surf, play.sprites, pygame.Rect(x, 112, 32, 28))
+        ui.text(surf, fonts, "Manchas", (x + 38, 126), 15, (240, 240, 240), True, "midleft")
     x = 24
     for name in ("ENFEN", "SENAMHI", "INDECI"):
         have = name in p.sources
         locked = not play.unlocked(name)
-        r = pygame.Rect(x, 134, 88, 20)
+        r = pygame.Rect(x + 4, 146, 96, 24)
         pygame.draw.rect(surf, SOURCE_COLORS[name] if have else (70, 60, 65), r, border_radius=4)
         pygame.draw.rect(surf, (255, 255, 255), r, 1, border_radius=4)
         lbl = play.unlock_clock(name) if locked else name
         img = fonts.get(13, True).render(lbl, True, (255, 255, 255) if have else (170, 160, 160))
         surf.blit(img, img.get_rect(center=r.center))
-        x += 94
+        x += 102
 
-    if p.dorado > 0 or p.dorados:
+    if p.dorado > 0:
         _insignia_dorada(surf, play, fonts)
 
     # ---- medidor del rector (arriba al centro) ---------------------------
     cx = S.WIDTH // 2
-    final = getattr(play, "final", None)
     if final and (final.pelea or final.estado == "fuente"):
         final.draw_barra(surf, fonts, pygame.Rect(cx - 170, 12, 340, 58))
         _objetivo_y_minimapa(surf, play, fonts)
@@ -237,55 +271,12 @@ def _objetivo_y_minimapa(surf, play, fonts):
     txt, tope = "Objetivo: " + obj, S.WIDTH - 185 - 36          # el panel crece con el texto sin tocar el minimapa
     size = next((t for t in (17, 15, 13) if fonts.get(t, True).size(txt)[0] + 24 <= tope), 13)
     ancho = min(tope, max(560, fonts.get(size, True).size(txt)[0] + 24))
-    ui.panel(surf, (12, S.HEIGHT - 52, ancho, 40))
+    ui.panel(surf, (12, S.HEIGHT - 52, ancho, 40), border=borde_objetivo(play, obj))
     ui.text(surf, fonts, txt, (24, S.HEIGHT - 32), size, (255, 240, 200), True, "midleft")
 
-    # ---- minimapa -----------------------------------------------------------
-    dibujar_minimapa(surf, play, fonts)
-
-
-def _planchas(surf, p, fonts):
-    """Contador de planchas; con pocas palpita en rojo (más rápido en 0)."""
-    if p.ammo > S.POCAS_PLANCHAS:
-        ui.text(surf, fonts, f"Planchas: {p.ammo}", (24, 88), 17, (250, 250, 240), bold=True)
-        return
-    t = pygame.time.get_ticks() / 1000
-    k = 0.5 + 0.5 * math.sin(t * (11 if p.ammo <= 0 else 6))
-    brillo = pygame.Surface((128, 24), pygame.SRCALPHA)
-    pygame.draw.rect(brillo, (230, 40, 40, int(60 + 140 * k)), brillo.get_rect(), border_radius=6)
-    surf.blit(brillo, (18, 85))
-    ui.text(surf, fonts, f"Planchas: {p.ammo}", (24, 88), 17, (255, int(150 + 105 * k), int(150 + 105 * k)), bold=True)
-
-
-def _barra_vida(surf, play, rect):
-    """Vida en verde; la vida máxima sacrificada queda bloqueada en gris al final."""
-    p = play.player
-    color = (220, 60, 70) if p.hp < 35 else (90, 200, 110)
-    if not p.perdida:
-        ui.bar(surf, rect, p.hp / p.max_hp, color)
-        return
-    total = p.max_hp + p.perdida
-    pygame.draw.rect(surf, (50, 40, 45), rect, border_radius=5)
-    inner = rect.inflate(-4, -4)
-    w_vida = int(inner.width * p.hp / total)
-    w_max = int(inner.width * p.max_hp / total)
-    if w_vida:
-        pygame.draw.rect(surf, color, (inner.x, inner.y, w_vida, inner.height), border_radius=4)
-    gris = pygame.Rect(inner.x + w_max, inner.y, inner.right - inner.x - w_max, inner.height)
-    pygame.draw.rect(surf, (95, 92, 98), gris)
-    antes = surf.get_clip()
-    surf.set_clip(gris)
-    for x in range(gris.x - gris.height, gris.right, 6):
-        pygame.draw.line(surf, (70, 68, 74), (x, gris.bottom), (x + gris.height, gris.y), 2)
-    surf.set_clip(antes)
-    if p.sacrificio_t > 0:
-        k = p.sacrificio_t / 1.2
-        if int(p.sacrificio_t * 10) % 2:
-            capa = pygame.Surface(gris.size, pygame.SRCALPHA)
-            capa.fill((230, 50, 50, int(220 * k)))
-            surf.blit(capa, gris)
-    pygame.draw.line(surf, (220, 220, 220), (gris.x, rect.y + 2), (gris.x, rect.bottom - 3), 2)
-    pygame.draw.rect(surf, (255, 255, 255), rect, 2, border_radius=5)
+    # ---- minimapa (en la arena de la batalla final no hay campus que mostrar) ----
+    if not play.final.en_arena:
+        dibujar_minimapa(surf, play, fonts)
 
 
 def brillo_dorado(img, t):
@@ -306,17 +297,13 @@ def brillo_dorado(img, t):
 def _insignia_dorada(surf, play, fonts):
     p = play.player
     oro = (255, 215, 70)
-    caja = pygame.Rect(320, 12, 134, 46)
+    caja = pygame.Rect(352, 12, 134, 46)
     ui.panel(surf, caja, border=oro)
     icono = pygame.transform.scale(play.sprites.heyfit_dorado, (17, 36))
     brillo_dorado(icono, play.time)
     surf.blit(icono, (caja.x + 10, caja.y + 5))
-    if p.dorado > 0:
-        ui.text(surf, fonts, "¡DORADO!", (caja.x + 38, caja.y + 5), 15, oro, True)
-        ui.bar(surf, (caja.x + 38, caja.y + 26, 88, 12), p.dorado / S.DORADO_TIEMPO, oro)
-    else:
-        ui.text(surf, fonts, "Hey Fit", (caja.x + 38, caja.y + 4), 14, oro, True)
-        ui.text(surf, fonts, "dorado  [F]", (caja.x + 38, caja.y + 22), 14, (255, 255, 255), True)
+    ui.text(surf, fonts, "¡DORADO!", (caja.x + 38, caja.y + 5), 15, oro, True)
+    ui.bar(surf, (caja.x + 38, caja.y + 26, 88, 12), min(1.0, p.dorado / (p.dorado_max or 1)), oro)
 
 
 def draw_objective_arrow(surf, play, cam):

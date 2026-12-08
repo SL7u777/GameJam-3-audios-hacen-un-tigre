@@ -67,15 +67,17 @@ class Player(Entity):
         self.riding = None
         self.vaquita_blessing = False
         self.lento = 1.0
-        self.dorado = 0.0            # Hey Fit dorado activo (segundos)
-        self.dorados = 0             # Hey Fit dorados guardados
+        self.dorado = self.dorado_max = 0.0   # Hey Fit dorado activo (segundos): tiro rápido
         self.perdida = 0             # vida máxima sacrificada (se ve gris en la barra)
         self.sacrificio_t = 0.0      # animación del sacrificio
         self.esquive, self.esquive_cd, self.invul = 0.0, 0.0, 0.0
         self.caido, self.pj, self.nombre = 0.0, "chais", "CHAIS"     # cooperativo: rendido hasta que lo despierten
         self.capi = self.capi_barra = self.capi_cd = 0.0             # SUSTI: modo capibara de Crackpi
         self.capi_trans = self.capi_salto = self.capi_aplasta = 0.0
+        self.racha = 0.0                                             # SUSTI: TODO O NADA de Darcy
         self.esquive_dir, self.estela, self.esquive_listo = (0.0, 1.0), [], 0.0
+        self.pose, self.alfa = None, 255     # cinemáticas: salto/giro/estirón y transparencia
+        self.bebe = None                     # avance (0..1) mientras toma un Hey Fit
 
     def update(self, dt, move, world):
         self.tick_speech(dt)
@@ -126,7 +128,7 @@ class Player(Entity):
         return True
 
     def damage(self, amount):
-        if self.riding or self.dorado > 0 or self.invul > 0 or self.caido > 0 or self.capi > 0:
+        if self.riding or self.invul > 0 or self.caido > 0 or self.capi > 0:
             return
         self.hp = max(0.0, self.hp - amount)
         self.hurt_t = S.HURT_DUR
@@ -154,6 +156,7 @@ class Student(Entity):
         self.chat_t = rnd.uniform(2, 6)
         self.atasco = 0.0
         self.sin_buscar = 0.0
+        self.oyente = None       # (x, y) de quien está escuchando (Darcy contando las fuentes)
 
     def _nuevo_destino(self, world):
         """Destino al azar que no quede dentro de un edificio ni detrás de una pared."""
@@ -197,6 +200,11 @@ class Student(Entity):
             self.immune -= dt
             if self.immune <= 0 and self.state == CURED:
                 self.state = NEUTRAL
+        if self.oyente:
+            dx, dy = self.oyente[0] - self.x, self.oyente[1] - self.y
+            d = math.hypot(dx, dy) or 1
+            self.mira = (dx / d, dy / d)
+            return
         if self.state == BELIEVER:
             self.chat_t -= dt
             if self.chat_t <= 0:
@@ -276,6 +284,7 @@ class Monster(Entity):
         self.mordida_cd, self.muerde = 0.0, 0.0
         self.piso, self.rendido = None, False          # batalla final: no baja de piso, queda de rodillas
         self.escala, self.furia, self.viral_final = 1.0, False, False
+        self.mini = False        # batalla final: minitigre (todo el arsenal, menos vida y daño)
 
     HOJAS = {"tigre": "tiger", "captura": "captura", "voz": "nota_voz"}
     barra = True
@@ -288,6 +297,8 @@ class Monster(Entity):
     def etiqueta(self):
         if self.mediano:
             return self.mediano.upper()
+        if self.mini:
+            return "MINI TIGRE"
         return "EL TIGRE" if self.tiger else f"x{self.members}"
 
     @property
@@ -297,24 +308,24 @@ class Monster(Entity):
     @property
     def valor(self):
         """Personas que vuelven a la verdad al desmentirlo (puntaje del modo SUSTI)."""
-        return (6 if self.mediano else 20) if self.tiger else self.members
+        return (6 if self.mediano or self.mini else 20) if self.tiger else self.members
 
     @property
     def radius(self):
         if self.tiger:
-            return 32 if self.mediano else 46
+            return 32 if self.mediano or self.mini else 46
         return 16 + 3 * self.members
 
     @property
     def height(self):
         if self.tiger:
-            return 86 if self.mediano else 120
+            return 86 if self.mediano or self.mini else 120
         return 44 + 7 * self.members
 
     @property
     def speed(self):
         if self.tiger:
-            return S.TIGER_SPEED * (1.5 if self.mediano else 1.0) * (1.3 if self.furia else 1.0)
+            return S.TIGER_SPEED * (1.5 if self.mediano else 1.25 if self.mini else 1.0) * (1.3 if self.furia else 1.0)
         return S.MONSTER_SPEED * (1.0 + 0.04 * (6 - min(6, self.members)))
 
     CUERPO_TIGRE = (36, 38)        # medio largo del lomo y grosor: el cuerpo es una cápsula, no un círculo
@@ -322,7 +333,7 @@ class Monster(Entity):
 
     @property
     def cuerpo(self):
-        return self.CUERPO_MEDIANO if self.mediano else self.CUERPO_TIGRE
+        return self.CUERPO_MEDIANO if self.mediano or self.mini else self.CUERPO_TIGRE
 
     @property
     def avisando(self):
@@ -429,14 +440,14 @@ class Monster(Entity):
             return "zarpazo"
         if "rugido" in listos and d < S.RUGIDO_RADIO * (0.95 if self.mediano else 0.7):
             return "rugido"
-        cerca, lejos = (60, 540) if self.mediano else (150, 470)
+        cerca, lejos = (60, 540) if self.mediano else (90, 500) if self.mini else (150, 470)
         if "embestida" in listos and cerca < d < lejos and self._despejado(world, player.x, player.y):
             return "embestida"
         return None
 
     def _fin(self, a, cd):
-        self.cds[a["tipo"]] = S.MEDIANO_CD[a["tipo"]] if self.mediano else cd
-        self.pausa = S.MEDIANO_PAUSA if self.mediano else S.TIGRE_PAUSA
+        self.cds[a["tipo"]] = S.MEDIANO_CD[a["tipo"]] if self.mediano else cd * (1.4 if self.mini else 1.0)
+        self.pausa = S.MEDIANO_PAUSA if self.mediano else S.TIGRE_PAUSA * (1.3 if self.mini else 1.0)
         self.ataque = None
 
     def _zarpazo(self, a, dt, world, player):

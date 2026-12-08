@@ -170,15 +170,20 @@ def test_losing_cancels_interview():
 
 
 def _ante_el_rector(play):
-    """Desde la puerta del Rectorado (con el Tigre ya vencido): entra y camina hasta el rector."""
+    """Desde la puerta del Rectorado (con el Tigre ya vencido): entra (escena de la puerta) y camina hasta el rector."""
     p = play.player
     play.final.estado = "fin"
     p.x, p.y = GOAL
     play.update(1 / 60)
-    assert play.dentro and play.dentro.nombre == "rectorado" and not play.ending
+    assert play.final.estado == "entrada" and play.final.quienes == [p]
+    play.draw(app().screen)
+    assert _hasta(play, lambda: play.dentro is not None, 6)
+    assert play.dentro.nombre == "rectorado" and not play.ending and p.alfa == 255
     r = play.dentro.rector
     p.x, p.y = r.x, r.y + 70
     play.update(1 / 60)
+    assert play.dialogo and play.dialogo.nombres[0] == "Rector"            # le habla al rector antes del final
+    _charlar(play)
 
 
 def test_win_with_three_sources():
@@ -512,16 +517,7 @@ def test_secret_event_gives_golden_heyfit_and_class_ending():
     play.do_interact()
     play.draw(app().screen)
     _charlar(play)
-    assert p.dorados == 1
-    play.usar_dorado()
-    assert p.dorado > 0 and p.dorados == 0
-    t = Monster(p.x, p.y, 6, tiger=True)
-    m = Monster(p.x + 5, p.y, 3)
-    play.monsters += [t, m]
-    hp = p.hp
-    for _ in range(30):
-        play.update(1 / 60)
-    assert p.hp == hp and t.hp < t.max_hp and m not in play.monsters
+    assert play.secreto.estado == "regalo" and p.dorado == 0      # Willy lo guarda para la batalla final
     p.sources = {"ENFEN", "SENAMHI", "INDECI"}
     play.monsters.clear()
     _ante_el_rector(play)
@@ -538,7 +534,7 @@ def test_music_priority_and_hurry_up():
     play.update(1 / 60)
     assert play._musica[0] == "tigre"             # guardián cerca antes de las 2:00
     play.monsters.remove(tigre)
-    play.rumor.tiger_spawned = True
+    play.rumor.megafono_listo = True
     play.eventos.montoya_cd = 1e9
     play.time = S.PLAY_SECONDS * 0.7
     play.update(1 / 60)
@@ -550,13 +546,11 @@ def test_music_priority_and_hurry_up():
     assert play._musica[0] == "apuro"
     play.player.dorado = 2.0
     play.update(1 / 60)
-    assert play._musica[0] == "dorado"
+    assert play._musica[0] == "apuro"            # la música del Hey Fit dorado está apagada
     play.player.dorado = 0.0
-    play.update(1 / 60)
-    assert play._musica[0] == "apuro2"           # sin repetir el aviso
     play.monsters.append(Monster(play.player.x + 300, play.player.y, 6, tiger=True))
     play.update(1 / 60)
-    assert play._musica[0] == "apuro2"           # en el apuro ya no cambia
+    assert play._musica[0] == "apuro"           # en el apuro ya no cambia
 
 
 def test_music_rooms():
@@ -822,6 +816,74 @@ def test_reintentar_rebobina_cada_final_y_vuelve_al_aula():
     assert isinstance(a.scene, PlayScene) and a.entrada.tipo == "destello"
 
 
+def test_finales_cooperativos_nombran_a_crackpi_y_el_del_tigre_tiene_su_texto():
+    from game import content as C
+    from game.scenes import EndScene
+    a = app()
+    base = {"curados": 0, "monstruos": 0, "planchas": 0, "fuentes": ["ENFEN"], "llegaron": 2, "coop": True}
+    for win, razon, extra in ((True, "rector", {}), (True, "rector", {"verdadero": True}), (True, "rector", {"clase": True}),
+                              (False, "desmayo", {}), (False, "hora", {"hora": "3:00 pm"})):
+        sc = EndScene(a, win, razon, dict(base, **extra), 120)
+        sc.t = 4.0
+        sc.draw(a.screen)
+        assert sc.coop
+    assert "Crackpi" in EndScene(a, False, "desmayo", dict(base), 120).motivo
+    sc = EndScene(a, False, "cierre", dict(base, coop=False), 120)
+    sc.t = 4.0
+    sc.draw(a.screen)
+    assert not sc.tigre                                        # «cierre» ya no es el del Tigre
+    sc = EndScene(a, False, "tigre", dict(base, tigre=True, al_tigre=["ENFEN"], intentos=3, ayudo=False), 120)
+    for t in (1.0, 3.0, 4.2, 6.0):                             # camina, entra y se cierra la puerta
+        sc.t = t
+        sc.draw(a.screen)
+    assert sc.tigre and "Crackpi" in sc.motivo and sc.consejo in C.CONSEJOS["tigre"]
+
+
+def test_en_el_cerco_un_aviso_nuevo_reemplaza_al_anterior():
+    play = _empty_play()
+    av = play.avisos
+    av.cola.clear()
+    av.agregar("uno")
+    av.agregar("dos")
+    assert [c[0] for c in av.cola] == ["uno", "dos"]          # en el campus hacen cola
+    av.arena = True
+    av.agregar("tres")
+    assert [c[0] for c in av.cola] == ["tres"]                # en el cerco, el nuevo manda
+    av.draw(app().screen, play.cam, play.player)
+
+
+def test_npc_quietos_te_miran_al_pasar_y_respiran():
+    from unittest import mock
+    from game import vida
+    from game.sprites import vista
+    play = _empty_play()
+    x, y = POI["willy"]
+    p = play.player
+    p.x, p.y = x + 100, y + 5
+    assert vista(play.cam, x, y, vida.mirada(x, y, (0.0, 1.0), play.jugadores)) == "derecha"
+    p.x = x - 100
+    assert vista(play.cam, x, y, vida.mirada(x, y, (0.0, 1.0), play.jugadores)) == "izquierda"
+    p.x, p.y = x + 900, y + 900                                # lejos: de frente o un vistazo de vez en cuando
+    vistas = set()
+    for ms in range(0, 9000, 100):
+        with mock.patch("pygame.time.get_ticks", return_value=ms):
+            vistas.add(vista(play.cam, x, y, vida.mirada(x, y, (0.0, 1.0), play.jugadores)))
+            alto = vida.respira(56, x, y)
+            assert 54 < alto < 58
+    assert "frente" in vistas and len(vistas) == 2
+    play.draw(app().screen)
+
+
+def test_tras_vencer_al_tigre_montoya_ya_no_aparece():
+    play = _empty_play()
+    play.player.sources.add("ENFEN")
+    play.final.estado = "fin"
+    play.eventos.montoya_cd = 0.0
+    for _ in range(30):
+        play.update(1 / 30)
+    assert play.eventos.montoya is None
+
+
 def test_cualquier_tecla_salta_la_transicion_y_enter_cierra_en_iris():
     from game.menu import TitleScene
     from game.scenes import EndScene
@@ -1011,7 +1073,7 @@ def test_galeria_de_finales_y_telon_inicial():
     t = TitleScene(a)
     t.ir("finales")
     nombres = [o[1] for o in t.opciones()]
-    assert "La UNI cerró" in nombres and nombres.count("???") == 5
+    assert "La UNI cerró" in nombres and nombres.count("???") == 6
     t.elegir(next(o for o in t.opciones() if o[0] == "cierre"))
     assert isinstance(a.scene, EndScene) and a.scene.galeria and a.scene.nuevo is None
     p = PresentacionScene(a)
@@ -1112,7 +1174,7 @@ def test_encuesta_de_la_tesista_baja_el_contador_y_final_verdadero():
     _terminar_minijuego(play)
     assert play.meter == 0 and play.misiones.tesista_estado == "camina"
     assert play.misiones.absorber(1) == 1                # sin escudo: el contador ya bajó
-    play.misiones.bryan_estado = "ayuda"
+    play.misiones.bryan_estado, play.misiones.darcy_estado = "ayuda", "informa"
     play.secreto.estado = "ayudados"                      # el final verdadero también pide al grupo de Rydel
     play.ganar()
     assert clave_final(True, "rector", play.stats) == "verdadero"
@@ -1133,7 +1195,7 @@ def test_encuesta_mal_clasificada_se_pierde_y_se_puede_reintentar():
     assert res == [False] and play.minijuego is None
 
 
-def test_penal_bryan_ataja_solo_si_sus_manos_llegan():
+def test_penal_edy_ataja_si_la_pelota_lo_toca():
     from game.minijuegos import LIMITE_U, LIMITE_V, Penales
     play = _empty_play()
     mj = Penales(play, lambda g: None)
@@ -1143,6 +1205,8 @@ def test_penal_bryan_ataja_solo_si_sus_manos_llegan():
     assert mj.tiro["res"] == "gol"
     mj.patear(0.9, 0.9, guess=(0.0, 0.2))
     assert mj.tiro["res"] == "gol"
+    mj.patear(0.0, 0.5, guess=(0.0, 0.6))                    # al cuerpo de Edy (no a las manos): atajada
+    assert mj.tiro["res"] == "atajada"
     res = set()
     for _ in range(300):
         gu, gv = mj.adivinar(0.95, 0.95)
@@ -1551,7 +1615,15 @@ def test_menu_susti_elige_meta_o_infinito():
     t.elegir(t.opciones()[1])
     assert t.pantalla == "susti" and [o[0] for o in t.opciones()] == ["jugadores", "meta", "infinito", "volver"]
     t.elegir(t.opciones()[2])
-    assert isinstance(a.scene, SustiScene) and a.scene.modo == "infinito"
+    from game.elegir import ElegirScene
+    e = a.scene
+    assert isinstance(e, ElegirScene)
+    e.draw(a.screen)
+    e.handle_event(_tecla(pygame.K_d))                       # Crackpi
+    e.handle_event(_tecla(pygame.K_RETURN))
+    for _ in range(30):
+        e.update(1 / 30)
+    assert isinstance(a.scene, SustiScene) and a.scene.modo == "infinito" and a.scene.player.pj == "crackpi"
     a.scene.draw(a.screen)
     a.guardado.finales = set()
 
@@ -1915,6 +1987,7 @@ def _al_final(play):
 
 
 def _poner_fuente(play, q=None):
+    from game.final import en_cerco
     f = play.final
     t = f.tigre
     q = q or play.player
@@ -1925,8 +1998,10 @@ def _poner_fuente(play, q=None):
         play.handle_event(_tecla(pygame.K_e))
     else:
         play.handle_event(_tecla(pygame.K_k))
-    assert f.estado == "fuente"
+    assert f.estado == "fuente" and f.estocada["p"] is q              # la estocada es de quien la reproduce
+    assert _hasta(play, lambda: q.pose and q.pose["z"] > 60, 1)       # salta con la espada de luz
     assert _hasta(play, lambda: f.estado != "fuente", 3, dibujar=True)
+    assert q.pose is None and en_cerco(q.x, q.y)
 
 
 def test_batalla_final_cinematica_cerco_y_tres_fuentes():
@@ -1942,15 +2017,24 @@ def test_batalla_final_cinematica_cerco_y_tres_fuentes():
     f = _al_final(play)
     assert f.estado == "bloqueo" and len(play.monsters) == 8 and len(f.publico) == 1
     hora = play.time
-    assert _hasta(play, lambda: f.estado == "pelea", 10, dibujar=True)
+    assert _hasta(play, lambda: f.en_arena, 8, dibujar=True)               # se va a la arena aislada
+    assert play.world.arena is f.arena and play.cam is f.cam_arena
+    assert _hasta(play, lambda: f.estado == "pelea", 6, dibujar=True)
     t = f.tigre
     assert t in play.monsters and t.escala > 1.1 and play.time == hora     # el reloj no corre
+    assert play.world.blocked(1300, 3300, 10) and not play.world.blocked(1300, 3700, 10)
     assert all(en_cerco(q.x, q.y) for q in play.jugadores) and p.ammo >= S.PLAYER_MAX_AMMO
     play.draw(app().screen)
     t.hit(t.max_hp)                                           # por más daño, queda de rodillas en 2/3
     assert t.alive and t.rendido and abs(t.hp - t.max_hp * 2 / 3) < 1e-6
+    from game.final import RX, radios
+    assert radios()[0] > RX * 1.15                            # en la fase 1 el cerco es más grande
     _poner_fuente(play)
     assert f.usadas == ["ENFEN"] and f.fase == 2
+    assert _hasta(play, lambda: radios()[0] < RX * 1.12, 4)   # y se cierra con cada fase
+    ar = f.arena                                              # la arena empieza a caerse
+    assert ar.columnas[2]["estado"] != "entera" and ar.faros[0]["estado"] != "encendido"
+    assert ar.columnas[0]["estado"] == "rajada"
     assert _hasta(play, lambda: len([m for m in play.monsters if m.mediano]) == 3, 1)
     play.draw(app().screen)
     for m in [m for m in play.monsters if m.mediano]:
@@ -1959,7 +2043,15 @@ def test_batalla_final_cinematica_cerco_y_tres_fuentes():
     assert not play.students                                  # en la pelea nadie suelta estudiantes
     _poner_fuente(play)
     t = f.tigre
-    assert f.fase == 3 and t.furia
+    assert f.fase == 3 and t.furia and f.estado == "techo" and t not in play.monsters   # se sube al Rectorado
+    assert _hasta(play, lambda: f.en_techo and f.minis == 0 and not f.saltos, 9, dibujar=True)
+    minis = [m for m in play.monsters if m.mini]
+    assert len(minis) == S.FINAL_MINIS and all(m.max_hp < t.max_hp / 3 for m in minis)
+    assert any(getattr(m, "del_publico", False) for m in play.monsters)            # el público salta al ring
+    assert f.objetivo()[0].startswith("¡Derrota a los refuerzos")
+    for m in list(play.monsters):
+        m.hit(m.hp + 1)
+    assert _hasta(play, lambda: f.estado == "pelea" and t in play.monsters, 4, dibujar=True)   # y baja
     t.ataque = {"tipo": "embestida", "fase": "carga", "t": 0.0, "u": (1.0, 0.0), "pego": False}
     t.x = 1300 + 400
     f._contener()
@@ -1967,31 +2059,137 @@ def test_batalla_final_cinematica_cerco_y_tres_fuentes():
     t.stun = 0
     t.hit(t.max_hp)
     _poner_fuente(play)
-    assert f.estado == "revienta"
-    assert _hasta(play, lambda: f.estado == "fin", 6, dibujar=True)
-    assert play.dentro is play.cuartos["rectorado"] and not play.monsters and play.students
+    assert f.estado == "escapa" and not f.herido              # final normal: las fuentes lo espantan
+    assert _hasta(play, lambda: f.estado == "fin", 12, dibujar=True)
+    assert not f.en_arena and play.world.arena is None and play.cam is not f.cam_arena
+    assert play.dentro is None and not play.monsters and play.students        # de vuelta en el mapa
+    play.draw(app().screen)
+    p.x, p.y = GOAL
+    play.update(1 / 30)
+    assert f.estado == "entrada"                              # camina a la puerta, se abre y entra
+    assert _hasta(play, lambda: f.puerta > 0.5, 4, dibujar=True)
+    assert _hasta(play, lambda: play.dentro is play.cuartos["rectorado"], 4, dibujar=True)
 
 
 def test_batalla_final_saltar_perder_y_reintentar():
+    from game.final import ELIGE
     play = _empty_play()
     p = play.player
     f = _al_final(play)
     play.handle_event(_tecla(pygame.K_RETURN))               # la cinemática se salta
-    assert f.estado == "pelea" and f.tigre in play.monsters
+    assert f.estado == "pelea" and f.tigre in play.monsters and f.en_arena
     play.update(1 / 30)
     play.draw(app().screen)
     f.tigre.hit(100)
     p.hp = 0
     play.update(1 / 30)
-    assert f.estado == "caido" and not play.ending
+    assert f.estado == "caido" and not play.ending and f.riendo is f.tigre      # el Tigre se ríe
     play.draw(app().screen)
-    play.handle_event(_tecla(pygame.K_RETURN))               # reintentar: de nuevo en el cerco, todo lleno
-    assert f.estado == "pelea" and p.hp == p.max_hp and f.tigre.hp == f.tigre.max_hp and not f.usadas
+    play.handle_event(_tecla(pygame.K_RETURN))               # recién cayó: no pasa nada
+    assert f.estado == "caido"
+    assert _hasta(play, lambda: f.carcajada() is not None, 1, dibujar=True)
+    assert f.riendo.speech and f.riendo.speech[0].startswith("¡GUA")
+    assert _hasta(play, lambda: f.carcajada() is None, 3, dibujar=True)              # una sola carcajada larga
+    assert f.riendo.speech is None or f.riendo.speech[0].startswith("¡GUA")
+    assert _hasta(play, lambda: f.t > ELIGE, 2, dibujar=True)
+    assert f.intentos == S.FINAL_INTENTOS - 1
+    play.handle_event(_tecla(pygame.K_RETURN))               # reintentar: se rebobina la pelea
+    assert f.estado == "rebobina"
+    play.draw(app().screen)
+    assert _hasta(play, lambda: f.estado == "pelea", 3, dibujar=True)
+    assert p.hp == p.max_hp and f.tigre.hp == f.tigre.max_hp and not f.usadas
     p.hp = 0
     play.update(1 / 30)
-    play.handle_event(_tecla(pygame.K_ESCAPE))               # rendirse: derrota de verdad
-    play.update(1 / 30)
-    assert play.ending and play.ending["reason"] == "desmayo"
+    assert _hasta(play, lambda: f.t > 0.6, 3)
+    play.handle_event(_tecla(pygame.K_RETURN))               # ENTER salta la risa
+    assert f.estado == "caido" and f.t >= ELIGE - 0.5
+    assert _hasta(play, lambda: f.t > ELIGE, 1)
+    play.handle_event(_tecla(pygame.K_ESCAPE))               # rendirse: el Tigre gana, directo a su final
+    from game.scenes import EndScene
+    assert play.ending and play.ending["reason"] == "tigre" and play.stats["tigre"] and not f.en_arena
+    assert isinstance(app().scene, EndScene) and app().scene.tigre
+
+
+def test_batalla_final_tres_intentos_y_de_rodillas_se_levanta():
+    from game.final import ELIGE
+    play = _empty_play()
+    p = play.player
+    p.max_hp = p.hp = 1e6
+    f = _al_final(play)
+    play.handle_event(_tecla(pygame.K_RETURN))
+    t = f.tigre
+    t.hit(t.max_hp)
+    assert _hasta(play, lambda: f.estado == "rendido", 2)
+    play.draw(app().screen)
+    assert _hasta(play, lambda: f.estado == "pelea", S.FINAL_RODILLAS + 3)     # no le clavaste nada: se para
+    assert t.hp == t.max_hp and not t.rendido and not f.usadas
+    f.fase = 2                                                # de rodillas en la fase 2: vuelven los tres
+    t.piso = t.max_hp / 3
+    t.hit(t.max_hp)
+    assert _hasta(play, lambda: f.estado == "rendido", 2)
+    f.rodillas = 0.01
+    assert _hasta(play, lambda: len([m for m in play.monsters if m.mediano]) == 3, 2)
+    f._foto_tribuna()
+    antes = len(f.arena.gente)
+    assert f._subir_publico(2) == 2 and len(f.arena.gente) == antes - 2          # dos saltan al ring
+    assert _hasta(play, lambda: any(getattr(m, "del_publico", False) for m in play.monsters), 3)
+    for k in range(S.FINAL_INTENTOS):                         # tres derrotas y se acabó
+        p.hp = 0
+        play.update(1 / 30)
+        assert f.estado == "caido"
+        if k < S.FINAL_INTENTOS - 1:
+            assert _hasta(play, lambda: f.t > ELIGE, 4)
+            play.handle_event(_tecla(pygame.K_RETURN))
+            assert _hasta(play, lambda: f.estado == "pelea", 3)
+            assert len([m for m in play.monsters if m.mediano]) == 3 or f.tigre in play.monsters
+            assert len(f.arena.gente) == antes and not any(getattr(m, "del_publico", False) for m in play.monsters)
+    assert _hasta(play, lambda: play.ending, 4)                 # sin intentos: sin preguntar, al final del Tigre
+    assert play.ending["reason"] == "tigre"
+
+
+def _completar_misiones(play):
+    play.misiones.bryan_estado, play.misiones.tesista_estado = "ayuda", "listo"
+    play.misiones.darcy_estado = "informa"
+    play.secreto.estado = "regalo"
+
+
+def _a_las_teclas(coop=False):
+    play = PlayScene(app(), seed=3, coop=coop)
+    play.students.clear()
+    play.rumor.seed_t = 1e9
+    for q in play.jugadores:
+        q.max_hp = q.hp = 1e6
+    _completar_misiones(play)
+    f = _al_final(play)
+    play.handle_event(_tecla(pygame.K_RETURN))
+    f.usadas, f.fase = ["ENFEN", "SENAMHI"], 3
+    f.tigre.piso = 1.0
+    f.tigre.hit(f.tigre.max_hp)
+    _poner_fuente(play)
+    play.handle_event(_tecla(pygame.K_RETURN))
+    assert f.estado == "decide"
+    return play, f, f.deci
+
+
+def _pedida(d, k, accion):
+    from game.decisiones import FLECHAS, TECLAS_J1
+    if k == 0:
+        return next(c for c, v in TECLAS_J1.items() if v == accion)
+    if accion in ("izq", "der", "arriba"):
+        return next(c for c, v in FLECHAS.items() if v == accion)
+    return pygame.key.key_code({"lanzar": S.J2_LANZAR, "usar": S.J2_USAR, "poder": S.J2_PODER}[accion][0])
+
+
+def _resolver(play, d):
+    assert _hasta(play, lambda: d.fase == "pide", 4, dibujar=True)
+    play.draw(app().screen)
+    if d.paso == "carga":
+        for i in range(d.meta):
+            play.handle_event(_tecla(_pedida(d, i % d.n, "lanzar")))
+    else:
+        for k, accion in list(d.pide.items()):
+            play.handle_event(_tecla(_pedida(d, k, accion)))
+    assert d.fase == "bien", d.paso
 
 
 def test_final_verdadero_tigre_viral_y_aliados():
@@ -2000,6 +2198,10 @@ def test_final_verdadero_tigre_viral_y_aliados():
     p = play.player
     p.max_hp = p.hp = 1e6
     play.misiones.bryan_estado, play.misiones.tesista_estado = "ayuda", "listo"
+    play.secreto.estado = "regalo"
+    assert not play.misiones.completas                        # falta Darcy
+    play.misiones.darcy_estado = "informa"
+    play.secreto.estado = "nervioso"
     assert not play.misiones.completas                        # falta el grupo de Rydel
     play.secreto.estado = "regalo"
     assert play.misiones.completas
@@ -2011,12 +2213,110 @@ def test_final_verdadero_tigre_viral_y_aliados():
     t.hit(t.max_hp)
     _poner_fuente(play)
     assert f.estado == "viral"
-    assert _hasta(play, lambda: f.estado == "equipo", 7, dibujar=True)
-    assert len(f.aliados) == 6 and p.dorado > 0 and f.tigre.viral_final
-    assert _hasta(play, lambda: f.estado == "remate", 26, dibujar=True)  # los aliados también le pegan
-    assert _hasta(play, lambda: f.estado == "fin", 6, dibujar=True)
+    assert _hasta(play, lambda: f.estado == "decide", 9, dibujar=True)
+    assert len(f.aliados) == 9 and f.tigre.viral_final
+    d = f.deci
+    for paso in ("esquiva", "cubre", "atrapa", "carga", "golpe"):
+        assert d.paso == paso
+        _resolver(play, d)
+        assert _hasta(play, lambda: d.paso != paso or f.estado == "remate", 6, dibujar=True)
+        if paso == "carga":                                   # los testimonios completan la espada
+            assert d.refuerzo == 1.0 and f.con_espada
+    assert f.estado == "remate" and p.dorado > 0 and d.gratis and f.derrotas == 0
+    assert _hasta(play, lambda: f.estado == "fin", 14, dibujar=True)
+    assert not f.en_arena
     play.ganar()
     assert clave_final(True, "rector", play.stats) == "verdadero"
+
+
+def test_final_secreto_espada_incompleta_y_el_tigre_escapa():
+    from game.guardado import clave_final
+    play = _empty_play()
+    p = play.player
+    p.max_hp = p.hp = 1e6
+    play.secreto.estado = "regalo"
+    f = _al_final(play)
+    play.handle_event(_tecla(pygame.K_RETURN))
+    f.usadas, f.fase = ["ENFEN", "SENAMHI"], 3
+    f.tigre.piso = 1.0
+    f.tigre.hit(f.tigre.max_hp)
+    _poner_fuente(play)
+    assert f.incompleta and not f.verdadero and f.estado == "levanta"
+    assert _hasta(play, lambda: f.estado == "decide", 6, dibujar=True)
+    assert [a["rol"] for a in f.aliados] == ["willy"] and not f.tigre.viral_final   # sin Tigre Supremo
+    d = f.deci
+    for paso in ("esquiva", "cubre", "atrapa", "carga", "golpe"):
+        _resolver(play, d)
+        assert _hasta(play, lambda: d.paso != paso or f.estado == "escapa", 6, dibujar=True)
+        assert d.refuerzo == 0.0                              # sin testimonios
+    assert f.estado == "escapa" and f.herido
+    assert _hasta(play, lambda: f.estado == "fin", 12, dibujar=True)
+    assert not f.en_arena and not play.monsters and p.dorado == 0
+    play.ganar()
+    assert clave_final(True, "rector", play.stats) == "secreto"
+
+
+def test_decisiones_de_a_dos_con_teclas_de_ambos():
+    play, f, d = _a_las_teclas(coop=True)
+    pidieron = set()
+    for paso in ("esquiva", "cubre", "atrapa", "carga", "golpe"):
+        assert _hasta(play, lambda: d.fase == "pide", 4)
+        pidieron.update(d.pide)
+        if paso == "golpe":                                 # uno solo no basta: es a la vez
+            play.handle_event(_tecla(_pedida(d, 0, "poder")))
+            assert d.fase == "pide"
+        _resolver(play, d)
+        assert _hasta(play, lambda: d.paso != paso or f.estado == "remate", 6)
+    assert pidieron == {0, 1} and f.estado == "remate" and d.gratis
+
+
+def test_decisiones_un_fallo_gratis_y_el_segundo_gasta_un_intento():
+    play, f, d = _a_las_teclas()
+    assert _hasta(play, lambda: d.fase == "pide", 4)
+    play.handle_event(_tecla(pygame.K_q))                    # equivocada al toque: hay un margen
+    assert d.fase == "pide" and d.gratis
+    assert _hasta(play, lambda: d.fase != "pide", 4)         # se acaba el tiempo
+    assert d.fase == "bien" and not d.gratis and f.derrotas == 0
+    assert _hasta(play, lambda: d.i == 1 and d.fase == "pide", 6)
+    assert _hasta(play, lambda: d.t > 0.6, 2)
+    play.handle_event(_tecla(pygame.K_q))                    # segundo fallo
+    assert d.fase == "mal"
+    assert _hasta(play, lambda: f.estado == "caido", 4, dibujar=True)
+    assert f.derrotas == 1 and f.intentos == S.FINAL_INTENTOS - 1
+    _hasta(play, lambda: False, 4, dibujar=True)
+    play.handle_event(_tecla(pygame.K_SPACE))                # ESPACIO no decide nada
+    assert f.estado == "caido"
+    play.handle_event(_tecla(pygame.K_RETURN))
+    assert _hasta(play, lambda: f.estado == "decide", 4)
+    assert d.i == 0 and d.gratis and play.player.caido <= 0
+    f.derrotas = S.FINAL_INTENTOS - 1                        # último intento: sin reintento de más
+    d.gratis = False
+    assert _hasta(play, lambda: f.estado == "caido", 8)
+    assert _hasta(play, lambda: play.ending is not None, 6)
+    assert not play.ending["win"]
+
+
+def test_decisiones_se_pueden_pausar_y_no_se_saltan():
+    play, f, d = _a_las_teclas()
+    for tecla in (pygame.K_RETURN, pygame.K_SPACE):
+        play.handle_event(_tecla(tecla))
+    assert f.estado == "decide" and d.i == 0
+    play.handle_event(_tecla(pygame.K_p))
+    t = d.t
+    play.update(0.5)
+    play.draw(app().screen)
+    assert play.paused and d.t == t
+    play.handle_event(_tecla(pygame.K_p))
+    assert not play.paused
+
+
+def test_espacio_no_salta_las_cinematicas_del_final():
+    play = _empty_play()
+    f = _al_final(play)
+    play.handle_event(_tecla(pygame.K_SPACE))
+    assert f.estado == "bloqueo"
+    play.handle_event(_tecla(pygame.K_RETURN))
+    assert f.estado == "pelea"
 
 
 def test_batalla_final_de_a_dos_en_una_sola_pantalla():
@@ -2030,6 +2330,7 @@ def test_batalla_final_de_a_dos_en_una_sola_pantalla():
     play.draw(app().screen)
     play.handle_event(_tecla(pygame.K_RETURN))
     assert math.hypot(p2.x - 1340, p2.y - 3730) < 60          # Crackpi llegó corriendo
+    assert play.cam is f.cam_arena
     play.update(1 / 30)
     play.draw(app().screen)
     f.tigre.hit(f.tigre.max_hp)
@@ -2038,6 +2339,57 @@ def test_batalla_final_de_a_dos_en_una_sola_pantalla():
     p1.caido = p2.caido = 5.0
     play.update(1 / 30)
     assert f.estado == "caido"
+
+
+def test_tigre_aturdido_columnas_y_pedazos_de_realidad():
+    play = _empty_play()
+    p = play.player
+    p.max_hp = p.hp = 1e6
+    f = _al_final(play)
+    play.handle_event(_tecla(pygame.K_RETURN))
+    ar, t = f.arena, f.tigre
+    assert len(ar.columnas) == 4 and all(c["estado"] == "entera" for c in ar.columnas)
+    t.stun = 1.0
+    play.draw(app().screen)                                   # se tambalea con estrellas
+    assert ar.choque(1472, 3632)                              # embestida contra una columna: se cae
+    assert _hasta(play, lambda: ar.columnas[1]["estado"] == "suelo", 2)
+    assert play.world.blocked(1520, 3632, 10)                 # tumbada también estorba
+    assert not any(play.world.blocked(q.x, q.y, q.radius) for q in play.jugadores)
+    f.usadas, f.fase = ["ENFEN", "SENAMHI"], 3                # fase final: caen pedazos de la realidad
+    t.piso, t.stun = 1.0, 0.0
+    grietas = len(ar.grietas)
+    assert _hasta(play, lambda: len(ar.grietas) > grietas + 2, 5, dibujar=True)
+    assert ar.rojo > 0.3 and ar.luz < 1.0
+    assert f._vida() == S.TIGER_HP * S.FINAL_VIDA * S.SOLO_FINAL_VIDA and f.dano() == S.FINAL_DANO * S.SOLO_FINAL_DANO
+
+
+def test_la_pantalla_se_rompe_en_pedazos():
+    from game.quiebre import Quiebre
+    q = Quiebre((640, 360), 0.5, semilla=1)
+    surf = pygame.Surface((S.WIDTH, S.HEIGHT))
+    surf.fill((80, 120, 90))
+    q.update(0.3)
+    q.dibujar(surf)                                           # grietas
+    assert q.foto is not None and not q.roto
+    q.romper()
+    assert len(q.trozos) > 40
+    for _ in range(20):
+        q.update(0.05)
+        q.dibujar(surf)
+    assert q.vivo
+    q.update(0.5)
+    assert not q.vivo
+
+
+def test_penales_con_crackpi():
+    from game.minijuegos import Penales
+    play = _coop()
+    with play._como(play.player2):
+        mj = Penales(play, lambda g: None)
+    assert mj.crackpi and mj.tecla == "J o K"
+    mj.handle_event(_tecla(pygame.K_j))
+    assert mj.fase == "altura"
+    mj.draw(app().screen)
 
 
 def test_el_rumor_ya_no_pone_un_tigre_fijo_en_la_puerta():
@@ -2181,7 +2533,38 @@ def test_coop_el_j2_tambien_puede_entregar_las_fuentes():
     assert not play.ending                                   # antes hay que vencer al Tigre
     play.final.estado = "fin"
     play._check_goal()
+    assert play.final.estado == "entrada" and play.final.quienes == [p2, play.player]   # Chais llega corriendo
+    assert math.hypot(play.player.x - GOAL[0], play.player.y - GOAL[1]) < 320
+    assert play.cam is play.cam_total
+    _con_el_rector(play)
+
+
+def _con_el_rector(play):
+    """Cooperativo: cruzan la puerta, adentro se acercan al rector y la charla es de los tres."""
+    assert _hasta(play, lambda: play.dentro is play.cuartos["rectorado"], 7, dibujar=True)
+    assert play.cam is play.cam_total and not play.ending
+    r = play.dentro.rector
+    p2 = play.player2
+    p2.x, p2.y = r.x, r.y + 70
+    assert _hasta(play, lambda: play.dialogo, 1)
+    assert play.dialogo.nombres == ["Rector", "Chais", "Crackpi"] and 2 in play.dialogo.turnos
+    play.draw(app().screen)
+    _charlar(play)
     assert play.ending and play.ending["win"]
+
+
+def test_coop_si_llegan_los_dos_entran_juntos():
+    from game.world import GOAL
+    play = _coop()
+    p1, p2 = play.jugadores
+    p2.sources.update({"ENFEN", "SENAMHI", "INDECI"})
+    play.final.estado = "fin"
+    p1.x, p1.y = play.world.nearest_free(GOAL[0] - 120, GOAL[1] + 90, p1.radius)
+    p2.x, p2.y = GOAL
+    play._check_goal()
+    assert play.final.quienes == [p2, p1]
+    assert _hasta(play, lambda: p1.alfa < 255 and p2.alfa < 255, 6, dibujar=True)   # cruzan la puerta
+    _con_el_rector(play)
 
 
 def test_coop_empieza_con_la_prueba_de_teclado():
@@ -2450,3 +2833,302 @@ def test_susti_reloj_mas_apretado_y_jefes_segun_jugadores():
     assert abs(d.reloj - (10 + round(S.SUSTI_TIEMPO_KILL * S.COOP_TIEMPO_KILL, 1))) < 1e-6
     i = SustiScene(app(), "infinito", seed=3, jugadores=2)
     assert i.pendientes[0][1] == 2 * S.SUSTI_JEFE_CADA               # de a dos, jefes cada 70
+
+
+def test_trilero_de_darcy_sigue_la_carta_y_reparte_la_verdad():
+    from game.misiones import DARCY_POS
+    from game.minijuegos import RONDAS, Trilero
+    play = PlayScene(app(), seed=3)
+    play.rumor.seed_t = 1e9
+    p = play.player
+    p.x, p.y = DARCY_POS[0] - 40, DARCY_POS[1]
+    play.update(1 / 60)
+    assert play.interact[1] == "darcy"
+    play.do_interact()
+    _charlar(play)
+    mj = play.minijuego
+    assert isinstance(mj, Trilero)
+    for ronda in range(len(RONDAS)):
+        assert _hasta(play, lambda: mj.fase == "elige", 8, dibujar=True)
+        if ronda == 0:                                      # un fallo no hace perder: repite la ronda
+            mal = next(s for s in range(3) if mj._carta_en(s) is not mj.real)
+            mj.elegir(mal)
+            assert _hasta(play, lambda: mj.fase == "elige", 8)
+        mj.elegir(mj.real["slot"])
+        play.draw(app().screen)
+    _terminar_minijuego(play)
+    assert play.misiones.darcy_estado == "informa" and play.misiones.oyentes
+    assert all(s.believe() is False for s in play.misiones.oyentes)
+
+
+def test_trilero_perdido_da_revancha():
+    from game.minijuegos import FALLOS, Trilero
+    play = _empty_play()
+    res = []
+    mj = Trilero(play, res.append)
+    play.jugar(mj)
+    for _ in range(FALLOS + 1):
+        assert _hasta(play, lambda: mj.fase == "elige", 8)
+        mj.elegir(next(s for s in range(3) if mj._carta_en(s) is not mj.real))
+    for _ in range(300):
+        play.update(1 / 60)
+    assert res == [False] and play.minijuego is None
+
+
+def test_eleccion_de_personaje_bloqueados_y_de_a_dos():
+    from game.elegir import ORDEN, ElegirScene
+    from game.susti import SustiScene
+    a = app()
+    a.guardado.personajes = set()
+    e = ElegirScene(a, "meta", 2)
+    a.scene = e
+    e.cursor[0] = ORDEN.index("darcy")
+    e.handle_event(_tecla(pygame.K_e))
+    assert not e.listo[0] and e.aviso                        # Darcy bloqueado: hay que ganarle el trilero
+    a.guardado.personajes = {"darcy", "willy", "edy"}
+    e = ElegirScene(a, "meta", 2)
+    a.scene = e
+    e.cursor = [ORDEN.index("willy"), ORDEN.index("willy")]
+    e.handle_event(_tecla(pygame.K_e))
+    e.handle_event(_tecla(pygame.K_k))
+    assert e.listo == [True, False]                          # no pueden repetir
+    e.handle_event(_tecla(pygame.K_RIGHT))
+    e.handle_event(_tecla(pygame.K_k))
+    e.draw(a.screen)
+    for _ in range(30):
+        e.update(1 / 30)
+    s = a.scene
+    assert isinstance(s, SustiScene) and [q.pj for q in s.jugadores] == ["willy", "edy"]
+    a.guardado.personajes = set()
+
+
+def _susti_listo(pjs):
+    from game.susti import SustiScene
+    s = SustiScene(app(), "meta", seed=3, jugadores=len(pjs), personajes=pjs)
+    s.guia, s.listos = 0.0, 99.0
+    s.aparece_t = 1e9
+    s.monsters.clear()
+    return s
+
+
+def test_poderes_de_willy_edy_y_darcy_en_susti():
+    s = _susti_listo(("willy", "edy"))
+    w, e = s.jugadores
+    for q in (w, e):
+        q.capi_barra = 1.0
+    s.usar_poder(w)
+    g = s.secreto.ayudantes
+    assert w.poder_t > 0 and len(g) == 3 and sum(a.jefe is e for a in g) == 1    # uno apoya a su pata
+    ms = [Monster(w.x + 200 + i * 60, w.y + 40, 2) for i in range(3)]
+    s.monsters += ms
+    for _ in range(90):
+        s.update(1 / 30)
+    assert any(getattr(pl, "dueno", None) is w for pl in s.planchas) or any(m.hp < m.max_hp for m in ms)
+    assert all(a.estado == "apoya" for a in g)
+    s.monsters.clear()
+    s.usar_poder(e)
+    ammo = e.ammo
+    with s._como(e):
+        s.shoot(target=(e.x + 200, e.y))
+    assert s.planchas[-1].pelota and e.ammo == ammo
+    ms = [Monster(e.x + 150 + i * 70, e.y - 60, 2) for i in range(4)]
+    for m in ms:
+        m.stun = 99
+    s.monsters += ms
+    for _ in range(60):
+        s.update(1 / 30)
+        s.draw(app().screen)
+    assert sum(m.hp < m.max_hp or m not in s.monsters for m in ms) >= 3        # llovieron goles
+    for _ in range(int(S.WILLY_DUR * 30)):
+        s.update(1 / 30)
+    assert not s.secreto.ayudantes and w.poder_t == 0                          # el grupo se fue
+    d = _susti_listo(("darcy",))
+    p = d.player
+    p.capi_barra = 1.0
+    d.usar_poder(p)
+    for _ in range(int(S.DARCY_DUR * 30) + 3):
+        d.update(1 / 30)
+        assert len(d.secreto.cajas) <= 1
+        if d.secreto.cajas and len(d.secreto.abiertas) == 1:
+            d.draw(app().screen)
+    assert len(d.secreto.abiertas) >= 4 and p.poder_t == 0
+    d.draw(app().screen)
+
+
+def test_carga_del_poder_por_personaje():
+    s = _susti_listo(("darcy", "chais"))
+    d, c = s.jugadores
+    m = Monster(d.x + 50, d.y, 2)
+    m.ultimo = d
+    s.monsters.append(m)
+    m.hit(m.hp + 1)
+    s.update(1 / 30)
+    assert d.capi_barra > 0 and s.amanecida == 0                # carga la barra de quien lo derrotó
+    m2 = Monster(c.x + 50, c.y, 2)
+    m2.ultimo = c
+    s.monsters.append(m2)
+    m2.hit(m2.hp + 1)
+    for _ in range(10):                                        # pasa la pausa de impacto
+        s.update(1 / 30)
+    assert s.amanecida > 0                                     # Chais (aunque sea J2) carga la AMANECIDA
+    s.amanecida = 1.0
+    s.usar_poder(c)
+    assert s.amanece > 0 and s.chais_q is c
+    s.draw(app().screen)
+
+
+def test_demo_de_poder_derrota_monstruos_y_reinicia():
+    from game.demo_poder import CICLO, DemoPoder
+    from game.elegir import ORDEN
+    a = app()
+    for pj in ORDEN:
+        d = DemoPoder(a.sprites, pj, 600, 322)
+        for _ in range(int(CICLO * 60) - 2):
+            d.update(1 / 60)
+        muertos = d.derrotados
+        d.draw(a.screen, pygame.Rect(640, 104, 600, 322), a.sprites.de(pj)[0])
+        assert muertos >= 3, pj
+        d.update(0.1)
+        assert d.u < 1.0 and len(d.monstruos) == 4
+
+
+def test_mejoras_propias_de_willy_edy_y_darcy():
+    from game.susti_mejoras import PROPIAS
+    s = _susti_listo(("willy", "edy"))
+    w, e = s.jugadores
+    for q, pj in ((w, "willy"), (e, "edy")):
+        for _ in range(20):
+            oferta = q.mejoras.ofrecer(q.pj)
+            assert all(PROPIAS.get(k, pj) == pj for k in oferta)
+    w.mejoras.nivel["grupo_grande"] = 2
+    e.mejoras.nivel["golazo_largo"] = 1
+    w.capi_barra = e.capi_barra = 1.0
+    s.usar_poder(w)
+    s.usar_poder(e)
+    assert len(s.secreto.ayudantes) == 5 and e.poder_max == S.EDY_DUR + 2
+    d = _susti_listo(("darcy",))
+    p = d.player
+    p.mejoras.nivel["mecha_corta"] = 1
+    p.capi_barra = 1.0
+    d.usar_poder(p)
+    d.update(1 / 30)
+    assert d.secreto.cajas and d.secreto.cajas[0]["mecha"] < S.DARCY_MECHA
+
+
+def test_calificacion_de_susti_y_mejor_nota():
+    from game.guardado import Guardado
+    from game.susti import calificar
+    base = {"modo": "meta", "gano": True, "meta": 150, "tiempo": 176.0, "jugadores": 1}
+    assert calificar(dict(base, puntos=52000)) == "S+"
+    assert calificar(dict(base, puntos=30120)) == "S"
+    assert calificar(dict(base, gano=False, puntos=90000)) == "A"           # sin ganar, como mucho A
+    assert calificar(dict(base, gano=False, puntos=4000)) == "D"
+    g = Guardado(None)
+    assert g.nota("meta", "B") and not g.nota("meta", "C") and g.nota("meta", "S")
+    assert g.notas == {"meta": "S"}
+
+
+def test_figuritas_de_mejoras_y_efecto_del_hey_fit():
+    from game import iconos
+    from game.susti_mejoras import MEJORAS
+    assert set(MEJORAS) <= set(iconos.DIBUJOS)
+    s = _susti_listo(("chais",))
+    p = s.player
+    p.hp = 40
+    s.tomar_heyfit(p)
+    assert p.hp > 40 and p.boost_t > 0 and any(e["type"] == "heyfit" for e in s.effects)
+    for _ in range(60):
+        s.update(1 / 30)
+        s.draw(app().screen)
+    assert not any(e["type"] == "heyfit" for e in s.effects)
+
+
+def test_montoya_va_por_el_jugador_mas_cercano_en_coop():
+    from game.eventos import Reportero
+    s = PlayScene(app(), seed=3, coop=True)
+    a, b = s.jugadores
+    ev = s.eventos
+    b.x, b.y = s.world.nearest_free(a.x + 700, a.y)
+    ev.montoya = Reportero(b.x + 30, b.y)
+    ev._montoya(1 / 30)
+    assert ev.objetivo is b and ev.entrevista and s.player is a
+    cargas = (a.wave_charges, b.wave_charges)
+    ev.responder(ev.entrevista["ok"])
+    assert (a.wave_charges, b.wave_charges) == (cargas[0], cargas[1] + 1)
+
+
+def test_a_las_2_aparece_el_megafono_y_no_el_tigre():
+    from game.megafono import MegafonoCampana
+    for coop in (False, True):
+        play = PlayScene(app(), seed=3, coop=coop)
+        play.monsters.clear()
+        play.rumor.update(0.1, 0.7, play.students, play.monsters, play.player, play.world)
+        play._handle_rumor_events()
+        m = play.monsters[-1]
+        assert isinstance(m, MegafonoCampana) and not any(x.tiger for x in play.monsters)
+        assert m.max_hp == S.CAMP_MEGA_HP * (1.4 if coop else 1.0)
+    play.monsters = [m]
+    q = play.jugadores[1]
+    q.x, q.y = m.x + 100, m.y
+    vida, sitio = q.hp, (m.x, m.y)
+    for _ in range(90):
+        play._procesar_monstruo(m, 1 / 30, q)
+    assert q.hp < vida and (m.x, m.y) == sitio                 # grita pero no camina
+    pickups = len(play.pickups)
+    m.hit(10 ** 6)
+    play._monster_defeated(m)
+    assert [k.kind for k in play.pickups[pickups:]] == ["planchas", "heyfit"]
+
+
+def test_las_columnas_cubren_de_la_onda_del_rugido():
+    play = _empty_play()
+    p = play.player
+    f = _al_final(play)
+    play.handle_event(_tecla(pygame.K_RETURN))
+    c = f.arena.columnas[0]
+    for dx, cubierto in ((60, True), (0, False)):
+        p.x, p.y = c["x"] + dx, c["y"] if dx else c["y"] + 130
+        p.hp, p.invul = p.max_hp, 0.0
+        ox, oy = (c["x"] - 80, c["y"]) if dx else (c["x"] - 80, p.y)
+        play.effects = [{"type": "rugido", "x": ox, "y": oy, "t": 0.0, "pego": False, "k": 1.0}]
+        for i in range(30):
+            play.effects[0]["t"] = i / 30
+            play._ondas_rugido()
+            if play.effects[0]["pego"]:
+                break
+        assert (p.hp == p.max_hp) == cubierto
+
+
+def test_cada_reintento_de_la_batalla_da_una_carga_de_verdad():
+    play = _empty_play()
+    p = play.player
+    f = _al_final(play)
+    play.handle_event(_tecla(pygame.K_RETURN))
+    for antes in (2, 0):
+        p.wave_charges = antes
+        f.reintentar()
+        assert p.wave_charges == antes + 1
+
+
+def test_grupo_de_willy_toma_heyfit_y_camina_sin_trabarse():
+    s = _susti_listo(("willy",))
+    w = s.player
+    w.max_hp = w.hp = 1e6
+    w.capi_barra = 1.0
+    s.usar_poder(w)
+    g = s.secreto.ayudantes
+    assert _hasta(s, lambda: all(a.estado == "bebe" for a in g), 2, dibujar=True)
+    assert not s.planchas and all(a.bebe is not None for a in g)       # primero toman
+    s.draw(app().screen)
+    assert _hasta(s, lambda: all(a.estado == "apoya" for a in g), 2)
+    assert all(a.bebe is None for a in g)
+    s.move_vector = lambda: (-1, 0)
+    _hasta(s, lambda: False, 0.6)
+    cambios, antes = 0, [a.andando for a in g]
+    for _ in range(30):
+        s.update(1 / 30)
+        ahora = [a.andando for a in g]
+        cambios += sum(x != y for x, y in zip(antes, ahora))
+        antes = ahora
+    assert cambios <= 1                                              # caminan seguido, sin frenar y arrancar
+    assert all(math.hypot(a.x - w.x, a.y - w.y) < 200 for a in g)

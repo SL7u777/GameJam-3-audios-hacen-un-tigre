@@ -20,7 +20,7 @@ class RumorSystem:
         self.seed_t = S.PRIMER_AUDIO
         self.infect_t = 0.0
         self.seek_t = 0.0
-        self.tiger_spawned = False
+        self.megafono_listo = False
         self.foco = None
         self.aura = True         # los monstruos contagian a los que pasan cerca (en SUSTI no)
         self.events = []         # (tipo, datos) para sonidos y mensajes
@@ -47,10 +47,9 @@ class RumorSystem:
             self._assign_seek(students)
         self._fuse(dt, students, monsters, ph)
         self._altavoz(dt, students, monsters)
-        if not self.tiger_spawned and frac >= 2 / 3:
-            self.tiger_spawned = True
-            monsters.append(Monster(760, max(600, min(2200, player.y - 900)), 6, tiger=True))
-            self.emit("tiger")
+        if not self.megafono_listo and frac >= 2 / 3:
+            self.megafono_listo = True
+            self.emit("megafono")
 
     def _seed(self, dt, ph, students, player):
         """Cada cierto tiempo alguien recibe el audio reenviado."""
@@ -63,7 +62,8 @@ class RumorSystem:
                 math.hypot(s.x - player.x, s.y - player.y) > 350]
         if not pool:
             return
-        first = self.rnd.choice(pool)
+        norte = [s for s in pool if s.y < S.WORLD_H / 3]
+        first = self.rnd.choice(norte if norte and self.rnd.random() < S.SEED_NORTE[ph] else pool)
         first.believe()
         # el audio llega a un grupo: también a 1-2 personas cercanas
         near = sorted(pool, key=lambda s: (s.x - first.x) ** 2 + (s.y - first.y) ** 2)[1:1 + ph + 1]
@@ -88,7 +88,7 @@ class RumorSystem:
                     s.believe()
         # el aura de los monstruos contagia y absorbe
         for m in monsters:
-            if m.tiger:
+            if m.tiger or getattr(m, "es_jefe", False):
                 continue
             for s in students:
                 d2 = (s.x - m.x) ** 2 + (s.y - m.y) ** 2

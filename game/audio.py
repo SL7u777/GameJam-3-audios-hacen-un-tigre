@@ -41,6 +41,17 @@ def _concat(*parts):
     return out
 
 
+_RISA = _concat(*[_concat(_tone([f, f * 2.02], 0.13, 0.42, "square", 9, noise=0.3, slide=-260), _tone([1], 0.06, 0.0))
+                  for f in (330, 300, 285, 260, 240, 215)])
+
+
+_CARCAJADA = _concat(
+    _tone([140, 141.5], 0.16, 0.4, "square", 6, noise=0.35, slide=-60), _tone([1], 0.08, 0.0),
+    *[_concat(_tone([f, f * 1.5], d, 0.48, "square", 7, noise=0.32, slide=-180), _tone([1], 0.045, 0.0))
+      for f, d in ((190, 0.15), (182, 0.14), (176, 0.13), (170, 0.12), (165, 0.12), (158, 0.11), (152, 0.11), (146, 0.11))],
+    _tone([168, 252], 0.7, 0.5, "square", 1.6, noise=0.3, slide=-95))
+
+
 class Audio:
     def __init__(self):
         self.ok = False
@@ -70,6 +81,8 @@ class Audio:
             "win": _concat(*[_tone([f], 0.14, 0.35, "square", 3) for f in (523, 659, 784, 1046, 784, 1046)]),
             "lose": _concat(*[_tone([f], 0.22, 0.35, "square", 2) for f in (392, 349, 311, 262)]),
             "blip": _tone([1200], 0.03, 0.15, "square", 30),
+            "sello": _concat(_tone([95, 70], 0.1, 0.6, "square", 22, noise=0.7, slide=-180),
+                             _tone([1046, 1568], 0.3, 0.25, "sine", 6)),
             "rebobinar": _tone([320, 480], 1.3, 0.22, "tri", 0.9, noise=0.3, slide=1100),
             "iris": _tone([660], 0.5, 0.25, "sine", 3, slide=-700),
             "mordida": _concat(_tone([320], 0.04, 0.4, "square", 30, noise=0.5),
@@ -79,6 +92,16 @@ class Audio:
                                  for i in range(16)]),
             "obturador": _concat(_tone([3000], 0.02, 0.35, "square", 60, noise=0.9), _tone([1], 0.04, 0.0),
                                  _tone([2200], 0.03, 0.3, "square", 50, noise=0.9)),
+            "raja": _concat(_tone([2400, 3100], 0.03, 0.3, "square", 60, noise=0.8), _tone([1], 0.03, 0.0),
+                            _tone([1900], 0.04, 0.25, "square", 50, noise=0.8)),
+            "vidrio": _concat(*[_tone([f, f * 1.5], 0.07, 0.28, "sine", 18, noise=0.55)
+                                for f in (2600, 3300, 2200, 3900, 2900, 1800)]),
+            "estocada": _concat(_tone([700], 0.12, 0.35, "tri", 14, noise=0.6, slide=3000),
+                                _tone([140, 210], 0.25, 0.5, "square", 9, noise=0.3, slide=-200)),
+            "derrumbe": _tone([55, 62], 1.1, 0.55, "square", 2.4, noise=0.7, slide=-15),
+            "risa": _RISA,
+            "carcajada": _CARCAJADA,
+            "risa_rev": _RISA[::-1],
             "toc": _concat(_tone([150], 0.06, 0.55, "square", 40, noise=0.6), _tone([1], 0.08, 0.0),
                            _tone([150], 0.06, 0.55, "square", 40, noise=0.6)),
         }

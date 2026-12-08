@@ -57,7 +57,7 @@ DESTELLOS = True               # Opciones: «Destellos» (accesibilidad)
 J2_LANZAR = ("j", "right ctrl", "[0]")       # J2: flechas + J K L I (se adaptan a una laptop sin numérico)
 J2_USAR = ("k", "right shift", "[.]")
 J2_PODER = ("l", "return", "enter")          # verdad en la campaña, AMANECIDA en SUSTI
-J2_EXTRA = ("i", "right alt", "[1]")          # Hey Fit dorado en la campaña, voltereta en SUSTI
+J2_EXTRA = ("i", "right alt", "[1]")          # voltereta en SUSTI
 CAPI_TRANS, CAPI_SALTO = 0.7, 0.24     # transformación y salto del pisotón (el daño cae al aterrizar)
 CAPI_DUR, CAPI_CD, CAPI_RADIO, CAPI_DANO = 7.0, 0.55, 150, 55    # SUSTI: Crackpi se vuelve capibara gigante
 ELECCION_TIEMPO = 4.5           # de a dos: segundos para elegir la mejora (si no, una al azar)
@@ -88,6 +88,7 @@ IMMUNE_TIME = 25.0
 # segundos entre "audios reenviados" (nuevos creyentes) en cada fase
 SEED_INTERVAL = (22.0, 16.0, 11.0)
 PRIMER_AUDIO = 4.0
+SEED_NORTE = (0.5, 0.35, 0.0)   # prob. de que el audio caiga en el norte del campus por fase
 VIRAL_MULT = (1.0, 1.25, 1.5)
 
 # --- Monstruos ------------------------------------------------------------------
@@ -111,8 +112,17 @@ TIGRE_ATAQUES = ("zarpazo", "embestida", "rugido")
 TIGRE_PAUSA = 1.15
 # con las 3 fuentes, al acercarse al Rectorado el Tigre embosca: su sombra te sigue, se fija y cae
 FINAL_RADIO = 650            # con las 3 fuentes, a esta distancia del Rectorado empieza la batalla final
-FINAL_VIDA = 3.5             # el Tigre de la batalla final: vida × esto, peleada por tercios
-COOP_FINAL_VIDA = 1.4        # de a dos aguanta un poco más
+FINAL_VIDA = 5.0             # el Tigre de la batalla final: vida × esto, peleada por tercios
+FINAL_DANO = 1.3             # en la arena sus golpes duelen más
+CASCOTE_RADIO, CASCOTE_DANO, CASCOTE_TIGRE = 46, 14, 30   # fase final: pedazos de realidad que caen
+COOP_FINAL_VIDA = 1.1        # de a dos aguanta más (sobre el ×1.4 del Tigre cooperativo)
+SOLO_FINAL_DANO, SOLO_FINAL_VIDA = 0.6, 0.75  # jugando solo: daño y vida del Tigre en la batalla final
+FINAL_RODILLAS = 8.0         # segundos de rodillas: si no le clavas la fuente, se levanta y recupera la fase
+FINAL_MINIS = 3              # fase final: minitigres que manda desde el techo del Rectorado (+1 de a dos)
+MINI_VIDA, MINI_DANO = 0.33, 0.6   # minitigre: vida (× TIGER_HP) y daño respecto del Tigre
+FINAL_INTENTOS = 3           # intentos contra el Tigre antes de que gane el rumor
+MUSICA_DORADO = False        # música del Hey Fit dorado: apagada por ahora
+DECIDE_TIEMPO = 2.0          # final verdadero: segundos para cada tecla
 FINAL_REPONER = 4.0          # cada cuánto el público tira un paquete de planchas si a alguien le faltan
 VIRAL_FINAL_VIDA = 1.5       # final verdadero: el Tigre Viral
 EQUIPO_DORADO = 16.0         # segundos de Hey Fit dorado que regala Willy en el final verdadero
@@ -195,6 +205,9 @@ MEGAFONO_AVISO = 0.9
 MEGAFONO_ALCANCE = 400
 MEGAFONO_DANO = 18
 MEGAFONO_LLAMA_CADA = 10.0
+CAMP_MEGA_HP, CAMP_MEGA_GRITO, CAMP_MEGA_PULSO = 300, 12, 8     # el Megáfono de la campaña (2:00 pm)
+CAMP_MEGA_ALCANCE, CAMP_MEGA_AVISO, CAMP_MEGA_CADA = 300, 1.2, 5.0
+CAMP_MEGA_CONVENCE = 2            # estudiantes por grito
 CAPTURA_VIRAL_HP = {3: 390, 2: 160, 1: 70}
 
 # --- Objetos --------------------------------------------------------------------
@@ -213,9 +226,16 @@ COPIER_COOLDOWN = 15.0
 # --- Evento secreto: las fijas falsas -----------------------------------------------
 FIJAS_COSTO_VIDA = 30
 FIJAS_COSTO_PLANCHAS = 0.9
-DORADO_TIEMPO = 8.0          # Hey Fit dorado: como la estrella de los juegos retro
-DORADO_VEL = 1.6
-DORADO_DANO_TIGRE = 90       # por segundo mientras lo atraviesas
+DORADO_VEL = 1.15
+DORADO_CADENCIA = 0.38       # Hey Fit dorado: planchas doradas, más seguidas, sin gastar y con más daño
+DORADO_DANO = 1.6
+WILLY_DUR, WILLY_CADENCIA, WILLY_ALCANCE, WILLY_CURA = 10.0, 0.28, 520, 30    # SUSTI: llega el grupo de estudio
+WILLY_TRAGO = 1.0            # lo que tarda cada compañero en tomarse su Hey Fit al llegar
+EDY_DUR, EDY_PELOTA, EDY_LLUVIA_CADA, EDY_LLUVIA_N = 8.0, 1.4, 1.3, 5          # SUSTI: MODO GOLAZO
+EDY_CAIDA, EDY_RADIO, EDY_DANO, EDY_ALCANCE = 0.7, 85, 45, 600
+DARCY_DUR, DARCY_MECHA, DARCY_PAUSA = 9.0, 1.1, 0.5                            # SUSTI: CAJA SORPRESA (una a la vez)
+DARCY_BOMBA_RADIO, DARCY_BOMBA_DANO, DARCY_CARTAS = 430, 95, 16
+DARCY_RACIMO, DARCY_RACIMO_RADIO, DARCY_RACIMO_DANO = 6, 120, 60
 
 # --- Burrita (bus UNI) --------------------------------------------------------------
 BUS_SPEED = 260

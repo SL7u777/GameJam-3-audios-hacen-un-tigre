@@ -112,8 +112,8 @@ class App:
             return
         self.change(PlayScene(self, en_aula=True), entrada)
 
-    def go_end(self, win, reason, stats, elapsed):
-        self.change(EndScene(self, win, reason, stats, elapsed))
+    def go_end(self, win, reason, stats, elapsed, entrada=None):
+        self.change(EndScene(self, win, reason, stats, elapsed), entrada)
 
     # --- utilidades ----------------------------------------------------------
     def flip(self, img, flip):

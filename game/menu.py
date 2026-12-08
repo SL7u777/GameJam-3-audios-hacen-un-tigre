@@ -190,10 +190,10 @@ class TitleScene:
             self.susti_jugadores = 3 - getattr(self, "susti_jugadores", 1)
             self.app.audio.play("blip")
         elif self.pantalla == "susti":
-            from .susti import SustiScene
+            from .elegir import ElegirScene
             self.app.audio.play("blip")
             n = getattr(self, "susti_jugadores", 1)
-            self.app.change(SustiScene(self.app, clave, jugadores=n), TR.Entrada("iris", 0.6))
+            self.app.change(ElegirScene(self.app, clave, n))
         elif self.pantalla == "dificultad":
             self.app.dificultad, self.app.modo = clave, self.modo
             self.app.audio.play("blip")

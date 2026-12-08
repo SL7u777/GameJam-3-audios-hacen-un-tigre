@@ -358,11 +358,19 @@ class EndScene(Scene):
         "cierre": "Tres grupos le contaron el rumor al rector... y lo creyó. Tres personas hicieron un tigre.",
         "desmayo": "Los monstruos del rumor agotaron a Chais. Sin él, nadie llevó las fuentes al rector.",
         "hora": "Dieron las 3:00 pm y nadie le mostró al rector las fuentes oficiales. Cerró por precaución.",
+        "tigre": "El Tigre del rumor te venció en la plaza y entró al Rectorado. El rector le creyó y cerró la UNI.",
+    }
+    REASONS_COOP = {
+        "tigre": "El Tigre del rumor venció a Chais y a Crackpi y entró al Rectorado. El rector le creyó y cerró la UNI.",
+        "desmayo": "Los monstruos del rumor agotaron a Chais y a Crackpi. Sin ellos, nadie llevó las fuentes al rector.",
+        "hora": "Dieron las 3:00 pm y Chais y Crackpi no llegaron con las fuentes. El rector cerró por precaución.",
     }
 
     def __init__(self, app, win, reason, stats, elapsed, galeria=False):
         super().__init__(app)
         self.win, self.reason, self.stats, self.elapsed = win, reason, stats, elapsed
+        self.coop = stats.get("coop", False)
+        self.tigre = not win and reason == "tigre"
         self.galeria = galeria
         app.musica.parar()
         self.nuevo = None
@@ -374,12 +382,16 @@ class EndScene(Scene):
             if g.susti and not susti_antes:
                 self.nuevo = "¡Desbloqueaste el Modo SUSTI sin piedad!"
         rnd = random.Random(int(elapsed * 1000))
-        if not win and not stats.get("ayudo") and rnd.random() < 0.35:
+        if not win and not self.tigre and not stats.get("ayudo") and rnd.random() < 0.35:
             self.consejo = C.CONSEJO_SECRETO          # guiño al final secreto
         else:
-            self.consejo = rnd.choice(C.CONSEJOS.get(reason, C.CONSEJOS["cierre"]))
+            self.consejo = rnd.choice(C.CONSEJOS.get("tigre" if self.tigre else reason, C.CONSEJOS["cierre"]))
         self.salida = None
         self._foco = (S.WIDTH // 2, S.HEIGHT // 2)
+
+    @property
+    def motivo(self):
+        return (self.coop and self.REASONS_COOP.get(self.reason)) or self.REASONS[self.reason]
 
     @property
     def rew(self):
@@ -437,7 +449,7 @@ class EndScene(Scene):
             for y, alto, luz, paso, x0, x1 in filas:
                 for x in range(x0, x1, paso):
                     x += rnd.randint(-6, 6)
-                    if luz == 1.0 and 735 < x < 935:          # adelante, sin tapar a Chais ni a Manchas
+                    if luz == 1.0 and 735 < x:          # adelante: Chais (y Crackpi) y los que ayudaste
                         continue
                     self._gente.append((x, y, alto, luz, rnd.randrange(S.VARIANTES_ESTUDIANTE), rnd.random() < 0.2, rnd.uniform(0, 6.3)))
             self._papel = [(rnd.uniform(700, S.WIDTH), rnd.uniform(0, 400), rnd.uniform(40, 90),
@@ -458,8 +470,14 @@ class EndScene(Scene):
                     img.fill((int(255 * luz),) * 3, special_flags=pygame.BLEND_RGB_MULT)
                 self._cache[clave] = img
             surf.blit(img, img.get_rect(midbottom=(x, y - salto)))
+        aliados = (sp.bryan_pose["celebra"], sp.tesista_pose["celebra"], sp.darcy_celebra, sp.willy_celebra)
+        for i, hoja in enumerate(aliados):
+            x = (1072 if self.coop else 975) + i * 54
+            k = (0, 1, 0, 2)[int(self.t * 6 + i * 1.3) % 4]
+            img = a_alto(hoja[k], 98)
+            surf.blit(img, img.get_rect(midbottom=(x, 302 - abs(math.sin(self.t * 5 + i)) * 10)))
         cartel = pygame.Rect(0, 0, 330, 34)
-        cartel.midbottom = (1010, 196 - int(3 * math.sin(self.t * 3)))
+        cartel.midbottom = (1090 if self.coop else 1010, 196 - int(3 * math.sin(self.t * 3)))
         pygame.draw.rect(surf, (250, 246, 232), cartel, border_radius=4)
         pygame.draw.rect(surf, S.GUINDA, cartel, 3, border_radius=4)
         ui.text(surf, f, "¡VERIFICA ANTES DE REENVIAR!", cartel.center, 16, S.GUINDA, True, "center", shadow=False)
@@ -470,6 +488,8 @@ class EndScene(Scene):
     def _clase(self, surf, f, sp):
         """Final secreto: los compañeros que salvaste celebran detrás de Chais."""
         puestos = [(-62, 140), (88, 126), (178, 140), (268, 128), (358, 142)]
+        if self.coop:                                          # Crackpi ocupa el lugar de Dylan
+            puestos = [(-62, 140), (172, 126), (262, 140), (352, 128), (438, 142)]
         alto = 10 + 18 * math.sin(self.rew * math.pi)
         for i, (nombre, (dx, y)) in enumerate(zip(C.CLASE, puestos)):
             salto = abs(math.sin(self.t * 5 + i * 1.3)) * alto
@@ -500,7 +520,7 @@ class EndScene(Scene):
         ui.text(surf, f, "BURRITA UNI", (r.x + 37 * 3, r.y + 19.3 * 3), 12, (226, 180, 52), True, "center",
                 shadow=False)
         if c < 0:
-            ui.text(surf, f, "Chais se va a casa en la burrita...", (r.right + 20, y + 20), 16, (200, 230, 210),
+            ui.text(surf, f, "Chais y Crackpi se van en la burrita..." if self.coop else "Chais se va a casa en la burrita...", (r.right + 20, y + 20), 16, (200, 230, 210),
                     False, "midleft")
         self._capibara(surf, f, c)
 
@@ -544,7 +564,7 @@ class EndScene(Scene):
         vin = pygame.Rect(50, 50, 580, 420)
         escena = surf.subsurface(vin)
         fx, fy = {"cierre": self._escena_cierre, "desmayo": self._escena_desmayo,
-                  "hora": self._escena_hora}.get(self.reason, self._escena_cierre)(escena, f, sp)
+                  "hora": self._escena_hora, "tigre": self._escena_tigre}.get(self.reason, self._escena_cierre)(escena, f, sp)
         self._foco = (vin.x + fx, vin.y + fy)
         self._lluvia(escena)
         pygame.draw.rect(surf, (110, 36, 46), vin.inflate(8, 8), 4, border_radius=6)
@@ -555,9 +575,9 @@ class EndScene(Scene):
             ui.text(surf, f, ln, (68, y), 18, (245, 240, 225))
             y += 25
         x0 = 680
-        ui.text(surf, f, "PERDISTE", (x0 + 270, 80), 50, (255, 140, 140), True, "center")
+        ui.text(surf, f, "PERDIERON" if self.coop else "PERDISTE", (x0 + 270, 80), 50, (255, 140, 140), True, "center")
         y = 128
-        for ln in ui.wrap(self.REASONS[self.reason], f.get(20), 540):
+        for ln in ui.wrap(self.motivo, f.get(20), 540)[:3]:
             ui.text(surf, f, ln, (x0, y), 20, (240, 235, 225))
             y += 28
         self._lo_que_falto(surf, f, sp, pygame.Rect(x0, 236, 540, 172))
@@ -565,8 +585,12 @@ class EndScene(Scene):
 
     def _lo_que_falto(self, surf, f, sp, r):
         ui.panel(surf, r, border=S.CHAT)
-        ui.text(surf, f, "Lo que te faltó", (r.x + 16, r.y + 10), 18, S.CHAT, True)
-        tiene = set(self.stats.get("fuentes", ()))
+        if self.tigre:
+            titulo = "Fuentes que le reprodujeron al Tigre" if self.coop else "Fuentes que le reprodujiste al Tigre"
+        else:
+            titulo = "Lo que les faltó" if self.coop else "Lo que te faltó"
+        ui.text(surf, f, titulo, (r.x + 16, r.y + 10), 18, S.CHAT, True)
+        tiene = set(self.stats.get("al_tigre" if self.tigre else "fuentes", ()))
         for i, n in enumerate(("ENFEN", "SENAMHI", "INDECI")):
             x, y = r.x + 40 + i * 168, r.y + 44
             icono = a_alto(sp.sources[n], 44)
@@ -579,6 +603,13 @@ class EndScene(Scene):
                 pygame.draw.line(surf, (240, 90, 90), (cx - 8, cy - 8), (cx + 8, cy + 8), 5)
                 pygame.draw.line(surf, (240, 90, 90), (cx - 8, cy + 8), (cx + 8, cy - 8), 5)
         y = r.y + 132
+        if self.tigre:
+            ui.text(surf, f, "Intentos contra el Tigre:", (r.x + 16, y), 16, (230, 220, 210))
+            for i in range(S.FINAL_INTENTOS):
+                c = (r.x + 226 + i * 26, y + 10)
+                pygame.draw.circle(surf, (230, 60, 60) if i < self.stats.get("intentos", 0) else (70, 50, 56), c, 9)
+                pygame.draw.circle(surf, (20, 10, 14), c, 9, 2)
+            return
         ui.text(surf, f, "Llegaron al rector:", (r.x + 16, y), 16, (230, 220, 210))
         llegaron = self.stats.get("llegaron", 3 if self.reason == "cierre" else 0)
         for i in range(S.RECTOR_METER_MAX):
@@ -644,15 +675,73 @@ class EndScene(Scene):
             ui.text(cartel, f, "UNI CERRADA", (95, 26), 24, (200, 30, 30), True, "center", shadow=False)
             v = TR.suave(k / 0.4) if vuela else 0.0
             cartel = pygame.transform.rotate(cartel, math.sin(self.t * 3) * 4 + v * 240)
-            s.blit(cartel, cartel.get_rect(center=(fachada.x + 120 + v * 140, reja.y + 52 - v * 320)))
+            s.blit(cartel, cartel.get_rect(center=(fachada.x + 120 + v * 140, reja.y + 32 - v * 320)))
         for i, hoja in enumerate((sp.monster, sp.captura, sp.nota_voz)):
             salto = abs(math.sin(self.t * 6 + i * 1.7)) * 14
             x, vista = self._retirada(120 + i * 170, (-1, 1, 1)[i])
             img = a_alto(hoja[vista or "frente"][int(self.t * 4 + i) % 2], 92)
             s.blit(img, img.get_rect(midbottom=(x, h - 22 - salto)))
-            if not k and int(self.t / 1.2) % 3 == i:
+            if not k and (0, 2)[int(self.t / 1.2) % 2] == i:      # el del medio calla: no tapa al rector
                 ui.bubble(s, f, "¡Cierran la UNI!", x, h - 122 - salto, "monstruo", 13)
         return 290, h - 70
+
+    def _escena_tigre(self, s, f, sp):
+        """El Tigre ganó: pasa junto a Chais (y Crackpi) tendidos, entra al Rectorado y la puerta se cierra."""
+        w, h = s.get_size()
+        k = self.rew
+        s.fill((96, 104, 132))
+        pygame.draw.rect(s, (138, 128, 118), (0, h - 140, w, 140))
+        fachada = pygame.Rect(290, 30, w - 310, h - 150)
+        puerta = self._fachada(s, fachada)
+        for i, (x, suelo) in enumerate(((44, h - 178), (128, h - 184))):     # el público del rumor celebra al fondo
+            x, vista = self._retirada(x, -1)
+            salto = abs(math.sin(self.t * 6 + i * 2.1)) * 10
+            img = a_alto((sp.monster, sp.nota_voz)[i][vista or "frente"][int(self.t * 4 + i) % 2], 50)
+            s.blit(img, img.get_rect(midbottom=(x, suelo - salto)))
+        camina = TR.suave(min(1.0, max(0.0, (self.t - 0.6) / 3.0)))
+        entra = min(1.0, max(0.0, (self.t - 3.7) / 0.8))
+        cierra = min(1.0, max(0.0, (self.t - 4.6) / 0.6))
+        x = 40 + (puerta.centerx - 40) * camina
+        if entra < 1:
+            vista = "espalda" if camina >= 1 else ("izquierda" if k else "derecha")
+            cuadro = int(self.t * 5) % 2 if 0 < camina < 1 else 0
+            img = a_alto(sp.tiger[vista][cuadro], int(140 - 40 * entra))
+            if entra:
+                img.set_alpha(int(255 * (1 - entra)))
+            bote = abs(math.sin(self.t * 10)) * 4 if 0 < camina < 1 else 0
+            r = img.get_rect(midbottom=(int(x), puerta.bottom + 46 - 46 * entra - bote))
+            s.blit(img, r)
+            if 0.3 < self.t < 2.6 and not k:
+                ui.bubble(s, f, "¡Ahora sí: la UNI es mía!", r.centerx, r.top - 6, "tigre", 13)
+        if cierra:
+            for lado in (0, 1):                                       # la puerta se cierra detrás de él
+                ancho = int(puerta.w / 2 * cierra)
+                x0 = puerta.x if lado == 0 else puerta.right - ancho
+                pygame.draw.rect(s, (120, 84, 56), (x0, puerta.y, ancho, puerta.h))
+                pygame.draw.rect(s, (70, 46, 30), (x0, puerta.y, ancho, puerta.h), 2)
+        if cierra >= 1 and not k:
+            cartel = pygame.Rect(0, 0, 104, 40)
+            cartel.center = (puerta.centerx, puerta.y + 40)
+            pygame.draw.rect(s, (250, 248, 240), cartel)
+            pygame.draw.rect(s, (200, 30, 30), cartel, 3)
+            ui.text(s, f, "UNI", (cartel.centerx, cartel.y + 4), 13, (200, 30, 30), True, "midtop", shadow=False)
+            ui.text(s, f, "CERRADA", (cartel.centerx, cartel.y + 20), 13, (200, 30, 30), True, "midtop", shadow=False)
+        tendidos = [(sp.chais_sueno, 120)] + ([(sp.crackpi_sueno, 220)] if self.coop else [])
+        cabeza = (120, h - 140)
+        for i, (hoja, cx) in enumerate(tendidos):                     # derrotados en primer plano
+            img = a_alto(hoja[4 + int(self.t * 1.6 + i) % 2], 118)
+            r = img.get_rect(midbottom=(cx, h - 16))
+            s.blit(img, r)
+            for j in range(3):
+                a = self.t * 4 + j * math.tau / 3 + i
+                cx_, cy_ = r.centerx + math.cos(a) * 26, r.top + 2 + math.sin(a) * 7
+                pts = [(cx_ + math.cos(q * math.pi / 5 - math.pi / 2) * (7 if q % 2 == 0 else 3),
+                        cy_ + math.sin(q * math.pi / 5 - math.pi / 2) * (7 if q % 2 == 0 else 3)) for q in range(10)]
+                pygame.draw.polygon(s, S.AMARILLO, pts)
+                pygame.draw.polygon(s, (90, 60, 10), pts, 1)
+            if i == 0:
+                cabeza = (r.centerx, r.top + 20)
+        return cabeza
 
     def _escena_desmayo(self, s, f, sp):
         """Chais se desmayó: estrellitas, planchas regadas y Manchas defendiéndolo."""
@@ -683,6 +772,15 @@ class EndScene(Scene):
         if not k:
             for img, c in regadas:
                 s.blit(img, img.get_rect(center=c))
+        if self.coop:
+            cuadro = (sp.crackpi["frente"][0] if up >= 1 else sp.crackpi_sueno[5 - min(5, int(up * 6))] if k
+                      else sp.crackpi_sueno[4 + int(self.t * 1.8 + 1) % 2])
+            otro = a_alto(cuadro, 132)
+            r2 = otro.get_rect(midbottom=(cuerpo.centerx - 150, suelo_c - 34))
+            s.blit(otro, r2)
+            cabezas = [(r2.centerx + 4, r2.bottom - 54 - 36 * up)]
+        else:
+            cabezas = []
         hoja = sp.chais_planchas if listas == 6 else sp.chais
         if up >= 1:
             img = hoja["frente"][0]
@@ -696,9 +794,10 @@ class EndScene(Scene):
             for img, c in regadas:
                 s.blit(img, img.get_rect(center=c))
         escala = max(0.0, 1 - k / 0.3)
-        for i in range(3 if escala else 0):
+        for i in range(3 * (1 + len(cabezas)) if escala else 0):
             a = self.t * 4 + i * math.tau / 3
-            cx, cy = cabeza[0] + math.cos(a) * 30, cabeza[1] - 52 + math.sin(a) * 9
+            hx, hy = (cabezas + [cabeza])[i // 3 - 1] if i >= 3 else cabeza
+            cx, cy = hx + math.cos(a) * 30, hy - 52 + math.sin(a) * 9
             pts = [(cx + math.cos(j * math.pi / 5 - math.pi / 2) * (8 if j % 2 == 0 else 3.5) * escala,
                     cy + math.sin(j * math.pi / 5 - math.pi / 2) * (8 if j % 2 == 0 else 3.5) * escala)
                    for j in range(10)]
@@ -712,7 +811,7 @@ class EndScene(Scene):
         if not k and int(self.t * 1.5) % 2 == 0:
             ui.bubble(s, f, "¡GUAU! ¡GUAU!", px, h - 118, "normal", 13)
         for i, (hoja, x, suelo) in enumerate(((sp.monster, w - 70, h - 150), (sp.nota_voz, w - 150, h - 190),
-                                               (sp.captura, 64, h - 176))):
+                                               (sp.captura, 300 if self.coop else 64, h - 212 if self.coop else h - 176))):
             lado = "izquierda" if int(self.t * 2.5 + i) % 2 else "derecha"
             x, vista = self._retirada(x, (1, 1, -1)[i])
             salto = abs(math.sin(self.t * 5 + i * 2)) * 18
@@ -765,6 +864,9 @@ class EndScene(Scene):
         x = int(-40 + (hueco.x - 70 + 40) * llega)
         hoja = sp.chais_planchas if fuentes else sp.chais
         img = a_alto(caminando(hoja["derecha"], self.t * 1.6) if llega < 1 else hoja["derecha"][0], 130)
+        if self.coop:
+            atras = a_alto(caminando(sp.crackpi["derecha"], self.t * 1.6 + 0.3) if llega < 1 else sp.crackpi["derecha"][0], 124)
+            s.blit(atras, atras.get_rect(midbottom=(x - 86, h - 36)))
         s.blit(img, img.get_rect(midbottom=(x, h - 30)))
         for i, n in enumerate(fuentes):
             ic = a_alto(sp.sources[n], 26)
@@ -785,31 +887,38 @@ class EndScene(Scene):
             ui.text(surf, f, "UNIVERSIDAD NACIONAL DE INGENIERÍA", (paper.centerx, paper.y + 26), 16, S.GUINDA, True,
                     "center", shadow=False)
             ui.text(surf, f, "EXAMEN FINAL", (paper.centerx, paper.y + 62), 30, (40, 40, 40), True, "center", shadow=False)
-            ui.text(surf, f, "Alumno: Chais", (paper.x + 30, paper.y + 100), 20, (60, 60, 70), shadow=False)
+            ui.text(surf, f, "Alumnos: Chais y Crackpi" if self.coop else "Alumno: Chais", (paper.x + 30, paper.y + 100), 20,
+                    (60, 60, 70), shadow=False)
             for i in range(5):
                 pygame.draw.line(surf, (190, 190, 200), (paper.x + 30, paper.y + 150 + i * 30),
                                  (paper.right - 30, paper.y + 150 + i * 30))
             self._sello(surf, f, (paper.centerx + 60, paper.bottom - 90))
-            title, color = "¡CHAIS APROBÓ!", (150, 255, 180)
+            title, color = ("¡CHAIS Y CRACKPI APROBARON!" if self.coop else "¡CHAIS APROBÓ!"), (150, 255, 180)
             if self.stats.get("verdadero"):
                 title = "¡EL RUMOR MURIÓ!"
                 self._multitud(surf, f, sp)
             elif self.stats.get("clase"):
-                title = "¡CHAIS Y SU CLASE APROBARON!"
+                title = "¡TODA LA CLASE APROBÓ!" if self.coop else "¡CHAIS Y SU CLASE APROBARON!"
                 self._clase(surf, f, sp)
+            fiesta = (0, 1, 0, 2)[int(self.t * 6) % 4]
+            x = S.WIDTH // 2 + (90 if self.coop else 120)
+            if self.coop:
+                otro = a_alto(sp.crackpi_celebra[(0, 2, 0, 1)[int(self.t * 6) % 4]] if self.stats.get("verdadero")
+                              else caminando(sp.crackpi["frente"], self.t + 0.25), 150)
+                surf.blit(otro, (x + 112, 155))
             if self.stats.get("verdadero"):
-                img = a_alto(sp.chais_celebra[(0, 1, 0, 2)[int(self.t * 6) % 4]], 155)
+                img = a_alto(sp.chais_celebra[fiesta], 155)
             else:
                 img = a_alto(caminando(sp.chais["frente"], self.t), 155)
-            surf.blit(img, (S.WIDTH // 2 + 120, 150))
-            self._foco = (S.WIDTH // 2 + 120 + img.get_width() // 2, 190)
+            surf.blit(img, (x, 150))
+            self._foco = (x + img.get_width() // 2 + (56 if self.coop else 0), 190)
             dog = a_alto(caminando(sp.manchas["izquierda"], self.t), 44)
-            surf.blit(dog, (S.WIDTH // 2 + 220, 255))
+            surf.blit(dog, (x + (210 if self.coop else 100), 255))
             self._burra(surf, f)
             x0 = S.WIDTH // 2 + 70
             ui.text(surf, f, title, (x0 + 230, 70), 50 if len(title) < 20 else 34, color, True, "center")
             y = 330
-            for ln in ui.wrap(self.REASONS[self.reason], f.get(20), 500):
+            for ln in ui.wrap(self.motivo, f.get(20), 500):
                 ui.text(surf, f, ln, (x0, y), 20, (240, 235, 225))
                 y += 28
             self._estadisticas(surf, f, x0, y + 16)
@@ -822,7 +931,7 @@ class EndScene(Scene):
             ui.text(surf, f, "ENTER: volver a Finales" if self.galeria else "R: jugar de nuevo     ENTER: menú",
                     (S.WIDTH // 2, S.HEIGHT - 40), 18, (220, 220, 220), False, "center")
         if self.nuevo and not s and self.t > 1.2:
-            ui.text(surf, f, self.nuevo, (S.WIDTH // 2, S.HEIGHT - 14), 16, S.AMARILLO, True, "midbottom")
+            ui.text(surf, f, self.nuevo, (S.WIDTH // 2, S.HEIGHT - 6), 16, S.AMARILLO, True, "midbottom")
         elif s and s["tipo"] == "rebobinar":
             TR.vhs(surf, f, s["t"], self.rew, TR.minutos_de(self.elapsed))
             TR.destello(surf, (s["t"] - TR.REBOBINAR) / TR.DESTELLO)

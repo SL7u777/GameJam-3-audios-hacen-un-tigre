@@ -4,6 +4,8 @@ import random
 
 import pygame
 
+from . import balon
+
 from . import ui
 from .engine3d import blit_billboard, draw_shadow
 from .entities import Entity
@@ -190,10 +192,7 @@ class Pichanga:
         draw_shadow(surf, cam, b[0], b[1], 5)
         p = cam.project(b[0], b[1], b[2] + 5)
         if p and cam.on_screen(p[0], p[1]):
-            r = max(2, int(5 * p[2]))
-            pygame.draw.circle(surf, (250, 250, 250), (int(p[0]), int(p[1])), r)
-            pygame.draw.circle(surf, (40, 40, 40), (int(p[0]), int(p[1])), max(1, r // 2))
-            pygame.draw.circle(surf, (40, 40, 40), (int(p[0]), int(p[1])), r, 1)
+            balon.dibujar(surf, p, max(4, int(6 * p[2])), (b[0] + b[1]) * 0.12)
 
     def _draw_arco(self, surf, cam, x, y):
         w, h = self.ancho_arco / 2, 66 / cam.zk

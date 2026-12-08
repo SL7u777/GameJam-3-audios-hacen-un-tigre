@@ -61,6 +61,15 @@ def criatura(nombre, n=2):
     return _hoja(os.path.join(ASSETS, "criaturas", nombre + ".png"), n)
 
 
+def cuadro_bebe(k):
+    """Cuadro de la animación de tomar según el avance (0..1): sube, traga dos veces y baja."""
+    if k < 0.3:
+        return int(max(0.0, k) / 0.1)
+    if k < 0.84:
+        return 3 + int((k - 0.3) / 0.09) % 2
+    return 5
+
+
 def vista(cam, x, y, mira):
     """Qué lado del personaje ve la cámara, según hacia dónde mira."""
     vx, vy = (x - cam.x, y - cam.y) if cam.fp else (0.0, -1.0)
@@ -73,6 +82,18 @@ def vista(cam, x, y, mira):
 
 def caminando(frames, t, ritmo=8):
     return frames[PASOS[int(t * ritmo) % 4]]
+
+
+def caja_sorpresa():
+    """Caja sorpresa de Darcy (modo SUSTI)."""
+    s = pygame.Surface((40, 40), pygame.SRCALPHA)
+    pygame.draw.rect(s, (120, 40, 140), (0, 6, 40, 34), border_radius=4)
+    pygame.draw.rect(s, (160, 70, 180), (0, 0, 40, 12), border_radius=4)
+    pygame.draw.rect(s, (255, 214, 70), (17, 0, 6, 40))
+    pygame.draw.rect(s, (40, 10, 50), (0, 6, 40, 34), 2, border_radius=4)
+    q = pygame.font.Font(None, 30).render("?", True, (255, 255, 255))
+    s.blit(q, q.get_rect(center=(20, 25)))
+    return s
 
 
 def a_alto(img, h):
@@ -173,22 +194,33 @@ def tombstone():
 # Objetos y decoración
 # ----------------------------------------------------------------------------
 def heyfit(dorado=False):
-    """Botella de Hey Fit: tapa, cuello, etiqueta con rayo y el líquido que se ve."""
+    """Botella de Hey Fit de 1.5 L: normal rosada (etiqueta coral), dorada amarilla (etiqueta azul)."""
     s = _canvas(14, 30)
     if dorado:
-        liquido, tapa, etiqueta, raya = (250, 200, 60), (255, 236, 150), (190, 130, 20), (255, 250, 210)
+        liquido, tapa, etiqueta, letra = (250, 196, 30), (40, 72, 190), (34, 62, 168), (255, 214, 40)
     else:
-        liquido, tapa, etiqueta, raya = (60, 210, 130), (240, 240, 244), (24, 28, 36), (250, 220, 60)
-    pygame.draw.rect(s, tapa, (4, 0, 6, 4), border_radius=1)
-    pygame.draw.line(s, tuple(int(v * 0.75) for v in tapa), (4, 3), (9, 3))
-    pygame.draw.rect(s, (214, 236, 240), (5, 4, 4, 3))                   # cuello transparente
-    pygame.draw.polygon(s, liquido, [(5, 7), (8, 7), (12, 11), (12, 27), (1, 27), (1, 11)])
-    pygame.draw.rect(s, liquido, (1, 11, 12, 17), border_radius=3)
-    pygame.draw.rect(s, etiqueta, (1, 14, 12, 8))
-    pygame.draw.polygon(s, raya, [(8, 15), (5, 18), (7, 18), (5, 21), (9, 17), (7, 17)])
-    pygame.draw.line(s, (255, 255, 255), (3, 11), (3, 13))               # brillo del plástico
-    pygame.draw.line(s, (255, 255, 255), (3, 23), (3, 25))
-    pygame.draw.line(s, tuple(int(v * 0.7) for v in liquido), (11, 23), (11, 26))
+        liquido, tapa, etiqueta, letra = (250, 176, 196), (226, 36, 74), (238, 70, 96), (214, 236, 60)
+    claro = tuple(min(255, v + 30) for v in liquido)
+    oscuro = tuple(int(v * 0.8) for v in liquido)
+    pygame.draw.rect(s, tapa, (4, 0, 6, 3), border_radius=1)
+    pygame.draw.line(s, tuple(int(v * 0.7) for v in tapa), (4, 2), (9, 2))
+    pygame.draw.rect(s, (220, 236, 242), (5, 3, 4, 3))                   # cuello transparente
+    pygame.draw.polygon(s, claro, [(5, 6), (8, 6), (12, 10), (1, 10)])
+    pygame.draw.rect(s, liquido, (1, 10, 12, 18), border_radius=2)
+    pygame.draw.rect(s, etiqueta, (1, 13, 12, 11))
+    pygame.draw.rect(s, (255, 255, 255), (3, 14, 8, 3))                  # «Hey»
+    for x in (5, 8):
+        s.set_at((x, 14), etiqueta)
+    pygame.draw.rect(s, letra, (3, 18, 7, 2))                            # «FIT»
+    pygame.draw.line(s, (255, 255, 255), (3, 21), (6, 21))               # «Soda»
+    pygame.draw.line(s, letra, (3, 22), (5, 22))
+    s.set_at((10, 22), (255, 255, 255))
+    pygame.draw.line(s, oscuro, (1, 27), (12, 27))                       # base
+    for x, y in ((4, 9), (10, 11), (9, 25), (3, 26)):                    # burbujas
+        s.set_at((x, y), (255, 255, 255))
+    pygame.draw.line(s, (255, 255, 255), (2, 10), (2, 12))               # brillo del plástico
+    pygame.draw.line(s, (255, 255, 255), (2, 24), (2, 26))
+    pygame.draw.line(s, oscuro, (12, 24), (12, 26))
     return _outline(s)
 
 
@@ -274,9 +306,20 @@ class SpriteBank:
         self.futbol = [[personaje(f"futbol_{e}_{v}") for v in range(5)] for e in (0, 1)]
         self.scientist = personaje("cientifico")
         self.willy = personaje("willy")
+        self.darcy = personaje("darcy")
+        self.darcy_celebra = personaje("darcy_celebra")["frente"]
+        self.willy_celebra = personaje("willy_celebra")["frente"]
+        for _n in ("willy", "bryan", "darcy"):
+            _s = personaje(_n + "_sueno")
+            setattr(self, _n + "_sueno", _s["frente"] + _s["izquierda"])
         self.bryan = personaje("bryan")
         self.tesista = personaje("tesista")
         self.bryan_pose = {k: personaje("bryan_" + k)["frente"] for k in ("arquero", "celebra", "lamenta")}
+        self.bebe = {}                       # tomando Hey Fit (dorado Chais y Crackpi; el grupo, rosado)
+        for _n in ["chais", "crackpi"] + ["clase_" + n.lower() for n in C.CLASE]:
+            _s = personaje(_n + "_bebe")
+            self.bebe[_n] = _s["frente"] + _s["izquierda"]
+        self.espada = {n: personaje(n + "_espada")["frente"] for n in ("chais", "crackpi")}
         self.celebran = [personaje(f"estudiante_{v:02d}_celebra")["frente"] for v in range(S.VARIANTES_ESTUDIANTE)]
         self.chais_celebra = personaje("chais_celebra")["frente"]
         _s = personaje("chais_sueno")
@@ -303,6 +346,9 @@ class SpriteBank:
         self.megafono = criatura("megafono")
         self.heyfit = heyfit()
         self.heyfit_dorado = heyfit(True)
+        self.caja_sorpresa = caja_sorpresa()
+        self._caras = {}
+        self.grupo_variantes = tuple(range(S.VARIANTES_ESTUDIANTE, S.VARIANTES_ESTUDIANTE + 5))
         self.plancha_pack = plancha_pack()
         self.plancha = plancha_projectile()
         self.sources = {k: source_doc(k) for k in SOURCE_COLORS}
@@ -311,6 +357,23 @@ class SpriteBank:
         self.deco = {n: decoracion(n) for n in ("arbol_0", "arbol_1", "arbol_2", "arbol_3", "palmera", "arbusto",
                                                  "flores")}
         self.deco.update(gente_parque())
+
+    def cara(self, pj, gesto="normal"):
+        """Carita del HUD (assets/personajes/caras, las genera tools/generar_personajes.py)."""
+        nombre = "bryan" if pj == "edy" else pj
+        if nombre not in self._caras:
+            ruta = os.path.join(ASSETS, "personajes", "caras", nombre + ".png")
+            hoja = pygame.image.load(ruta).convert_alpha() if pygame.display.get_surface() else pygame.image.load(ruta)
+            w = hoja.get_width() // 7
+            self._caras[nombre] = {g: hoja.subsurface((i * w, 0, w, hoja.get_height())) for i, g in enumerate(
+                ("normal", "parpadeo", "dolor", "cansado", "mareado", "mareado2", "feliz"))}
+        return self._caras[nombre][gesto]
+
+    def de(self, pj):
+        """Hojas de un personaje jugable: caminar, celebrar y quedarse dormido."""
+        if pj == "edy":
+            return self.bryan, self.bryan_pose["celebra"], self.bryan_sueno
+        return getattr(self, pj), getattr(self, pj + "_celebra"), getattr(self, pj + "_sueno")
 
     def voz(self, nombre):
         """Cuadros para hablar: (boca cerrada, boca abierta), cada uno con 3 gestos."""

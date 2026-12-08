@@ -11,7 +11,7 @@ _VELO = {}
 LETRAS_POR_SEG = 42
 # tono de voz (Hz) de cada personaje: más grave los mayores
 VOCES = {"montoya": 150, "rector": 120, "cientifico": 170, "willy": 200, "profe": 180, "secretaria": 330,
-         "copias": 220, "bryan": 225, "tesista": 315, "chais": 260, "sebas": 215, "isaac": 235,
+         "copias": 220, "bryan": 225, "darcy": 240, "tesista": 315, "chais": 260, "crackpi": 205, "sebas": 215, "isaac": 235,
          "clase_rydel": 230, "clase_dylan": 250, "clase_cesar": 195, "clase_yisak": 240, "clase_shordi": 270}
 
 
@@ -94,11 +94,12 @@ def marco(surf, fonts, retratos, nombre, t, alto=320, activo=None, entra=1.0):
 
 class Dialogo:
     """lineas: textos que se pasan con E/ENTER. opciones: [(texto, función)] al final; la última es «no».
-    retratos: personajes que aparecen; si son varios, hablan por turnos (línea i → retrato i)."""
+    retratos: personajes que aparecen; si son varios, hablan por turnos (línea i → retrato i)
+    o en el orden de turnos (línea i → retrato turnos[i])."""
 
-    def __init__(self, play, nombre, retratos, lineas, opciones=None, al_cerrar=None, nombres=None):
+    def __init__(self, play, nombre, retratos, lineas, opciones=None, al_cerrar=None, nombres=None, turnos=None):
         self.play, self.fonts = play, play.app.fonts_menu
-        self.nombre, self.lineas, self.nombres = nombre, list(lineas), nombres
+        self.nombre, self.lineas, self.nombres, self.turnos = nombre, list(lineas), nombres, turnos
         self.bocas = [Boca(play, r) for r in retratos]
         self.opciones, self.al_cerrar = opciones or [], al_cerrar
         self.i, self.chars, self.t, self.sel = 0, 0.0, 0.0, 0
@@ -107,7 +108,7 @@ class Dialogo:
 
     @property
     def habla(self):
-        return self.i % len(self.bocas)
+        return self.turnos[self.i] if self.turnos else self.i % len(self.bocas)
 
     @property
     def linea(self):

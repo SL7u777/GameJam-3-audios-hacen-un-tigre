@@ -90,18 +90,20 @@ class Secreto:
         play.misiones._aviso_verdadero()
 
     def willy(self):
-        """Willy entrega el Hey Fit dorado si vas de parte de Rydel."""
+        """Willy promete el Hey Fit dorado (lo lanza en la batalla final) si vas de parte de Rydel."""
         if self.estado != "ayudados":
             return False
         self.estado = "regalo"
-        play, p = self.play, self.play.player
+        play = self.play
 
         def regalo():
-            p.dorados += 1
-            play.mostrar_premio(play.sprites.heyfit_dorado, "¡HEY FIT DORADO!", "[F] para usarlo cuando lo necesites")
+            play.mostrar_premio(play.sprites.heyfit_dorado, "¡HEY FIT DORADO!", "Willy te lo lleva cuando más lo necesites")
             play.audio.play("win")
+            play.desbloquear("willy", "Willy")
+            play.misiones._aviso_verdadero()
         play.hablar("Willy", ["willy"],
-                    ["¿Te manda Rydel? ¡Ah, el de las fijas!", "Toma, invita la casa: un Hey Fit DORADO."],
+                    ["¿Te manda Rydel? ¡Ah, el de las fijas!", "Tengo un Hey Fit DORADO, invita la casa.",
+                     "Pero no te lo doy ahorita: te lo llevo cuando de verdad lo necesites. Confía."],
                     al_cerrar=regalo)
         return True
 
