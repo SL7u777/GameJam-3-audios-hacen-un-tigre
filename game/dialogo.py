@@ -189,7 +189,8 @@ class Dialogo:
         nombre = self.nombres[self.habla] if self.nombres else self.nombre
         area = marco(surf, f, [b.imagen() for b in self.bocas], nombre, self.t,
                      activo=self.habla if varios else None, entra=self.t)
-        escribir(surf, f, self.linea, int(self.chars), area.topleft, area.w, 25, (248, 242, 232), False, 34)
+        escribir(surf, self.play.app.fonts_dialogo, self.linea, int(self.chars), area.topleft, area.w, 26,
+                 (248, 242, 232), False, 34)
         self.rects = []
         if self.eligiendo:
             x = area.right

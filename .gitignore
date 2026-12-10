@@ -5,3 +5,6 @@ __pycache__/
 venv/
 *.mp4
 guardado.json
+build/
+cache/
+*.out

@@ -220,13 +220,23 @@ def _caja_grande(s):
     _c(s, ORO, 15, 5, 3, 2)
 
 
+def _vaquita(s):
+    """La bendición de Vaquita: su huella (almohadilla y cuatro deditos)."""
+    rosa, claro = (240, 120, 150), (255, 190, 205)
+    pygame.draw.ellipse(s, rosa, (6, 12, 12, 10))
+    pygame.draw.ellipse(s, claro, (8, 13, 5, 3))
+    for x, y in ((3.5, 10), (8.5, 4.5), (15.5, 4.5), (20.5, 10)):
+        pygame.draw.ellipse(s, rosa, (x - 2.5, y - 3, 5, 6))
+        _r(s, claro, x - 1, y - 2, 2, 2)
+
+
 DIBUJOS = {
     "doble": _doble, "grapas": _grapas, "bond": _bond, "mochila": _mochila, "zapatillas": _zapatillas,
     "taper": _taper, "cafe": _cafe, "racha": _racha, "reloj": _reloj_adelantado, "iman": _iman,
     "pesada": _pesada, "amanecida_larga": _amanecida_larga, "segundo_aire": _segundo_aire,
     "capi_grande": _capi_grande, "capi_terco": _capi_terco, "grupo_grande": _grupo_grande, "apuntes": _apuntes,
     "mas_lluvia": _mas_lluvia, "golazo_largo": _golazo_largo, "mecha_corta": _mecha_corta,
-    "caja_grande": _caja_grande, "corazon": _corazon, "zapatilla": _zapatilla,
+    "caja_grande": _caja_grande, "corazon": _corazon, "zapatilla": _zapatilla, "vaquita": _vaquita,
 }
 
 

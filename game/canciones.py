@@ -168,6 +168,14 @@ CANCIONES = {
                       "D6/1 D6/1 F6/2 A6/2 D7/4 C7/2 A6/4 | Bb6/2 A6/2 F6/2 D6/2 F6/2 A6/2 Bb6/4 |"
                       "G6/2 Bb6/2 D7/2 Bb6/2 A6/2 C#7/2 E7/2 C#7/2 | D7/4 A6/2 F6/2 D6/4 r/4",
            "bajo": "gallop", "armonia": "arp16", "bateria": "boss"},
+    # ---------------- 10. Elige a tu personaje (SUSTI) ------------------------------------
+    "10a": {"titulo": "Elige a tu pata", "bpm": 168, "duty": 0.5,
+            "acordes": ["Em", "C", "D", "B7", "Em", "C", "Am B7", "Em"],
+            "melodia": "E5/2 G5/2 B5/2 E6/4 D6/2 B5/2 G5/2 | C6/2 E6/2 G6/4 E6/2 C6/2 G5/4 |"
+                       "D6/2 F#6/2 A6/2 D7/4 C7/2 A6/2 F#6/2 | B5/4 D#6/2 F#6/2 B6/6 r/2 |"
+                       "E6/1 E6/1 r/2 B5/2 E6/2 G6/2 F#6/2 E6/2 D6/2 | C6/2 E6/2 G6/2 C7/4 B6/2 G6/2 E6/2 |"
+                       "A6/2 C7/2 E7/2 C7/2 B6/2 D#7/2 F#7/2 D#7/2 | E7/6 B6/2 E6/4 r/4",
+            "bajo": "riff", "armonia": "stab", "bateria": "drive"},
 }
 
 MOMENTOS = {
@@ -179,4 +187,4 @@ MOMENTOS = {
 
 # canción que usa el juego en cada momento (se cambia cuando el equipo escoja)
 ELEGIDAS = {"fase1": "1b", "fase2": "2b", "tigre": "4a", "dorado": "5a", "apuro": "4a",
-            "aula": "6a", "rectorado": "8b", "susti": "9a", "susti_jefe": "4c"}
+            "aula": "6a", "rectorado": "8b", "susti": "9a", "susti_jefe": "4c", "elegir": "10a"}

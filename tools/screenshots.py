@@ -1,6 +1,6 @@
-"""Genera capturas de todas las escenas sin abrir ventana (para el README y pruebas).
+"""Genera las capturas del README sin abrir ventana.
 
-Uso:  python tools/screenshots.py  [carpeta_salida]
+Uso:  python tools/screenshots.py  [carpeta_salida]      (por defecto docs/capturas)
 """
 import math
 import os
@@ -14,131 +14,103 @@ import pygame  # noqa: E402
 
 from main import App  # noqa: E402
 from game import settings as S  # noqa: E402
+from game.elegir import ElegirScene  # noqa: E402
 from game.entities import Monster  # noqa: E402
+from game.extras import ExtrasScene  # noqa: E402
+from game.menu import TitleScene  # noqa: E402
 from game.play import PlayScene  # noqa: E402
-from game.scenes import EndScene, IntroScene, TutorialScene  # noqa: E402
-from game.world import POI  # noqa: E402
+from game.scenes import EndScene, IntroScene  # noqa: E402
+from game.susti import SustiScene  # noqa: E402
+from game.tutorial import TutorialScene  # noqa: E402
 
 
-def snap(app, name, out):
-    app.scene.draw(app.screen)
-    pygame.image.save(app.screen, os.path.join(out, name))
-    print("ok", name)
-
-
-def run_frames(app, n, dt=1 / 60):
+def avanzar(sc, n, dt=1 / 30):
     for _ in range(n):
-        app.scene.update(dt)
+        sc.update(dt)
+
+
+def foto(app, sc, nombre, out):
+    sc.draw(app.screen)
+    pygame.image.save(app.screen, os.path.join(out, nombre))
+    print("ok", nombre)
+
+
+def escena(app, sc):
+    app.change(sc)
+    if hasattr(sc, "move_vector"):
+        sc.move_vector = lambda: (0, 0)
+    return sc
+
+
+def con_monstruos(play, n=3):
+    p = play.player
+    for i in range(n):
+        play.monsters.append(Monster(p.x - 110 + i * 110, p.y - 170, 3))
+    avanzar(play, 20)
 
 
 def main(out):
     os.makedirs(out, exist_ok=True)
     app = App(headless=True)
-    run_frames(app, 90)
-    snap(app, "01_titulo.png", out)
-    app.change(IntroScene(app))
-    for page in range(5):
-        app.scene.page = page
-        app.scene.chars = 999
-        app.scene.t = 5
-        snap(app, f"02_intro_{page + 1}.png", out)
-    app.change(TutorialScene(app))
-    snap(app, "03_tutorial.png", out)
+    t = escena(app, TitleScene(app))
+    avanzar(t, 100)
+    foto(app, t, "01_titulo.png", out)
+    intro = escena(app, IntroScene(app))
+    avanzar(intro, 90)
+    foto(app, intro, "02_historieta.png", out)
+    tut = escena(app, TutorialScene(app, desde_menu=True))
+    avanzar(tut, 60)
+    foto(app, tut, "03_tutorial.png", out)
 
-    aula = PlayScene(app, seed=1, en_aula=True)
-    app.change(aula)
-    aula.move_vector = lambda: (0, 0)
-    run_frames(app, 60)
-    snap(app, "11_aula.png", out)
-
-    play = PlayScene(app, seed=1)
-    play.eventos.pendientes.clear()
-    app.change(play)
-    play.move_vector = lambda: (0, 0)
-    run_frames(app, 60)
-    snap(app, "04_inicio_ciencias.png", out)
-
-    # caminar un poco hacia el sur y simular el paso del tiempo
-    play.move_vector = lambda: (1, 0)
-    run_frames(app, 70)
-    play.move_vector = lambda: (0, 1)
-    run_frames(app, 200)
-    snap(app, "05_camino_estadio.png", out)
-
-    p = play.player
-    p.x, p.y = POI["willy"][0] - 40, POI["willy"][1] + 60
-    play.monsters.append(Monster(p.x + 60, p.y - 220, 4))
-    play.monsters[-1].say("¡MAGO!", "monstruo", 3)
-    play.manchas.following = True
-    for s in play.students[:4]:
-        s.x, s.y = p.x - 160 + play.students.index(s) * 40, p.y - 120
-        s.believe()
-    play.move_vector = lambda: (0, 0)
-    run_frames(app, 30)
-    play.shoot()
-    run_frames(app, 6)
-    snap(app, "06_willy_monstruo.png", out)
-
-    p.x, p.y = 1250, 3560
-    p.x, p.y = 950, 3120
-    p.sources = {"ENFEN", "SENAMHI", "INDECI"}
-    play.time = 150
-    run_frames(app, 40)
-    snap(app, "07_rectorado_tigre.png", out)
-
+    play = escena(app, PlayScene(app, seed=4))
+    avanzar(play, 40)
+    con_monstruos(play)
+    foto(app, play, "04_campus.png", out)
     play.big_map = True
-    snap(app, "08_mapa.png", out)
+    foto(app, play, "05_mapa.png", out)
     play.big_map = False
+    play.player.x, play.player.y = play.world.nearest_free(900, 900, 30)
+    play.fp, play.yaw = True, 1.6
+    avanzar(play, 4)
+    foto(app, play, "06_primera_persona.png", out)
+    play.fp = False
+    for i, cuarto in enumerate(("aula", "comedor", "rectorado")):
+        p = escena(app, PlayScene(app, seed=4))
+        p.entrar(cuarto)
+        avanzar(p, 40)
+        foto(app, p, f"0{7 + i}_{cuarto}.png", out)
 
-    play.monsters.clear()
-    for clave, nombre in (("comedor", "12_comedor.png"), ("rectorado", "13_despacho_rector.png")):
-        play.entrar(clave)
-        a = play.avisos
-        a.cola, a.personales, a.ambiente = [], [], []
-        run_frames(app, 40)
-        snap(app, nombre, out)
-        play.salir()
+    coop = escena(app, PlayScene(app, seed=4, coop=True))
+    avanzar(coop, 40)
+    foto(app, coop, "10_cooperativo.png", out)
 
-    play.alternar_fp()
-    p.x, p.y = 760, 1150
-    play.yaw = math.pi * 0.9
-    play.avisos.cola, play.avisos.personales = [], []
-    run_frames(app, 20)
-    snap(app, "14_primera_persona.png", out)
-    for nombre, mirar in (("15_mirar_arriba.png", S.MIRAR_ARRIBA), ("16_mirar_abajo.png", -S.MIRAR_ABAJO)):
-        play.mirar = mirar
-        run_frames(app, 2)
-        snap(app, nombre, out)
-    play.mirar = 0
-    p.x, p.y = 590, 2100
-    play.yaw = 0.5
-    cerca = [st for st in play.students if math.hypot(st.x - 640, st.y - 2010) < 110]
-    play.students = [st for st in play.students if st not in cerca]
-    run_frames(app, 2)
-    play.world.t = 1.0
-    snap(app, "21_fotocopiadora.png", out)
-    play.students += cerca
-    play.alternar_fp()
+    sus = escena(app, SustiScene(app, "meta", seed=3))
+    sus.listos, sus.guia = S.SUSTI_LISTOS + 1, 0.0
+    avanzar(sus, 30)
+    p = sus.player
+    for i in range(8):
+        a = i * math.tau / 8
+        sus.monsters.append(Monster(p.x + math.cos(a) * 170, p.y + math.sin(a) * 120, 3,
+                                    tipo="voz" if i % 2 else "audio"))
+    avanzar(sus, 15)
+    sus.luz = 0.75                                      # empieza a amanecer: se ve mejor en la captura
+    foto(app, sus, "11_susti.png", out)
+    elegir = escena(app, ElegirScene(app, "meta", 1))
+    avanzar(elegir, 60)
+    foto(app, elegir, "12_elegir.png", out)
 
-    app.change(EndScene(app, True, "rector", play.stats, 175))
-    app.scene.t = 2
-    snap(app, "09_victoria.png", out)
-    derrotas = (("10_derrota.png", "cierre", dict(fuentes=["SENAMHI"], llegaron=3, hora="2:12 pm")),
-                ("17_derrota_desmayo.png", "desmayo", dict(fuentes=["ENFEN", "SENAMHI"], llegaron=1, hora="1:47 pm")),
-                ("18_derrota_hora.png", "hora", dict(fuentes=["ENFEN", "SENAMHI"], llegaron=2, hora="3:00 pm")))
-    for nombre, razon, extra in derrotas:
-        app.change(EndScene(app, False, razon, dict(play.stats, ayudo=False, **extra), 140))
-        app.scene.t = 4
-        snap(app, nombre, out)
-    for nombre, tecla, hasta in (("19_rebobinar.png", pygame.K_r, 0.45), ("20_iris_menu.png", pygame.K_RETURN, 0.62)):
-        app.change(EndScene(app, False, "desmayo", dict(play.stats, ayudo=False, **derrotas[1][2]), 140))
-        sc = app.scene
-        sc.t = 4
-        sc.handle_event(pygame.event.Event(pygame.KEYDOWN, key=tecla, unicode=""))
-        while sc.salida["t"] < hasta:
-            sc.update(1 / 60)
-        snap(app, nombre, out)
+    gal = escena(app, ExtrasScene(app, "galeria"))
+    avanzar(gal, 30)
+    foto(app, gal, "13_galeria.png", out)
+
+    st = {"curados": 12, "monstruos": 9, "planchas": 40, "clase": False, "verdadero": False}
+    for nombre, args, n in (("14_victoria.png", (True, "rector"), 150), ("15_derrota.png", (False, "cierre"), 120),
+                            ("16_derrota_hora.png", (False, "hora"), 170)):
+        fin = escena(app, EndScene(app, *args, dict(st, fuentes=["ENFEN", "SENAMHI"]), 200.0))
+        avanzar(fin, n)
+        foto(app, fin, nombre, out)
 
 
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else "docs/capturas")
+    raiz = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    main(sys.argv[1] if len(sys.argv) > 1 else os.path.join(raiz, "docs", "capturas"))

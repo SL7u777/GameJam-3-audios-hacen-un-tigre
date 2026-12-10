@@ -40,4 +40,3 @@ def aplicar(nivel):
         setattr(S, k, v)
     for k, v in NIVELES.get(nivel, {}).items():
         setattr(S, k, v)
-    S.DIFICULTAD = nivel if nivel in NIVELES else "regular"

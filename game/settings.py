@@ -3,6 +3,11 @@
 Todas las cifras de balance están aquí para poder ajustar la dificultad
 sin tocar la lógica.
 """
+import os
+import sys
+
+# Carpeta donde se escribe (guardado y caché): junto al .exe si está empaquetado, si no la del proyecto
+DATOS = os.path.dirname(sys.executable) if getattr(sys, "frozen", False) else     os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # --- Ventana -----------------------------------------------------------------
 WIDTH, HEIGHT = 1280, 720
@@ -20,7 +25,8 @@ CAM_NEAR = 12.0       # plano cercano para recortar polígonos
 CAM_LOOKAHEAD = 110   # cuánto mira la cámara hacia donde camina Chais
 VIEW_RADIUS = 1250    # sólo se dibuja lo que está a esta distancia
 # luz del oeste-noroeste: la sombra se corre (LUZ_DX, LUZ_DY) por unidad de altura
-LUZ_DX, LUZ_DY = 0.45, 0.32
+TARDE = True                   # luz de tarde: sol bajo, sombras largas, colores más ricos
+LUZ_DX, LUZ_DY = (0.8, 0.56) if TARDE else (0.45, 0.32)
 # primera persona (tecla V)
 OJO = 50              # altura de los ojos de Chais
 HORIZONTE = 0.42      # el horizonte cae a esta fracción del alto de pantalla
@@ -70,7 +76,7 @@ MORDIDA_CADA = 0.5             # los monstruos muerden cada medio segundo (mismo
 MORDIDA_DUR = 0.28
 HITSTOP, HITSTOP_JEFE = 0.045, 0.12
 ESQUIVE = True                 # SHIFT: esquive de prueba (se puede apagar aquí)
-ESQUIVE_DUR, ESQUIVE_VEL, ESQUIVE_CD, ESQUIVE_INVUL = 0.22, 2.7, 1.8, 0.3
+ESQUIVE_DUR, ESQUIVE_VEL, ESQUIVE_CD, ESQUIVE_INVUL = 0.3, 2.0, 1.8, 0.34
 AUTOAIM_RANGE = 420
 INTERACT_RANGE = 85
 
@@ -174,6 +180,7 @@ VIRAL_TIEMPO = 8
 VIRAL_PUNTOS = 500
 EMBISTE_AVISO, EMBISTE_VEL, EMBISTE_DUR = 0.6, 430, 0.55
 EMBISTE_DANO, EMBISTE_CD, EMBISTE_ATURDE = 16, 4.0, 1.6
+EMBISTE_DANO_CAMPANA = 10     # en la campaña la captura embiste más suave
 ATRAE_AVISO, ATRAE_DUR, ATRAE_CD = 0.7, 1.6, 6.0
 ATRAE_ALCANCE, ATRAE_FUERZA = 380, 125
 CADENA_CD = 4.5                  # minijefes: Cadena (reenvío en abanico / enrosque)
@@ -245,17 +252,14 @@ BUS_STOP_TIME = 3.5
 GUINDA = (128, 24, 40)
 GUINDA_DARK = (86, 14, 26)
 CREMA = (238, 228, 205)
-GRIS_LIMA = (198, 192, 178)
 SUELO = (201, 190, 164)
 PISTA = (96, 96, 100)
 PISTA_LINEA = (226, 196, 60)
 CESPED = (110, 150, 80)
 CHAT = (37, 211, 102)          # verde "audio de WhatsApp"
-CHAT_DARK = (18, 140, 70)
 CURADO = (70, 150, 235)
 AMARILLO = (250, 205, 50)
 BLANCO = (250, 250, 245)
-NEGRO = (20, 20, 24)
 ROJO = (220, 50, 50)
 NARANJA = (240, 140, 40)
 CIELO = (200, 224, 242)        # celeste del horizonte (y de la bruma lejana)
@@ -263,4 +267,14 @@ CIELO_ALTO = (78, 140, 222)    # azul del cielo arriba en primera persona
 CIELO_NOCHE = (44, 40, 86)
 CIELO_NOCHE_ALTO = (6, 8, 26)
 GRANO = 0.0                    # grano de las texturas: 0 = colores planos (estilo anime), 1 = con ruido
-SOMBRA_TINTE = (1.2, 1.05, 0.5)  # las sombras oscurecen menos el azul: sombras azuladas como en el anime
+SOMBRA_TINTE = (1.0, 1.1, 0.78)    # las sombras oscurecen menos el azul: sombras azul-violeta
+SOMBRA_FUERZA, AO_FUERZA = 0.4, 0.3   # sombra proyectada y penumbra al pie de paredes y árboles
+LUZ_CALIDA = (1.04, 1.0, 0.93)     # lo que da el sol se calienta un poco
+VENTANAS_PRENDIDAS = 0.26          # ventanas con luz cálida adentro
+BALDOSAS = True                    # plazas de baldosas en vez de arena lisa
+ATMOSFERA = True                   # sombras de nubes, bruma a lo lejos y viñeta (como un shader)
+VIENTO_CUADROS, VIENTO_VEL = 8, 0.35   # árboles que se mecen
+TERRAZA_X, TERRAZA_ALTO, TERRAZA_CARA = 1500, 130, 130   # el cerro en terrazas: desde dónde, alto de cada una, pared
+GRADO = (1.22, 0.9, (1.08, 1.0, 0.86)) if TARDE else (1.0, 1.0, (1.0, 1.0, 1.0))   # saturación, exposición, tinte de luz
+if TARDE:
+    SOMBRA_FUERZA, AO_FUERZA, LUZ_CALIDA = 0.48, 0.34, (1.1, 1.0, 0.84)

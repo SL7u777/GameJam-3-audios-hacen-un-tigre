@@ -9,7 +9,6 @@ from . import settings as S
 from . import ui
 from .sprites import a_alto
 
-ORDEN_CARAS = ("normal", "parpadeo", "dolor", "cansado", "mareado", "mareado2", "feliz")
 DOLOR = 0.55
 
 

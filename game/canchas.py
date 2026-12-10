@@ -9,7 +9,7 @@ from . import balon
 from . import ui
 from .engine3d import blit_billboard, draw_shadow
 from .entities import Entity
-from .sprites import vista
+from .sprites import vista, paso_de, cuadro_patada, PATADA
 
 # (x0, y0, x1, y1, tipo, eje): el eje dice hacia dónde están los arcos
 CANCHAS = [
@@ -63,6 +63,7 @@ class Jugador(Entity):
         self.variant, self.equipo, self.casa = variant, equipo, casa
         self.cd = 0.0
         self.vel = random.uniform(80, 105)
+        self.patada = None
 
 
 class Pichanga:
@@ -95,6 +96,8 @@ class Pichanga:
         for j in self.jugadores:
             j.tick_speech(dt)
             j.cd = max(0.0, j.cd - dt)
+            if j.patada is not None:
+                j.patada = j.patada + dt if j.patada + dt < PATADA else None
         b = self.pelota
         if self.pausa > 0:
             self.pausa -= dt
@@ -124,6 +127,8 @@ class Pichanga:
                     self._ir(j, hx, hy, dt * 0.8)
                 if math.hypot(j.x - b[0], j.y - b[1]) < 16 and j.cd <= 0 and b[2] < 12:
                     self._patear(j)
+                elif j.patada is None and j is cerca and j.cd <= 0 and b[2] < 12                         and math.hypot(j.x - b[0], j.y - b[1]) < 30:
+                    j.patada = -0.14                              # llega al balón: toma impulso
 
     def _ir(self, j, tx, ty, dt):
         dx, dy = tx - j.x, ty - j.y
@@ -144,6 +149,9 @@ class Pichanga:
         b[3], b[4] = math.cos(ang) * v, math.sin(ang) * v
         b[5] = rnd.choice((0.0, 0.0, 160.0))
         j.cd = 0.6
+        j.mira = (math.cos(ang), math.sin(ang))
+        if j.patada is None or j.patada > 0:
+            j.patada = 0.0
         if rnd.random() < 0.08 and not j.speech:
             j.say(rnd.choice(QUEJAS), "normal", 1.6)
 
@@ -184,8 +192,13 @@ class Pichanga:
     @staticmethod
     def _draw_jugador(surf, cam, j, sprites):
         draw_shadow(surf, cam, j.x, j.y, 10)
-        img = sprites.futbol[j.equipo][j.variant][vista(cam, j.x, j.y, j.mira)][j.paso]
-        blit_billboard(surf, cam, img, j.x, j.y, 0, j.height, cache=True)
+        v = vista(cam, j.x, j.y, j.mira)
+        img, alto = paso_de(sprites.futbol[j.equipo][j.variant][v], j.paso), j.height
+        if j.patada is not None:                                  # le pega al balón
+            normal = img
+            img = sprites.patea(f"futbol_{j.equipo}_{j.variant}")[v][cuadro_patada(j.patada)]
+            alto *= img.get_height() / normal.get_height()
+        blit_billboard(surf, cam, img, j.x, j.y, 0, alto, cache=True)
 
     def _draw_pelota(self, surf, cam):
         b = self.pelota

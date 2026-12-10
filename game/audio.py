@@ -52,6 +52,26 @@ _CARCAJADA = _concat(
     _tone([168, 252], 0.7, 0.5, "square", 1.6, noise=0.3, slide=-95))
 
 
+def _transforma():
+    """Al encenderse el aura: un golpe grave, la energía que sube como un vendaval y un destello brillante."""
+    rnd = random.Random(9)
+    n = int(RATE * 1.25)
+    buf = array("h")
+    viento = 0.0
+    for i in range(n):
+        t = i / RATE
+        golpe = math.exp(-9 * t) * math.sin(2 * math.pi * (70 - 30 * t) * t) * 0.9
+        sube = min(1.0, t / 0.7) * math.exp(-3.5 * max(0.0, t - 0.75))
+        viento = viento * 0.7 + rnd.uniform(-1, 1) * 0.3
+        f = 180 + 900 * min(1.0, t / 0.75) ** 2                    # el tono trepa como una carga de energía
+        v = golpe + (viento * 1.4 + math.sin(2 * math.pi * f * t) * 0.35) * sube
+        if t > 0.72:                                              # ¡FIUUNG!: destello brillante al final
+            k = math.exp(-5 * (t - 0.72))
+            v += sum(math.sin(2 * math.pi * fr * t) for fr in (988, 1319, 1976)) / 3 * 0.55 * k
+        buf.append(int(max(-1, min(1, v * 0.6)) * 32767))
+    return buf
+
+
 class Audio:
     def __init__(self):
         self.ok = False
@@ -102,6 +122,7 @@ class Audio:
             "risa": _RISA,
             "carcajada": _CARCAJADA,
             "risa_rev": _RISA[::-1],
+            "aura_sube": _transforma(),
             "toc": _concat(_tone([150], 0.06, 0.55, "square", 40, noise=0.6), _tone([1], 0.08, 0.0),
                            _tone([150], 0.06, 0.55, "square", 40, noise=0.6)),
         }
@@ -131,7 +152,8 @@ class Audio:
     def set_master(self, m):
         self.master = m
         for s in self.sounds.values():
-            s.set_volume(m)
+            if s:
+                s.set_volume(m)
 
     def voz(self, tono):
         """Pitido corto de voz al escribir cada letra, con el tono de quien habla."""

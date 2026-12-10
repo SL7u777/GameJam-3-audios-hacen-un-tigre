@@ -41,6 +41,13 @@ ASSETS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))
 CARPETA_PJ = os.path.join(ASSETS, "personajes")
 VISTAS = ("frente", "izquierda", "espalda", "derecha")
 PASOS = (1, 0, 2, 0)
+CICLO = 8                       # cuadros de la caminata completa (dos pasos)
+DE_TRES = (1, 1, 0, 0, 2, 2, 0, 0)
+
+
+def paso_de(cuadros, paso):
+    """Cuadro de caminar para el paso 0..8 de una entidad; las hojas de 3 cuadros lo traducen a su ciclo."""
+    return cuadros[paso if paso < 1 or len(cuadros) > 3 else DE_TRES[(paso - 1) % CICLO]]
 
 
 def _hoja(ruta, n):
@@ -52,13 +59,30 @@ def _hoja(ruta, n):
 
 
 def personaje(nombre):
-    """{vista: [quieto, paso 1, paso 2]} recortado de la hoja del personaje."""
-    return _hoja(os.path.join(CARPETA_PJ, nombre + ".png"), 3)
+    """{vista: [quieto, paso 1, paso 2]}; si hay hoja «_camina», [quieto] + los 8 cuadros de caminar."""
+    base = _hoja(os.path.join(CARPETA_PJ, nombre + ".png"), 3)
+    ruta = os.path.join(CARPETA_PJ, nombre + "_camina.png")
+    if not os.path.exists(ruta):
+        return base
+    anda = _hoja(ruta, CICLO)
+    return {v: [base[v][0]] + anda[v] for v in VISTAS}
 
 
 def criatura(nombre, n=2):
     """Monstruos (2 cuadros) y Manchas (3) de assets/criaturas (los genera tools/generar_criaturas.py)."""
     return _hoja(os.path.join(ASSETS, "criaturas", nombre + ".png"), n)
+
+
+PATADA = 0.3                    # lo que dura la patada (sin contar el impulso)
+
+
+PATADA_CUADROS = (-0.07, 0.0, 0.06, 0.14, 0.22)
+
+
+def cuadro_patada(t):
+    """Cuadro (0..5) según el tiempo desde que le pega al balón (negativo = todavía toma impulso):
+    apoya, carga atrás, impacta, sigue de largo, recoge y se asienta."""
+    return sum(1 for c in PATADA_CUADROS if t >= c)
 
 
 def cuadro_bebe(k):
@@ -68,6 +92,45 @@ def cuadro_bebe(k):
     if k < 0.84:
         return 3 + int((k - 0.3) / 0.09) % 2
     return 5
+
+
+SALTO_PERIODO = 0.62
+
+
+def salto(t, alto=22.0):
+    """Salto de festejo a los t s: (cuadro de la hoja «_festeja», altura). Se agacha, despega, vuela y aterriza."""
+    u = (t % SALTO_PERIODO) / SALTO_PERIODO
+    if u < 0.16:
+        return 0, 0.0
+    if u < 0.8:
+        k = (u - 0.16) / 0.64
+        return (1 if k < 0.28 or k > 0.86 else 2), math.sin(math.pi * k) * alto
+    return 3, 0.0
+
+
+def nombre_hoja(e):
+    """Nombre de la hoja de un estudiante, futbolista o NPC."""
+    if hasattr(e, "equipo"):
+        return f"futbol_{e.equipo}_{e.variant}"
+    if hasattr(e, "variant"):
+        v = e.variant
+        return f"estudiante_{v:02d}" if v < S.VARIANTES_ESTUDIANTE else "clase_" + C.CLASE[v - S.VARIANTES_ESTUDIANTE].lower()
+    return getattr(e, "hoja", None)
+
+
+LANZA = 0.28        # dura el gesto de lanzar de un NPC
+
+
+def con_lanza(sp, e, v, img, alto, ahora):
+    """Si el NPC acaba de lanzar una plancha (e.lanzo = momento del tiro), cambia al cuadro de lanzar."""
+    t = ahora - getattr(e, "lanzo", -9.0)
+    if not 0 <= t < LANZA:
+        return img, alto
+    hoja = sp.lanza_de(nombre_hoja(e))
+    if hoja is None:
+        return img, alto
+    nuevo = hoja[v][1 if t < LANZA * 0.4 else 2]
+    return nuevo, alto * nuevo.get_height() / img.get_height()
 
 
 def vista(cam, x, y, mira):
@@ -81,6 +144,8 @@ def vista(cam, x, y, mira):
 
 
 def caminando(frames, t, ritmo=8):
+    if len(frames) > 3:
+        return frames[1 + int(t * ritmo * 2) % CICLO]
     return frames[PASOS[int(t * ritmo) % 4]]
 
 
@@ -300,6 +365,11 @@ class SpriteBank:
         self.avatares = {n: {pose: personaje(n + suf) for pose, suf in (("base", ""), ("saluda", "_saluda"), ("jala", "_jala"))}
                          for n in ("sebas", "isaac")}
         self.mano_fp = pygame.image.load(os.path.join(ASSETS, "criaturas", "mano_fp.png"))
+        self.manos_fp = {"chais": self.mano_fp}           # primera persona: la mano de cada personaje
+        for _n in ("crackpi", "willy", "edy", "darcy", "edy_balon", "darcy_cartas"):
+            self.manos_fp[_n] = pygame.image.load(os.path.join(ASSETS, "criaturas", f"mano_fp_{_n}.png"))
+        self.manos_lanza = {_n: {o: pygame.image.load(os.path.join(ASSETS, "criaturas", f"mano_fp_{o}_{_n}.png"))
+                                 for o in ("hoja", "vacia")} for _n in ("chais", "crackpi", "willy", "edy", "darcy")}
         self.students = [personaje(f"estudiante_{v:02d}") for v in range(S.VARIANTES_ESTUDIANTE)]
         self.students += [personaje("clase_" + n.lower()) for n in C.CLASE]
         self.habla = {}
@@ -313,13 +383,22 @@ class SpriteBank:
             _s = personaje(_n + "_sueno")
             setattr(self, _n + "_sueno", _s["frente"] + _s["izquierda"])
         self.bryan = personaje("bryan")
+        self.bryan_patea = _hoja(os.path.join(CARPETA_PJ, "bryan_patea.png"), 6)
+        self._pateas = {"bryan": self.bryan_patea}
         self.tesista = personaje("tesista")
         self.bryan_pose = {k: personaje("bryan_" + k)["frente"] for k in ("arquero", "celebra", "lamenta")}
         self.bebe = {}                       # tomando Hey Fit (dorado Chais y Crackpi; el grupo, rosado)
         for _n in ["chais", "crackpi"] + ["clase_" + n.lower() for n in C.CLASE]:
             _s = personaje(_n + "_bebe")
             self.bebe[_n] = _s["frente"] + _s["izquierda"]
-        self.espada = {n: personaje(n + "_espada")["frente"] for n in ("chais", "crackpi")}
+        self.espada = {n: personaje(n + "_espada") for n in ("chais", "crackpi")}   # filas: alto, atrás, abajo
+        self.guardia = {n: personaje(n + "_guardia")["frente"] for n in ("chais", "crackpi")}
+        self.lanza = {n: personaje(("bryan" if n == "edy" else n) + "_lanza")          # sostiene el paquete y lanza
+                      for n in ("chais", "crackpi", "willy", "edy", "darcy")}
+        self.empuja = {n: personaje(n + "_empuja") for n in ("chais", "crackpi")}
+        self.monta = {n: personaje(n + "_monta") for n in ("chais", "crackpi")}   # salta, alza y clava el chute
+        self.duele = {n: personaje(n + "_duele") for n in ("chais", "crackpi")}   # vuela del zarpazo, a gatas
+        self._caidas, self._festejos = {}, {}
         self.celebran = [personaje(f"estudiante_{v:02d}_celebra")["frente"] for v in range(S.VARIANTES_ESTUDIANTE)]
         self.chais_celebra = personaje("chais_celebra")["frente"]
         _s = personaje("chais_sueno")
@@ -327,8 +406,10 @@ class SpriteBank:
         self.tesista_pose = {k: personaje("tesista_" + k)["frente"] for k in ("celebra", "lamenta")}
         self.rector = personaje("rector")
         self.profe = personaje("profe")
+        self.ingeniero = personaje("ingeniero")
         self.comedor = [personaje(n) for n in ("comedor_senor_0", "comedor_senora", "comedor_senor_1")]
         self.secretaria = personaje("secretaria")
+        self.secretaria_teclea = personaje("secretaria_teclea")["frente"]      # sentada en su laptop
         self.celular = [personaje("celular_0"), personaje("celular_1")]
         self.copias = personaje("copias")
         self.montoya = personaje("montoya")
@@ -336,11 +417,16 @@ class SpriteBank:
         self.vaquita = vaquita_ghost()
         self.tombstone = tombstone()
         self.monster = criatura("audio")
+        self.monster_viral = criatura("audio_viral")
         self.captura = criatura("captura")
         self.nota_voz = criatura("voz")
         self.capibara = criatura("capibara", 3)
         self.burrita = [pygame.transform.scale(s, (s.get_width() * 3, s.get_height() * 3)) for s in burrita_lado()]
-        self.tiger = criatura("tigre")
+        self.tiger = criatura("tigre", 4)            # 4 cuadros de caminata
+        self.tiger_gestos = {g: criatura("tigre_" + g, 4) for g in ("dolor", "mareado", "rendido", "furia")}
+        self.tiger_poses = {g: criatura("tigre_" + g, 2) for g in ("sentado_mareado", "sentado_rendido",
+                                                                    "sentado_dolor", "garra", "embiste", "ruge",
+                                                                    "risa", "salta", "echado")}
         self.eslabon = criatura("eslabon")          # minijefes del modo SUSTI
         self.cadena_cabeza = criatura("cadena_cabeza")
         self.megafono = criatura("megafono")
@@ -352,9 +438,8 @@ class SpriteBank:
         self.plancha_pack = plancha_pack()
         self.plancha = plancha_projectile()
         self.sources = {k: source_doc(k) for k in SOURCE_COLORS}
-        self.trees = [decoracion("arbol_0"), decoracion("arbol_1")]
         self.palm = decoracion("palmera")
-        self.deco = {n: decoracion(n) for n in ("arbol_0", "arbol_1", "arbol_2", "arbol_3", "palmera", "arbusto",
+        self.deco = {n: decoracion(n) for n in ("arbol_0", "arbol_1", "arbol_2", "arbol_3", "palmera", "arbusto", "roca",
                                                  "flores")}
         self.deco.update(gente_parque())
 
@@ -382,6 +467,53 @@ class SpriteBank:
             self.habla[nombre] = (h["frente"], h["izquierda"])
         return self.habla[nombre]
 
-    @staticmethod
-    def flipped(img, flip):
-        return pygame.transform.flip(img, True, False) if flip else img
+
+    def festejo(self, nombre, v, img, alto, cuadro):
+        """Cambia el cuadro por el del salto de festejo (si el personaje tiene hoja «_festeja»)."""
+        nombre = "bryan" if nombre == "edy" else nombre
+        if nombre not in self._festejos:
+            ruta = os.path.join(CARPETA_PJ, f"{nombre}_festeja.png")
+            self._festejos[nombre] = _hoja(ruta, 4) if os.path.exists(ruta) else None
+        hoja = self._festejos[nombre]
+        if hoja is None or cuadro is None:
+            return img, alto
+        nuevo = hoja[v][cuadro]
+        return nuevo, alto * nuevo.get_height() / img.get_height()
+
+    def patea(self, nombre):
+        """Hoja de patada de Edy o de un futbolista (6 cuadros por vista); si no tiene, la de Edy."""
+        if nombre not in self._pateas:
+            ruta = os.path.join(CARPETA_PJ, f"{nombre}_patea.png")
+            self._pateas[nombre] = _hoja(ruta, 6) if os.path.exists(ruta) else self.bryan_patea
+        return self._pateas[nombre]
+
+    def lanza_de(self, nombre):
+        """Hoja «_lanza» de cualquier personaje (None si no tiene), cargada la primera vez."""
+        nombre = "bryan" if nombre == "edy" else nombre
+        cache = self.__dict__.setdefault("_lanzas", {})
+        if nombre not in cache:
+            ruta = os.path.join(CARPETA_PJ, f"{nombre}_lanza.png") if nombre else ""
+            cache[nombre] = personaje(nombre + "_lanza") if nombre and os.path.exists(ruta) else None
+        return cache[nombre]
+
+    def derrumbe(self, nombre):
+        """{"izquierda"|"derecha": 6 cuadros} de tools/generar_derrumbe.py (pie en x=30 de 80), o None."""
+        cache = self.__dict__.setdefault("_derrumbes", {})
+        if nombre not in cache:
+            ruta = os.path.join(CARPETA_PJ, nombre + "_derrumbe.png")
+            cache[nombre] = None
+            if os.path.exists(ruta):
+                hoja = pygame.image.load(ruta)
+                if pygame.display.get_surface():
+                    hoja = hoja.convert_alpha()
+                n = hoja.get_width() // 80
+                cache[nombre] = {v: [hoja.subsurface((i * 80, f * 62, 80, 62)) for i in range(n)]
+                                 for f, v in enumerate(("izquierda", "derecha"))}
+        return cache[nombre]
+
+    def cae(self, nombre):
+        """Hoja de caída de un personaje (en el aire, cae sentado, en una rodilla), cargada la primera vez."""
+        if nombre not in self._caidas:
+            ruta = os.path.join(CARPETA_PJ, nombre + "_cae.png")
+            self._caidas[nombre] = personaje(nombre + "_cae") if os.path.exists(ruta) else None
+        return self._caidas[nombre]

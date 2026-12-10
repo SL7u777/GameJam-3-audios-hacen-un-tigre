@@ -12,8 +12,9 @@ from . import balon
 from . import content as C
 from . import settings as S
 from . import ui
+from .guia import rebote
 from .hud import _clock_text
-from .sprites import a_alto, caminando
+from .sprites import PATADA, a_alto, caminando, cuadro_patada
 
 VERDE, ROJO, ORO = (90, 210, 120), (230, 70, 70), (236, 190, 70)
 _FONDOS = {}
@@ -62,7 +63,6 @@ class Minijuego:
 # ----------------------------------------------------------------------------
 CX, GX, GY0, GY1 = S.WIDTH // 2, 260, 250, 452      # centro, medio ancho del arco, travesaño y suelo
 TIROS, NECESITA = 5, 3
-MITAD = 0.5                     # arriba / abajo
 
 
 def _fondo_penales():
@@ -377,22 +377,26 @@ class Penales(Minijuego):
     def _pateador(self, surf):
         sp = self.play.sprites
         chais = (sp.crackpi if self.crackpi else sp.chais)["espalda"]
-        cx, cy, img, ang = CX - 110, S.HEIGHT + 30, chais[0], 0
-        if self.fase == "carrera":
+        patea = sp.patea("crackpi" if self.crackpi else "chais")["espalda"]
+        escala = 240 / chais[0].get_height()
+        cx, cy, img, ang = CX - 110, S.HEIGHT - 4, chais[0], 0
+        if self.fase == "carrera" and self.ft > CORRIDA - 0.14:
+            cx, cy, img = CX - 70, S.HEIGHT - 4, patea[cuadro_patada(self.ft - CORRIDA)]
+        elif self.fase == "carrera":
             k = self.ft / CORRIDA
             e = k * k
-            cx, cy, img = CX - 260 + 190 * e, S.HEIGHT + 70 - 40 * e, caminando(chais, self.ft, 16)
+            cx, cy, img = CX - 260 + 190 * e, S.HEIGHT + 36 - 40 * e, caminando(chais, self.ft, 16)
             ang = -6 * k
             cy -= abs(math.sin(self.ft * 22)) * 8
-        elif self.fase == "vuelo" and self.ft < 0.3:
-            k = self.ft / 0.3
-            cx, cy, img, ang = CX - 70 + 25 * k, S.HEIGHT + 30, chais[1], -12 * (1 - k)
+        elif self.fase == "vuelo" and self.ft < PATADA:
+            cx, cy, img = CX - 70, S.HEIGHT - 4, patea[cuadro_patada(self.ft)]
+            ang = -8 * (1 - self.ft / PATADA)
         elif self.fase == "resultado" and self.tiro["res"] == "gol":
             img = (sp.crackpi_celebra if self.crackpi else sp.chais_celebra)[(0, 1, 0, 2)[int(self.ft * 7) % 4]]
             cy -= abs(math.sin(self.ft * 9)) * 16
         elif self.fase == "resultado":
             cx += math.sin(self.ft * 10) * 3 * max(0.0, 1 - self.ft)
-        img = a_alto(img, 240)
+        img = pygame.transform.scale(img, (round(img.get_width() * escala), round(img.get_height() * escala)))
         if ang:
             img = pygame.transform.rotate(img, ang)
         surf.blit(img, img.get_rect(midbottom=(int(cx), int(cy))))
@@ -750,7 +754,7 @@ class Trilero(Minijuego):
             return
         self.elegida, self.fase, self.ft = slot, "revela", 0.0
         ok = self._carta_en(slot) is self.real
-        self.reaccion = (ok, 0.0, self.play.rnd.choice(PIERDE if ok else GANA))
+        self.reaccion = (ok, 0.0, self.play.rnd.choice(GANA if ok else PIERDE))   # Darcy reacciona a tu jugada
         if ok:
             self.play.audio.play("cure")
         else:
@@ -815,11 +819,11 @@ class Trilero(Minijuego):
         r.center = (SLOTS[slot], MESA_Y + dy)
         return r
 
-    def _pos(self, c):
+    def _pos(self, c, atras=0.0):
         """Centro de la carta: mientras se mezcla va en arco de su lugar anterior al nuevo."""
         if self.fase != "mezcla" or c["de"] == c["slot"]:
             return SLOTS[c["slot"]], MESA_Y
-        k = (self.ft % self.dur) / self.dur
+        k = max(0.0, (self.ft % self.dur) / self.dur - atras)
         k = k * k * (3 - 2 * k)
         x0, x1 = SLOTS[c["de"]], SLOTS[c["slot"]]
         arriba = -1 if c["slot"] > c["de"] else 1
@@ -883,16 +887,35 @@ class Trilero(Minijuego):
         surf.blit(self._fondo_mesa(), (0, 0))
         self.cabecera(surf, "Sigue el COMUNICADO OFICIAL  ·  A/D o flechas y ENTER (o 1, 2, 3)")
         reac = self.reaccion
-        img, dy = sp.darcy["frente"][0], math.sin(self.t * 2) * 2
-        if reac and not reac[0]:
+        img, dy, dx = sp.darcy["frente"][0], math.sin(self.t * 2) * 2, 0.0
+        if self.fase == "mezcla":                    # se mece con las manos sobre las cartas
+            dx = math.sin(self.t * 9) * 7
+        if reac and not reac[0]:                     # fallaste: Darcy celebra
             img = sp.darcy_celebra[(0, 1, 0, 2)[int(reac[1] * 8) % 4]]
             dy = abs(math.sin(reac[1] * 10)) * 8
+        elif reac:                                   # acertaste: niega con la cabeza y suda
+            dx = math.sin(reac[1] * 30) * 6 * max(0.0, 1 - reac[1] / 0.8)
         darcy = a_alto(img, DARCY_ALTO)
-        surf.blit(darcy, darcy.get_rect(midbottom=(CX, BORDE_MESA + int(DARCY_ALTO * 0.27) - dy)))
+        rd = darcy.get_rect(midbottom=(CX + int(dx), BORDE_MESA + int(DARCY_ALTO * 0.27) - dy))
+        surf.blit(darcy, rd)
+        if reac and reac[0] and reac[1] < 1.2:
+            k = reac[1] / 1.2
+            gx, gy = rd.right - 40, rd.y + 30 + int(26 * k)
+            pygame.draw.circle(surf, (170, 220, 255), (gx, gy), 7)
+            pygame.draw.polygon(surf, (170, 220, 255), [(gx - 6, gy - 2), (gx + 6, gy - 2), (gx, gy - 14)])
         self._mesa(surf)
         if reac:
             ui.bubble(surf, self.play.fonts, reac[2], CX + 130, 176, "rumor" if not reac[0] else "normal", 18)
-        boca_arriba = self.fase == "muestra" or self.fase == "revela"
+        if self.fase == "mezcla":                    # estela de las cartas que vuelan
+            for c in self.cartas:
+                if c["de"] == c["slot"]:
+                    continue
+                for j, alfa in ((2, 50), (1, 100)):
+                    x, y = self._pos(c, 0.07 * j)
+                    capa = pygame.Surface((CARTA_W, CARTA_H), pygame.SRCALPHA)
+                    self._dorso(capa, capa.get_rect())
+                    capa.set_alpha(alfa)
+                    surf.blit(capa, capa.get_rect(center=(int(x), int(y))))
         for c in sorted(self.cartas, key=lambda c: self._pos(c)[1]):
             x, y = self._pos(c)
             r = pygame.Rect(0, 0, CARTA_W, CARTA_H)
@@ -901,7 +924,23 @@ class Trilero(Minijuego):
                 k = abs(1 - 2 * self.ft / VOLTEA)
                 r.inflate_ip(-int(CARTA_W * (1 - k)), 0)
                 (self._cara if self.ft < VOLTEA / 2 else lambda s, rr, cc: self._dorso(s, rr))(surf, r, c)
-            elif boca_arriba and (self.fase == "muestra" or c["slot"] == self.elegida or self.ft > 0.5):
+            elif self.fase == "revela":              # la elegida se voltea primero; las otras, después
+                elegida = c["slot"] == self.elegida
+                k = (self.ft if elegida else self.ft - 0.45) / 0.28
+                if elegida and self.ft < 0.5:
+                    ok = c is self.real
+                    if ok:
+                        r.y -= int(math.sin(math.pi * min(1.0, self.ft / 0.4)) * 26)
+                    else:
+                        r.x += int(math.sin(self.ft * 60) * 6 * max(0.0, 1 - self.ft / 0.45))
+                if k <= 0:
+                    self._dorso(surf, r)
+                elif k < 1:
+                    r.inflate_ip(-int(CARTA_W * (1 - abs(1 - 2 * k))), 0)
+                    (self._dorso if k < 0.5 else lambda s, rr: self._cara(s, rr, c))(surf, r)
+                else:
+                    self._cara(surf, r, c)
+            elif self.fase == "muestra":
                 self._cara(surf, r, c)
             else:
                 self._dorso(surf, r)
@@ -914,9 +953,25 @@ class Trilero(Minijuego):
         elif self.fase == "muestra":
             ui.text(surf, f, "¡Fíjate bien cuál es el oficial!" if self.ronda < 2 else
                     "Ojo: una se le parece. ¡Fíjate en la fuente!", (CX, 612), 24, (255, 245, 230), True, "center")
-        if self.fase == "revela" and self.elegida is not None:
+        if self.fase == "revela" and self.elegida is not None and self.ft > 0.28:
             ok = self._carta_en(self.elegida) is self.real
-            pygame.draw.rect(surf, VERDE if ok else ROJO, self._rect(self.elegida).inflate(16, 16), 5, border_radius=14)
+            r = self._rect(self.elegida)
+            pygame.draw.rect(surf, VERDE if ok else ROJO, r.inflate(16, 16), 5, border_radius=14)
+            k = min(1.0, (self.ft - 0.28) / 0.35)
+            if ok:                                   # destello de acierto
+                for i in range(12):
+                    a = i * math.tau / 12 + self.ft
+                    r0, r1 = 70 + 50 * k, 90 + 90 * k
+                    if k < 1:
+                        pygame.draw.line(surf, (255, 236, 140), (r.centerx + math.cos(a) * r0, r.centery + math.sin(a) * r0),
+                                         (r.centerx + math.cos(a) * r1, r.centery + math.sin(a) * r1), 4)
+            else:                                    # cruz roja sobre la carta equivocada
+                e = rebote(k)
+                for s1, s2 in (((-1, -1), (1, 1)), ((1, -1), (-1, 1))):
+                    a = (r.centerx + s1[0] * 46 * e, r.centery + s1[1] * 46 * e)
+                    b = (r.centerx + s2[0] * 46 * e, r.centery + s2[1] * 46 * e)
+                    pygame.draw.line(surf, (60, 10, 10), a, b, 16)
+                    pygame.draw.line(surf, ROJO, a, b, 10)
         ui.text(surf, f, f"Ronda {min(self.ronda + 1, len(RONDAS))}/{len(RONDAS)}", (CX - 420, 112), 24,
                 (255, 255, 255), True, "center")
         for e in range(FALLOS + 1):

@@ -2,7 +2,9 @@
 import json
 import os
 
-RUTA = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "guardado.json")
+from .settings import DATOS
+
+RUTA = os.path.join(DATOS, "guardado.json")
 
 # clave, nombre, cómo se consigue (pista mientras está bloqueado)
 FINALES = [

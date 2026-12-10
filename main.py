@@ -8,6 +8,7 @@ import sys
 import pygame
 
 from game import settings as S
+from game import transiciones as TR
 from game import ui
 from game.audio import Audio
 from game.musica import Musica
@@ -15,9 +16,27 @@ from game.play import PlayScene
 from game.guardado import RUTA, Guardado
 from game.menu import TitleScene
 from game.presentacion import PresentacionScene
-from game.scenes import EndScene, TutorialScene
+from game.scenes import EndScene
 from game.sprites import SpriteBank
 from game.ui import Fonts
+
+
+CIERRE = 0.45                              # lo que tarda en cerrarse el círculo al volver
+
+
+ESCALA_PIXEL = (0.62, 0.72)                 # Silkscreen es más ancha: así ocupa lo mismo que las anteriores
+
+
+def pixel():
+    """Silkscreen en todo el juego: negrita para títulos, regular para lo demás."""
+    fuentes = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "fuentes")
+    return Fonts(os.path.join(fuentes, "Silkscreen-Bold.ttf"), os.path.join(fuentes, "Silkscreen-Regular.ttf"), ESCALA_PIXEL)
+
+
+def dialogos():
+    """Silkscreen más grande para lo que se lee de corrido (diálogos, entrevista, intro)."""
+    fuentes = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "fuentes")
+    return Fonts(os.path.join(fuentes, "Silkscreen-Bold.ttf"), os.path.join(fuentes, "Silkscreen-Regular.ttf"), (0.62, 0.84))
 
 
 class App:
@@ -30,10 +49,12 @@ class App:
         flags = 0 if headless else pygame.SCALED | pygame.RESIZABLE
         self.screen = pygame.display.set_mode((S.WIDTH, S.HEIGHT), flags)
         pygame.display.set_caption(S.TITLE)
+        icono = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "icono.png")
+        if not headless and os.path.exists(icono):
+            pygame.display.set_icon(pygame.image.load(icono))
         self.clock = pygame.time.Clock()
-        self.fonts = Fonts()
-        fuentes = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "fuentes")
-        self.fonts_menu = Fonts(os.path.join(fuentes, "LilitaOne-Regular.ttf"), os.path.join(fuentes, "Nunito.ttf"))
+        self.fonts = self.fonts_menu = pixel()
+        self.fonts_dialogo = dialogos()
         self.sprites = SpriteBank()
         self.audio = Audio()
         self.musica = Musica()
@@ -47,6 +68,7 @@ class App:
         self.dificultad, self.modo = "regular", "solo"
         self.running = True
         self.entrada = None
+        self.cierre = None                     # volver: el círculo se cierra antes de cambiar de pantalla
         self.scene = TitleScene(self) if headless else PresentacionScene(self)
 
     # --- teclas que sirven en cualquier pantalla -----------------------------
@@ -91,10 +113,31 @@ class App:
 
     # --- cambio de escenas -------------------------------------------------
     def change(self, scene, entrada=None):
+        """Cambia de pantalla. Sin transición propia, la anterior se desliza y se desvanece (nada salta de golpe)."""
         pygame.event.set_grab(False)          # la primera persona captura el mouse; se libera al cambiar
         pygame.mouse.set_visible(True)
+        if entrada is None and getattr(self, "scene", None) is not None:
+            entrada = TR.Entrada("cruce", 0.35, previa=self.screen.copy())
         self.scene = scene
         self.entrada = entrada
+
+    def cerrar_hacia(self, accion):
+        """Volver: el círculo se cierra sobre lo que se ve y luego `accion(entrada)` abre la pantalla nueva."""
+        if self.headless:
+            accion(None)
+            return
+        if not self.cierre:
+            self.cierre = {"t": 0.0, "accion": accion}
+            self.audio.play("blip")
+
+    def _cerrando(self, dt):
+        c = self.cierre
+        c["t"] += dt
+        centro = (S.WIDTH // 2, S.HEIGHT // 2)
+        TR.iris(self.screen, centro, TR.radio_max(self.screen, centro) * (1 - TR.suave(c["t"] / CIERRE)))
+        if c["t"] >= CIERRE:
+            self.cierre = None
+            c["accion"](TR.Entrada("iris", 0.5))
 
     def go_title(self, entrada=None, pantalla="principal"):
         t = TitleScene(self)
@@ -102,8 +145,6 @@ class App:
             t.pantalla = pantalla
         self.change(t, entrada)
 
-    def go_tutorial(self):
-        self.change(TutorialScene(self))
 
     def start_game(self, entrada=None, prueba=True):
         if self.modo == "pata":                       # cooperativo: primero la prueba de teclado
@@ -131,7 +172,7 @@ class App:
             for ev in pygame.event.get():
                 if ev.type == pygame.QUIT:
                     self.running = False
-                elif not self.tecla_global(ev):
+                elif not self.tecla_global(ev) and not self.cierre:
                     self.scene.handle_event(ev)
             self.scene.update(dt)
             self.scene.draw(self.screen)
@@ -139,6 +180,8 @@ class App:
                 self.entrada.draw(self.screen, dt)
                 if not self.entrada.vivo:
                     self.entrada = None
+            if self.cierre:
+                self._cerrando(dt)
             if self.aviso_vol > 0:
                 self._draw_volumen(self.screen, dt)
             pygame.display.flip()

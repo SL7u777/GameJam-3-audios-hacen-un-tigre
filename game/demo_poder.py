@@ -7,7 +7,7 @@ import pygame
 
 from . import balon
 from . import content as C
-from .sprites import a_alto, cuadro_bebe
+from .sprites import PATADA, cuadro_patada, a_alto, cuadro_bebe
 
 SORPRESAS = ("bomba", "cartas", "racimo")
 NOMBRES = {"bomba": "¡BOMBAZO!", "cartas": "¡CARTAS!", "racimo": "¡RACIMO!"}
@@ -42,6 +42,7 @@ class DemoPoder:
         self.u, self.rnd, self.derrotados = 0.0, random.Random(7), 0
         self.monstruos, self.tiros, self.textos, self.ondas = [], [], [], []
         self.cd, self.capi_x, self.capi_salto = 0.4, self.cx, 0.0
+        self.patada = self.lanzo = None
         self.grupo, self.lluvia, self.caja, self.bombitas = [], [], None, []
         self.lluvia_cd = self.caja_cd = self.flash = 0.0
         self.n_cajas = 0
@@ -61,6 +62,10 @@ class DemoPoder:
     # --- simulación -------------------------------------------------------------
     def update(self, dt):
         self.u += dt
+        if self.patada is not None:
+            self.patada = self.patada + dt if self.patada + dt < PATADA else None
+        if self.lanzo is not None:
+            self.lanzo = self.lanzo + dt if self.lanzo + dt < 0.3 else None
         if self.u >= CICLO:
             self.reiniciar()
             return
@@ -104,6 +109,8 @@ class DemoPoder:
 
     def _tirar(self, ang=0.0, dano=1.0, tipo="plancha", atraviesa=False, vel=0.9, x=None, y=None):
         vel *= self.w
+        if x is None:
+            self.lanzo = 0.0
         x = self.cx + self.alto * 0.25 if x is None else x
         y = self.suelo - self.alto * 0.5 if y is None else y
         self.tiros.append({"x": x, "y": y, "vx": math.cos(ang) * vel, "vy": math.sin(ang) * vel,
@@ -129,6 +136,8 @@ class DemoPoder:
                 self.grupo.append({"x": -40.0 - i * 50, "y": int(dy * self.k), "meta": self.cx + dx * self.w,
                                    "cd": 0.1 + i * 0.1, "v": i, "trago": 0.0})
         for a in self.grupo:
+            if a.get("lanzo") is not None:
+                a["lanzo"] = a["lanzo"] + dt if a["lanzo"] + dt < 0.24 else None
             if not self.activo:
                 a["x"] -= self.w * 0.5 * dt
                 continue
@@ -139,7 +148,7 @@ class DemoPoder:
             elif abs(falta) < 4:
                 a["cd"] -= dt
                 if a["cd"] <= 0:
-                    a["cd"] = 0.28
+                    a["cd"], a["lanzo"] = 0.28, 0.0
                     alto = self.alto * 0.9
                     self._tirar(self.rnd.uniform(-0.04, 0.06), x=a["x"] + alto * 0.25,
                                 y=self.suelo + a["y"] - alto * 0.5)
@@ -208,7 +217,8 @@ class DemoPoder:
             self._normal()
         elif self.cd <= 0:
             self.cd = 0.45
-            self._tirar(self.rnd.uniform(-0.04, 0.06), 1.5, "pelota", True)
+            self._tirar(self.rnd.uniform(-0.04, 0.06), 1.5, "pelota", True, y=self.suelo - self.alto * 0.12)
+            self.patada = 0.0
         self.lluvia_cd -= dt
         if self.activo and self.u > INICIO + 0.3 and self.lluvia_cd <= 0:
             self.lluvia_cd = 1.3
@@ -287,7 +297,14 @@ class DemoPoder:
         img = hoja[lado][(1, 0, 2, 0)[int(self.u * 8) % 4] if andando else 0]
         if self.activo and not andando and a["trago"] < 1.0:
             img = self.sp.bebe["clase_" + C.CLASE[a["v"]].lower()][cuadro_bebe(a["trago"])]
-        img = a_alto(img, int(self.alto * 0.9))
+        alto = int(self.alto * 0.9)
+        if a.get("lanzo") is not None and not andando:            # sostiene el paquete y lanza
+            lanza = self.sp.lanza_de("clase_" + C.CLASE[a["v"]].lower())
+            if lanza is not None:
+                nuevo = lanza["derecha"][1 if a["lanzo"] < 0.1 else 2]
+                alto = int(alto * nuevo.get_height() / hoja["derecha"][0].get_height())
+                img = nuevo
+        img = a_alto(img, alto)
         s.blit(img, img.get_rect(midbottom=(int(a["x"]), self.suelo + a["y"])))
 
     def _caja(self, s, c):
@@ -337,4 +354,10 @@ class DemoPoder:
             pygame.draw.circle(brillo, (*col, 60 + int(30 * math.sin(self.u * 10))), (d // 2, d // 2), d // 2 - 2)
             s.blit(brillo, brillo.get_rect(center=(x, self.suelo - self.alto // 2)))
         img = a_alto(hoja["derecha"][0], self.alto)
+        if self.lanzo is not None and self.pj in self.sp.lanza:       # sostiene el paquete y lanza
+            img = self.sp.lanza[self.pj]["derecha"][1 if self.lanzo < 0.12 else 2]
+            img = a_alto(img, round(self.alto * img.get_height() / hoja["derecha"][0].get_height()))
+        if self.pj == "edy" and self.patada is not None:
+            img = self.sp.bryan_patea["derecha"][cuadro_patada(self.patada)]
+            img = a_alto(img, round(self.alto * img.get_height() / hoja["derecha"][0].get_height()))
         s.blit(img, img.get_rect(midbottom=(x, self.suelo + 4)))

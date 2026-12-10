@@ -110,10 +110,16 @@ class Camera:
 
     def poly(self, pts3d):
         """Proyecta un polígono 3D recortándolo contra el plano cercano."""
-        cam = [self.to_cam(*p) for p in pts3d]
+        px, py, pz, zk = self.x, self.y, self.z, self.zk
+        rx, ry, ux, uy, uz, fx, fy, fz = self.rx, self.ry, self.ux, self.uy, self.uz, self.fx, self.fy, self.fz
+        cam = []
+        for x, y, z in pts3d:                       # to_cam en línea: es lo que más se llama al dibujar
+            dx, dy, dz = x - px, y - py, z * zk - pz
+            cam.append((dx * rx + dy * ry, dx * ux + dy * uy + dz * uz, dx * fx + dy * fy + dz * fz))
         self.cerca = min(c[2] for c in cam)
         if self.cerca >= S.CAM_NEAR:
-            return [self._screen(*c) for c in cam]
+            f, cx, cy = self.focal, self.cx, self.cy
+            return [(cx + a * f / c, cy - b * f / c) for a, b, c in cam]
         clipped = []
         n = len(cam)
         for i in range(n):
@@ -139,6 +145,16 @@ class Camera:
             return None
         t = -self.z / dz
         return (self.x + dx * t, self.y + dy * t)
+
+    def delante(self, x, y, margen=120.0):
+        """En primera persona: ¿(x, y) puede caer en el campo de visión? (descarta lo que queda detrás o a los lados)."""
+        if not self.fp:
+            return True
+        dx, dy = x - self.x, y - self.y
+        d = dx * self.fx + dy * self.fy
+        if d < -margen:
+            return False
+        return abs(dx * self.rx + dy * self.ry) < max(d, 0.0) * self.w / (2 * self.focal) + margen
 
     def on_screen(self, sx, sy, margin=80):
         return -margin < sx < self.w + margin and -margin < sy < self.h + margin
@@ -177,12 +193,17 @@ def ordenar_pintor(items, cam):
         items.sort(key=lambda t: cam.orden(t[0], t[1]))
         return
     cajas = [(cam.orden(t[0], t[1]), t[2]) for t in items if len(t) == 4]
+    ox, oy = cam.x, cam.y
 
     def clave(t):
         k = cam.orden(t[0], t[1])
         if len(t) == 4 or t[0] is None:
             return (k, 0, 0.0)
-        tapan = [kb for kb, c in cajas if _cruza(cam.x, cam.y, t[0], t[1], c)]
+        tx, ty = t[0], t[1]
+        x0, x1 = (ox, tx) if ox < tx else (tx, ox)
+        y0, y1 = (oy, ty) if oy < ty else (ty, oy)
+        tapan = [kb for kb, c in cajas                 # descarte rápido por caja envolvente antes de Liang-Barsky
+                 if c[0] <= x1 and c[2] >= x0 and c[1] <= y1 and c[3] >= y0 and _cruza(ox, oy, tx, ty, c)]
         return (max(tapan), -1, k) if tapan else (1e18, 0, k)
 
     items.sort(key=clave)
@@ -191,7 +212,7 @@ def ordenar_pintor(items, cam):
 # ----------------------------------------------------------------------------
 # Primitivas de dibujo
 # ----------------------------------------------------------------------------
-def _recorta(pts, w, h, m=60):
+def recorta(pts, w, h, m=60):
     """Recorta un polígono 2D al rectángulo de pantalla (Sutherland-Hodgman).
 
     Un polígono que casi toca el plano cercano se proyecta con coordenadas
@@ -219,24 +240,12 @@ def _recorta(pts, w, h, m=60):
 def draw_poly(surf, cam, pts3d, color, outline=None):
     pts = cam.poly(pts3d)
     if cam.cerca < 300 and pts:
-        pts = _recorta(pts, cam.w, cam.h)
+        pts = recorta(pts, cam.w, cam.h)
     if len(pts) >= 3:
         pygame.draw.polygon(surf, color, pts)
         if outline:
             pygame.draw.polygon(surf, outline, pts, 2)
     return pts
-
-
-def ground_rect(surf, cam, x0, y0, x1, y1, color, z=0.0):
-    return draw_poly(surf, cam, [(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)], color)
-
-
-def ground_ellipse(surf, cam, cx, cy, rx, ry, color, segs=28, z=0.0):
-    pts = [
-        (cx + rx * math.cos(2 * math.pi * i / segs), cy + ry * math.sin(2 * math.pi * i / segs), z)
-        for i in range(segs)
-    ]
-    return draw_poly(surf, cam, pts, color)
 
 
 def wall_quad(x0, y0, x1, y1, z0, z1):
@@ -447,53 +456,14 @@ def windows_south(surf, cam, x0, x1, y, z0, z1, cols, rows, color, pad=0.18):
             draw_poly(surf, cam, wall_quad(a, y + 0.5, b, y + 0.5, lo, hi), color)
 
 
-def draw_obox(surf, cam, cx, cy, ang, length, width, h, color, bands=(), top=None):
-    """Caja orientada (para la Burrita y los autos).
-
-    bands: lista de (z0, z1, color) que se pintan como franjas en los lados.
-    """
-    ca, sa = math.cos(ang), math.sin(ang)
-    hl, hw = length / 2, width / 2
-    corners = [
-        (cx + ca * hl - sa * hw, cy + sa * hl + ca * hw),
-        (cx + ca * hl + sa * hw, cy + sa * hl - ca * hw),
-        (cx - ca * hl + sa * hw, cy - sa * hl - ca * hw),
-        (cx - ca * hl - sa * hw, cy - sa * hl + ca * hw),
-    ]
-    line = shade(color, 0.5)
-    for i in range(4):
-        a, b = corners[i], corners[(i + 1) % 4]
-        mx, my = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
-        nx, ny = mx - cx, my - cy  # normal hacia afuera
-        if nx * (cam.x - mx) + ny * (cam.y - my) <= 0:
-            continue
-        draw_poly(surf, cam, wall_quad(a[0], a[1], b[0], b[1], 0, h), shade(color, 0.85), line)
-        for z0, z1, col in bands:
-            draw_poly(surf, cam, wall_quad(a[0], a[1], b[0], b[1], z0, z1), col)
-    if cam.z > h * cam.zk:
-        draw_poly(surf, cam, [(c[0], c[1], h) for c in corners], top or shade(color, 1.1), line)
-    return corners
-
-
-def draw_hill(surf, cam, x0, y0, x1, y1, h, color):
-    """Cerro con forma de prisma (los cerros detrás de la UNI)."""
-    xm = (x0 + x1) / 2
-    ridge_a, ridge_b = (xm, y0 + 60, h), (xm, y1 - 60, h)
-    line = shade(color, 0.7)
-    if cam.x < xm:
-        draw_poly(surf, cam, [(x0, y1, 0), (x0, y0, 0), ridge_a, ridge_b], shade(color, 1.0), line)
-    else:
-        draw_poly(surf, cam, [(x1, y0, 0), (x1, y1, 0), ridge_b, ridge_a], shade(color, 0.8), line)
-    draw_poly(surf, cam, [(x0, y1, 0), (x1, y1, 0), ridge_b], shade(color, 0.9), line)
-
-
 _ESCALADOS = {}          # sprites ya escalados: evita reescalar lo mismo cada cuadro
 
 
-def blit_billboard(surf, cam, image, x, y, z=0.0, world_h=None, anchor="bottom", cache=False):
+def blit_billboard(surf, cam, image, x, y, z=0.0, world_h=None, anchor="bottom", cache=False, pivote=None):
     """Dibuja un sprite parado en (x, y, z) escalado por la perspectiva.
 
     world_h: alto del sprite en unidades del mundo.
+    pivote: punto de la imagen (en sus píxeles) que va sobre (x, y, z), en vez del ancla.
     Devuelve el rect en pantalla o None.
     """
     p = cam.project(x, y, z)
@@ -502,22 +472,27 @@ def blit_billboard(surf, cam, image, x, y, z=0.0, world_h=None, anchor="bottom",
     sx, sy, k = p
     wh = world_h or image.get_height()
     hpx = max(2, int(wh * k))
+    if cache and hpx > 60:                   # grandes: el tamaño va de 3 en 3 px para reusar el escalado
+        hpx -= hpx % 3
     wpx = max(2, int(image.get_width() * hpx / image.get_height()))
     if not cam.on_screen(sx, sy, max(wpx, hpx)):
         return None
     if wpx * hpx > 900 * 900:
-        return _blit_recortado(surf, image, sx, sy, wpx, hpx, anchor)
+        return _blit_recortado(surf, image, sx, sy, wpx, hpx, anchor, pivote)
     if cache:                                # solo para sprites fijos (no imágenes temporales)
         clave = (image, wpx, hpx)
         img = _ESCALADOS.get(clave)
         if img is None:
-            if len(_ESCALADOS) > 1500:
-                _ESCALADOS.clear()
+            if len(_ESCALADOS) > 1500:             # se van los más viejos; los de esta escena se quedan
+                for viejo in list(_ESCALADOS)[:750]:
+                    del _ESCALADOS[viejo]
             img = _ESCALADOS[clave] = pygame.transform.scale(image, (wpx, hpx))
     else:
         img = pygame.transform.scale(image, (wpx, hpx))
     rect = img.get_rect()
-    if anchor == "bottom":
+    if pivote:
+        rect.topleft = (int(sx - pivote[0] * wpx / image.get_width()), int(sy - pivote[1] * hpx / image.get_height()))
+    elif anchor == "bottom":
         rect.midbottom = (int(sx), int(sy))
     else:
         rect.center = (int(sx), int(sy))
@@ -525,10 +500,12 @@ def blit_billboard(surf, cam, image, x, y, z=0.0, world_h=None, anchor="bottom",
     return rect
 
 
-def _blit_recortado(surf, image, sx, sy, wpx, hpx, anchor):
+def _blit_recortado(surf, image, sx, sy, wpx, hpx, anchor, pivote=None):
     """Sprite enorme (pegado a la cámara): sólo se escala el pedazo que cae en pantalla."""
     rect = pygame.Rect(0, 0, wpx, hpx)
-    if anchor == "bottom":
+    if pivote:
+        rect.topleft = (int(sx - pivote[0] * wpx / image.get_width()), int(sy - pivote[1] * hpx / image.get_height()))
+    elif anchor == "bottom":
         rect.midbottom = (int(sx), int(sy))
     else:
         rect.center = (int(sx), int(sy))
@@ -555,8 +532,14 @@ def draw_shadow(surf, cam, x, y, r, ry=None):
         return
     sx, sy, k = p
     w, h = max(2, int(r * 2 * k)), max(1, int((ry or r) * 0.9 * k))
+    if w > 3 * cam.w:                                         # la cámara está encima: no se ve
+        return
+    if w > 40:                                                # grandes: tamaños en escalones para reusarlas
+        w, h = w - w % (w // 20), max(1, h - h % max(1, h // 20))
     img = _SOMBRAS.get((w, h))
     if img is None:
+        if len(_SOMBRAS) > 800:
+            _SOMBRAS.clear()
         img = pygame.Surface((w, h), pygame.SRCALPHA)
         pygame.draw.ellipse(img, (25, 25, 35, 45), img.get_rect())
         pygame.draw.ellipse(img, (25, 25, 35, 50), img.get_rect().inflate(-w // 3, -h // 3))

@@ -17,8 +17,10 @@ class Avisos:
         self.personales = []
         self.ambiente = []
         self.arena = False                      # batalla final: un aviso a la vez, bajo la barra del Tigre
+        self.y_amb = 196                        # los de ambiente van debajo de las misiones secundarias
+        self.caja_ult = None                    # dónde quedó el aviso importante (para no taparlo)
 
-    def agregar(self, texto, dur=3.0, color=(255, 245, 220), nivel="importante", quien=None):
+    def agregar(self, texto, dur=3.0, color=(255, 245, 220), nivel="importante", quien=None, icono=None):
         if nivel == "personal":
             if any(p[0] == texto and p[4] is quien for p in self.personales):
                 return
@@ -35,11 +37,11 @@ class Avisos:
             if self.cola and self.cola[0][0] == texto:
                 self.cola[0][1] = max(self.cola[0][1], dur)
                 return
-            self.cola = [[texto, dur, color, 0.0]]
+            self.cola = [[texto, dur, color, 0.0, icono]]
         else:
             if any(c[0] == texto for c in self.cola):
                 return
-            self.cola.append([texto, dur, color, 0.0])
+            self.cola.append([texto, dur, color, 0.0, icono])
 
     def update(self, dt):
         for c in self.cola[1:]:
@@ -69,24 +71,31 @@ class Avisos:
         self._ambiente(surf)
 
     def _importante(self, surf):
+        self.caja_ult = None
         if not self.cola:
             return
-        texto, t, color, edad = self.cola[0]
+        texto, t, color, edad, icono = self.cola[0]
         edad = max(0.0, edad)
-        font = self.fonts.get(18, True)
-        lineas = ui.wrap(texto, font, 560)
-        h = 14 + 24 * len(lineas)
+        lado = 44 if icono else 0
+        lineas = ui.wrap_teclas(texto, self.fonts, 18, 560 - lado)
+        h = max(14 + 24 * len(lineas), 46 if icono else 0)
         if self.arena:                                  # angosta y sin deslizarse sobre la barra del Tigre
-            w = min(660, max(font.size(ln)[0] for ln in lineas) + 56)
+            w = min(660, max(ui.ancho_teclas(self.fonts, ln, 18) for ln in lineas) + 56)
             caja = pygame.Rect(S.WIDTH // 2 - w // 2, 80, w, h)
         else:
             caja = pygame.Rect(S.WIDTH // 2 - 290, 100, 580, h)
             caja.y += int(max(0.0, 0.18 - edad) * 120)
         alfa = max(0, int(215 * min(1.0, t * 2, edad * 6)))
         ui.panel(surf, caja, alpha=alfa, border=color)
+        self.caja_ult = caja.copy()
         pygame.draw.rect(surf, color, (caja.x + 6, caja.y + 7, 5, h - 14), border_radius=2)
+        if icono:
+            img = icono.copy()
+            img.set_alpha(alfa + 40)
+            surf.blit(img, img.get_rect(center=(caja.x + 36, caja.centery)))
+        y = caja.centery - 12 * len(lineas)
         for i, ln in enumerate(lineas):
-            ui.text(surf, self.fonts, ln, (S.WIDTH // 2 + 4, caja.y + 7 + i * 24), 18, color, True, "midtop")
+            ui.texto_teclas(surf, self.fonts, ln, (S.WIDTH // 2 + 4 + lado // 2, y + i * 24), 18, color, True, "midtop")
         if len(self.cola) > 1:
             ui.text(surf, self.fonts, f"+{len(self.cola) - 1}", (caja.right - 10, caja.bottom - 18), 13,
                     (200, 200, 200), True, "topright")
@@ -113,7 +122,7 @@ class Avisos:
             surf.blit(img, r)
 
     def _ambiente(self, surf):
-        y = 116 if self.arena else 196
+        y = 116 if self.arena else self.y_amb
         font = self.fonts.get(14, True)
         for texto, t, color, n in self.ambiente:
             if n > 1:

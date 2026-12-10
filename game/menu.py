@@ -1,4 +1,4 @@
-"""Menú principal: campus en vivo de fondo, modos de juego, dificultad, galería de finales y opciones."""
+"""Menú principal: campus en vivo de fondo, modos de juego, dificultad, Extras y opciones."""
 import math
 import random
 
@@ -10,7 +10,8 @@ from . import ui
 from .canchas import CANCHAS, Pichanga
 from .engine3d import Camera, ordenar_pintor
 from .guardado import FINALES
-from .scenes import EndScene, IntroScene, TutorialScene
+from .scenes import EndScene, IntroScene
+from .tutorial import TutorialScene
 from .sprites import a_alto, caminando
 from .world import World, point_on_route, route_length
 
@@ -22,17 +23,53 @@ DIFICULTADES = [
 PRINCIPAL = [
     ("ciclo", "Salvar el ciclo", "Consigue las 3 fuentes oficiales y llévaselas al rector antes de las 3:00 pm."),
     ("susti", "Modo SUSTI sin piedad", "De noche y contra reloj: monstruos sin parar, minijefes y mejoras. ¿Cuánto aguantas?"),
-    ("finales", "Finales", "Los finales que ya viste y pistas de los que te faltan."),
+    ("extras", "Extras", "Finales, galería de personajes y monstruos, bocetos y créditos."),
     ("tutorial", "Cómo se juega", "Controles, reglas y los monstruos del rumor."),
     ("opciones", "Opciones", "Volumen y pantalla completa."),
     ("salir", "Salir", "Cerrar el juego."),
+]
+EXTRAS = [
+    ("finales", "Finales", "Los finales que ya viste y pistas de los que te faltan."),
+    ("galeria", "Galería", "Quién es quién: los personajes del campus y los monstruos del rumor."),
+    ("bocetos", "Bocetos", "Así empezó: los primeros diseños de personajes, monstruos y del campus."),
+    ("creditos", "Créditos", "Quiénes lo hicimos y en qué nos inspiramos."),
 ]
 MODOS = [
     ("solo", "Solo", "Chais contra el rumor."),
     ("pata", "Con tu Capichais", "Dos jugadores en la misma computadora, pantalla dividida: J1 con WASD, J2 con las flechas."),
 ]
+NOTIFICACIONES = [("Grupo Promo 2026", "Audio  0:47"), ("Tío Lucho", "Reenviado muchas veces"),
+                  ("Delegados FIIS", "Audio  1:12"), ("Mamá", "¿Es verdad lo del tigre?"),
+                  ("Vecinos UNI", "Dicen que lo vieron en el comedor"), ("Grupo de Cálculo II", "Audio  0:58")]
+WHATSAPP = (37, 190, 96)
 GUINDA_CLARO = (176, 44, 66)
+DORADO_PATA = (236, 190, 70)
 DORADO = (236, 190, 70)
+
+
+def globo_rumor(surf, x, y, r, a):
+    """Globo verde de chat con sus tres puntitos (centrado en x, y)."""
+    if a <= 0:
+        return
+    w, h = int(r * 2), int(r * 1.35)
+    g = pygame.Surface((w + 10, h + 10), pygame.SRCALPHA)
+    pygame.draw.ellipse(g, (*S.CHAT, a), (0, 0, w, h))
+    pygame.draw.polygon(g, (*S.CHAT, a), [(6, h - 6), (2, h + 8), (16, h - 3)])
+    for i in range(3):
+        pygame.draw.circle(g, (255, 255, 255, a), (w // 2 - w // 5 + i * w // 5, h // 2), max(2, w // 12))
+    surf.blit(g, (x - w / 2, y - h / 2))
+
+
+def pata(surf, cx, cy, k=1.0, col=DORADO_PATA, borde=(40, 14, 22)):
+    """Huella de tigre: almohadilla y cuatro dedos."""
+    partes = [((-6, -2, 12, 9), None), ((-8.5, -8.5), 2.7), ((-3, -11.5), 2.7), ((3, -11.5), 2.7), ((8.5, -8.5), 2.7)]
+    for c, extra in ((borde, 1.6), (col, 0)):
+        for forma, rad in partes:
+            if rad is None:
+                x, y, w, h = forma
+                pygame.draw.ellipse(surf, c, (cx + (x - extra) * k, cy + (y - extra) * k, (w + 2 * extra) * k, (h + 2 * extra) * k))
+            else:
+                pygame.draw.circle(surf, c, (cx + forma[0] * k, cy + forma[1] * k), (rad + extra) * k)
 
 
 class Burbuja:
@@ -51,16 +88,7 @@ class Burbuja:
 
     def draw(self, surf):
         x = self.x + math.sin(self.fase * 1.3) * 10
-        a = max(0, min(200, int((self.y - 40) * 0.6)))
-        if a <= 0:
-            return
-        w, h = int(self.r * 2), int(self.r * 1.35)
-        g = pygame.Surface((w + 10, h + 10), pygame.SRCALPHA)
-        pygame.draw.ellipse(g, (*S.CHAT, a), (0, 0, w, h))
-        pygame.draw.polygon(g, (*S.CHAT, a), [(6, h - 6), (2, h + 8), (16, h - 3)])
-        for i in range(3):
-            pygame.draw.circle(g, (255, 255, 255, a), (w // 2 - w // 5 + i * w // 5, h // 2), max(2, w // 12))
-        surf.blit(g, (x - w / 2, self.y))
+        globo_rumor(surf, x, self.y + self.r * 0.67, self.r, max(0, min(200, int((self.y - 40) * 0.6))))
 
 
 class TitleScene:
@@ -80,6 +108,12 @@ class TitleScene:
         self.modo = "solo"
         self._velo = self._hacer_velo()
         self._rects = []
+        self._barra_y = None
+        self.entrada = not getattr(app, "_titulo_visto", False)
+        app._titulo_visto = True
+        self._sonado, self.retraso = set(), 0.0
+        self.fusion, self._prox_fusion = None, 5.0
+        self.notif, self._prox_notif, self._n_notif = None, 3.5, self.rnd.randrange(len(NOTIFICACIONES))
         app.musica.poner("titulo")
 
     # --- datos de cada pantalla ---------------------------------------------
@@ -101,6 +135,8 @@ class TitleScene:
                     ("infinito", "Infinito", f"Monstruos sin fin contra reloj. ¿Hasta dónde llega tu combo? Récord: {g.record_susti} pts",
                      True),
                     ("volver", "Volver", "", True)]
+        if self.pantalla == "extras":
+            return [(k, n, d, True) for k, n, d in EXTRAS] + [("volver", "Volver", "", True)]
         if self.pantalla == "finales":
             return [(k, n if k in g.finales else "???", d, k in g.finales) for k, n, d in FINALES] + \
                 [("volver", "Volver", "", True)]
@@ -114,6 +150,7 @@ class TitleScene:
 
     def ir(self, pantalla, sel=0):
         self.pantalla, self.sel, self.animado = pantalla, sel, {}
+        self._barra_y = None
         self.app.audio.play("blip")
 
     # --- entrada --------------------------------------------------------------
@@ -147,6 +184,8 @@ class TitleScene:
         elif k == pygame.K_ESCAPE:
             if self.pantalla == "principal":
                 self.sel = len(ops) - 1
+            elif self.pantalla == "finales":
+                self.ir("extras", 0)
             else:
                 self.ir("principal", [p[0] for p in PRINCIPAL].index(
                     {"modo": "ciclo", "dificultad": "ciclo"}.get(self.pantalla, self.pantalla)))
@@ -154,7 +193,7 @@ class TitleScene:
     def elegir(self, op):
         clave, _, _, libre = op
         if clave == "volver":
-            atras = {"dificultad": ("modo", 0)}.get(self.pantalla)
+            atras = {"dificultad": ("modo", 0), "finales": ("extras", 0)}.get(self.pantalla)
             if atras:
                 self.ir(*atras)
             else:
@@ -179,10 +218,17 @@ class TitleScene:
             elif clave == "tutorial":
                 self.app.audio.play("blip")
                 self.app.change(TutorialScene(self.app, desde_menu=True))
-            elif clave in ("finales", "opciones"):
+            elif clave in ("extras", "opciones"):
                 self.ir(clave)
             else:
                 self.app.running = False
+        elif self.pantalla == "extras":
+            if clave == "finales":
+                self.ir("finales")
+            else:
+                from .extras import ExtrasScene
+                self.app.audio.play("blip")
+                self.app.change(ExtrasScene(self.app, clave), TR.Entrada("iris", 0.4))
         elif self.pantalla == "modo":
             self.modo = clave
             self.ir("dificultad", 1)
@@ -232,6 +278,19 @@ class TitleScene:
                 p[0], p[1] = self.rnd.uniform(-200, S.WIDTH), -10
         if self.aviso:
             self.aviso = (self.aviso[0], self.aviso[1] - dt) if self.aviso[1] > dt else None
+        if self._barra_y is not None and getattr(self, "_barra_obj", None) is not None:
+            self._barra_y += (self._barra_obj - self._barra_y) * min(1.0, dt * 16)
+        if self.entrada:
+            for momento, sonido in ((0.05, "blip"), (1.0, "sello")):          # el tigre del menú no ruge
+                if self.t - self.retraso >= momento and momento not in self._sonado:
+                    self._sonado.add(momento)
+                    self.app.audio.play(sonido)
+        self._update_fusion(dt)
+        if self.notif is None and self.t > self._prox_notif:
+            self.notif, self._n_notif = self.t, (self._n_notif + 1) % len(NOTIFICACIONES)
+            self.app.audio.play("toc")
+        elif self.notif is not None and self.t - self.notif > 4.2:
+            self.notif, self._prox_notif = None, self.t + self.rnd.uniform(9, 14)
         for k in list(self.animado):
             self.animado[k] -= dt
             if self.animado[k] <= 0:
@@ -276,45 +335,93 @@ class TitleScene:
             b.draw(surf)
 
     def _titulo(self, surf):
-        f = self.fonts
-        tig = a_alto(self.app.sprites.tiger["derecha"][int(self.t * 3) % 2], 86)
-        surf.blit(tig, tig.get_rect(bottomleft=(60, 128 + math.sin(self.t * 2) * 3)))
-        x = 60 + tig.get_width() + 16
-        ui.text(surf, f, "TRES AUDIOS", (x, 34), 54, (255, 255, 255), True)
+        f, sp = self.fonts, self.app.sprites
+        e = self.t - self.retraso if self.entrada else 9.0
+        if e < 0:
+            return
+        sx = sy = 0
+        if 1.0 <= e < 1.3:
+            sx, sy = int(math.sin(e * 90) * 6 * (1.3 - e) / 0.3), int(math.cos(e * 70) * 4 * (1.3 - e) / 0.3)
+        ruge = 1.2 < e < 2.2 or self.t % 11 > 9.6
+        if ruge:
+            tig = a_alto(sp.tiger_poses["ruge"]["derecha"][int(self.t * 6) % 2], 86)
+        else:
+            tig = a_alto(sp.tiger["derecha"][int(self.t * 6) % 4], 86)
+        tx = 60 - max(0.0, 1 - e / 0.9) ** 2 * 260
+        surf.blit(tig, tig.get_rect(bottomleft=(tx + sx, 128 + sy + math.sin(self.t * 2) * 3)))
+        x = 60 + a_alto(sp.tiger["derecha"][0], 86).get_width() + 16 + sx
+        fuente = f.get(66, True)
+        if e < 1.0:
+            for i, ch in enumerate("TRES AUDIOS"):
+                k = min(1.0, (e - 0.06 * i) / 0.28)
+                if k <= 0 or ch == " ":
+                    continue
+                rebote = -(1 - k) ** 2 * 90 + math.sin(k * math.pi) * 6 * (k > 0.6)
+                ui.text(surf, f, ch, (x + fuente.size("TRES AUDIOS"[:i])[0], 34 + rebote), 66, (255, 255, 255), True)
+        else:
+            ui.text(surf, f, "TRES AUDIOS", (x, 34 + sy), 66, (255, 255, 255), True)
         brillo = 0.5 + 0.5 * math.sin(self.t * 2.4)
         naranja = (240, int(130 + 40 * brillo), 40)
-        ui.text(surf, f, "HACEN UN TIGRE", (x, 88), 54, naranja, True)
-        ui.text(surf, f, "Chais vs. el rumor del FEN  ·  Ciudad Universitaria UNI", (62, 160), 19,
-                (236, 222, 206), False)
-        pygame.draw.line(surf, DORADO, (62, 192), (540, 192), 2)
+        if e >= 1.0:
+            k = min(1.0, (e - 1.0) / 0.16)
+            if k < 1:
+                w, h = fuente.size("HACEN UN TIGRE")
+                capa = pygame.Surface((w + 4, h + 4), pygame.SRCALPHA)
+                ui.text(capa, f, "HACEN UN TIGRE", (0, 0), 66, naranja, True)
+                z = 1.9 - 0.9 * k
+                capa = pygame.transform.scale(capa, (int(capa.get_width() * z), int(capa.get_height() * z)))
+                capa.set_alpha(int(255 * k))
+                surf.blit(capa, capa.get_rect(center=(x + w / 2, 88 + h / 2)))
+            else:
+                ui.text(surf, f, "HACEN UN TIGRE", (x, 88 + sy), 66, naranja, True)
+        if e < 1.5:
+            return
+        a = min(1.0, (e - 1.5) / 0.4)
+        sub = ui.text(pygame.Surface((1, 1)), f, "Chais vs. el rumor del FEN  ·  Ciudad Universitaria UNI", (0, 0), 19)
+        capa = pygame.Surface((sub.w + 4, sub.h + 4), pygame.SRCALPHA)
+        ui.text(capa, f, "Chais vs. el rumor del FEN  ·  Ciudad Universitaria UNI", (0, 0), 19, (236, 222, 206), False)
+        capa.set_alpha(int(255 * a))
+        surf.blit(capa, (62, 160))
+        largo = int(478 * a)
+        pygame.draw.line(surf, DORADO, (62, 192), (62 + largo, 192), 2)
         for i in range(3):
-            cx = 301 + (i - 1) * 16
-            pygame.draw.polygon(surf, DORADO, [(cx, 186), (cx + 5, 192), (cx, 198), (cx - 5, 192)])
+            if a > 0.5 + i * 0.15:
+                pata(surf, 285 + i * 18, 196 - (i % 2) * 6, 0.62)
 
     def _menu(self, surf):
         f, ops = self.fonts, self.opciones()
-        titulos = {"modo": "¿Cómo quieres jugar?", "dificultad": "Elige la dificultad", "finales": "Finales",
+        titulos = {"modo": "¿Cómo quieres jugar?", "dificultad": "Elige la dificultad", "finales": "Finales", "extras": "Extras",
                    "opciones": "Opciones", "susti": "Modo SUSTI sin piedad"}
         y = 222
         if self.pantalla in titulos:
-            ui.text(surf, f, titulos[self.pantalla], (62, y), 24, DORADO, True)
+            tit = ui.text(surf, f, titulos[self.pantalla], (62, y), 24, DORADO, True)
+            if self.pantalla == "finales":
+                n = len(self.app.guardado.finales & {k for k, *_ in FINALES})
+                ui.text(surf, f, f"({n}/{len(FINALES)} vistos)", (tit.right + 14, tit.centery), 18, (226, 214, 200), False, "midleft")
             y += 44
         alto = 44 if self.pantalla != "finales" else 38
         self._rects = []
         for i, (clave, nombre, _, libre) in enumerate(ops):
             elegido = i == self.sel
-            dx = 18 if elegido else 0
+            dx = 0
             if elegido and "temblor" in self.animado:
                 dx += int(math.sin(self.t * 60) * 5)
             r = pygame.Rect(56, y - 4, 470, alto - 4)
             self._rects.append((i, r))
             if elegido:
-                barra = pygame.Surface(r.size, pygame.SRCALPHA)
-                for xx in range(r.w):
-                    pygame.draw.line(barra, (*GUINDA_CLARO, int(220 * (1 - xx / r.w) ** 0.8)), (xx, 0), (xx, r.h))
-                surf.blit(barra, r)
-                cy = r.centery
-                pygame.draw.polygon(surf, DORADO, [(r.x + 10, cy), (r.x + 17, cy - 7), (r.x + 24, cy), (r.x + 17, cy + 7)])
+                self._barra_obj = r.y
+                if self._barra_y is None:
+                    self._barra_y = r.y
+                if getattr(self, "_barra_img", None) is None or self._barra_img.get_size() != r.size:
+                    self._barra_img = pygame.Surface(r.size, pygame.SRCALPHA)
+                    for xx in range(r.w):
+                        pygame.draw.line(self._barra_img, (*GUINDA_CLARO, int(220 * (1 - xx / r.w) ** 0.8)), (xx, 0), (xx, r.h))
+                by = round(self._barra_y)
+                surf.blit(self._barra_img, (r.x, by))
+                pisa = abs(math.sin(self.t * 4)) * 2
+                pata(surf, r.x + 17, by + r.h / 2 + 4 - pisa, 0.95)
+            cerca = max(0.0, 1 - abs((self._barra_y if self._barra_y is not None else -999) - r.y) / alto)
+            dx += int(18 * cerca)
             color = (255, 236, 160) if elegido and libre else (246, 240, 232) if libre else (140, 128, 132)
             if clave == "susti":
                 color = (255, 96, 84) if elegido else (232, 58, 52) if libre else (150, 74, 74)
@@ -335,9 +442,7 @@ class TitleScene:
         if desc:
             for j, ln in enumerate(ui.wrap(desc, f.get(18), 470)[:2]):
                 ui.text(surf, f, ln, (62, y + 12 + j * 24), 18, (226, 214, 200), False)
-        if self.pantalla == "finales":
-            n = len(self.app.guardado.finales & {k for k, *_ in FINALES})
-            ui.text(surf, f, f"{n}/{len(FINALES)}", (526, 226), 20, DORADO, True, "topright")
+
 
     def _icono(self, surf, clave, c, elegido):
         """Ícono de cada opción: quieto y apagado; animado cuando la eliges."""
@@ -360,7 +465,7 @@ class TitleScene:
             self._icono_calavera(surf, c, elegido, pop)
         elif clave == "apeligrado":
             if elegido:
-                img = a_alto(sp.tiger["derecha"][int(t * 8) % 2], 38)
+                img = a_alto(sp.tiger["derecha"][int(t * 12) % 4], 38)
                 dy = math.sin(t * 40) * 1.5
             else:
                 img = a_alto(sp.tiger["frente"][0], 38)
@@ -372,8 +477,16 @@ class TitleScene:
             dy = -abs(math.sin(t * 9)) * 2 if elegido else 0
         elif clave == "tutorial":
             img = pygame.transform.rotate(pygame.transform.scale(sp.plancha, (28, 22)), (t * 360) % 360 if elegido else 15)
-        elif clave == "finales":
+        elif clave in ("finales", "extras"):
             self._icono_examen(surf, c, elegido, pop)
+        elif clave == "galeria":
+            img = a_alto(sp.monster["derecha" if elegido else "frente"][int(t * (5 if elegido else 0)) % 2], 36)
+            dy = -(6 + math.sin(t * 3) * 4) if elegido else 0
+        elif clave == "bocetos":
+            img = pygame.transform.rotate(pygame.transform.scale(sp.plancha, (28, 22)),
+                                          math.sin(t * 5) * 14 if elegido else -8)
+        elif clave == "creditos":
+            img = a_alto(sp.chais_saluda[int(t * 5) % 3] if elegido else sp.chais["frente"][0], 38)
         elif clave == "opciones":
             self._icono_engranaje(surf, c, t * 2 if elegido else 0.3, pop, elegido)
         elif clave == "salir":
@@ -496,6 +609,14 @@ class TitleScene:
             self._reac, self._reac_t0 = (self.pantalla, clave), t
         rt = t - self._reac_t0
         globo = None
+        susto = self._susto()
+        if susto is not None:                              # el tigre de globos: salta del susto y tiembla
+            if susto < 0.35:
+                caida = sp.cae("chais")
+                img = caida["frente"][0] if caida else sp.chais["frente"][0]
+                escala = img.get_height() / sp.chais["frente"][0].get_height()      # mismo tamaño de pixel
+                return img, None, ("salto", math.sin(susto / 0.35 * math.pi) * 22, escala)
+            return sp.chais["frente"][0], ("¡¿Un TIGRE?!" if susto < 1.0 else None), ("tiembla", 0)
         if rt > 2.2 and clave != "salir":
             clave = None                                   # pasada la reacción, vuelve a su rutina
         if clave == "ciclo" or clave == "solo":
@@ -511,6 +632,13 @@ class TitleScene:
             return sp.chais_saluda[int(t * 5) % 3], ("¡Chau!" if rt < 1.5 else None), None
         if clave == "pacifista":
             return sp.chais_lee[0], ("Hoy, tranqui." if rt < 1.6 else None), None
+        if clave in ("galeria", "bocetos", "finales"):
+            frase = {"galeria": "¡Ese soy yo!", "bocetos": "¿Así era antes?", "finales": "¿Cuál me falta?"}[clave]
+            return sp.chais_lee[int(t * 2) % 2], (frase if rt < 1.6 else None), None
+        if clave == "creditos":
+            return sp.chais_saluda[int(t * 5) % 3], ("¡Gracias por jugar!" if rt < 1.8 else None), None
+        if clave == "extras" and rt < 1.2:
+            return sp.chais["frente"][0], ("¿Qué hay aquí?" if rt < 1.1 else None), ("salto", abs(math.sin(rt * 7)) * 8)
         if clave == "pata" and rt < 1.2:
             return sp.chais["derecha"][0], None, None
         ciclo = t % 15
@@ -528,12 +656,19 @@ class TitleScene:
             return sp.chais["espalda"][0], ("¿Y eso?" if ciclo > 12.4 else None), None
         return sp.chais["frente"][0], None, None
 
+    def _susto(self):
+        """Segundos desde que el tigre de globos rugió (mientras se le ve); None si no hay."""
+        fu = self.fusion
+        if fu is None or not 1.5 <= fu["t"] < 3.4:
+            return None
+        return fu["t"] - 1.5
+
     def _personajes(self, surf):
         f = self.fonts
         img, globo, extra = self._chais_menu()
         self._extra_chais = extra
         x, suelo, alto = S.WIDTH - 360, 612, 250
-        chais = a_alto(img, alto)
+        chais = a_alto(img, int(alto * (extra[2] if extra and len(extra) > 2 else 1)))
         dy = dx = 0
         if extra and extra[0] == "salto":
             dy = -extra[1]
@@ -589,26 +724,108 @@ class TitleScene:
             img = sp.crackpi_saluda[int(self.t * 5) % 3]
         else:
             img = sp.crackpi["frente"][0]
-            if extra and extra[0] == "salto":            # reacciona como Chais
+            susto = self._susto()
+            if susto is not None and susto < 0.35:       # también se asusta con el tigre de globos
+                caida = sp.cae("crackpi")
+                if caida:
+                    alto *= caida["frente"][0].get_height() / img.get_height()
+                    img = caida["frente"][0]
+                dy = -extra[1] if extra and extra[0] == "salto" else 0
+            elif susto is not None:
+                dx = int(math.sin(self.t * 40 + 1) * 3)
+            elif extra and extra[0] == "salto":            # reacciona como Chais
                 dy = -extra[1]
                 img = sp.crackpi_celebra[int(self.t * 6) % 3]
             elif extra and extra[0] == "tiembla":
                 dx = int(math.sin(self.t * 40 + 1) * 3)
             elif extra and extra[0] == "zetas":
                 img = sp.crackpi_sueno[int(extra[1] * 1.5) % 2]
-        img = a_alto(img, alto)
+        img = a_alto(img, int(alto))
         sh = pygame.Surface((130, 24), pygame.SRCALPHA)
         pygame.draw.ellipse(sh, (0, 0, 0, 100), sh.get_rect())
         surf.blit(sh, sh.get_rect(center=(int(x), suelo - 2)))
         anda = getattr(self, "_p2_anda", False)
         r = img.get_rect(midbottom=(int(x) + dx, suelo + dy - (abs(math.sin(self.t * 12)) * 5 if anda else 0)))
         surf.blit(img, r)
+        susto = self._susto()
         if llego is not None and self.t - llego < 1.6:
             ui.bubble(surf, self.fonts, "¡Vamos juntos!", r.centerx, r.y - 4, "normal", 18)
+        elif susto is not None and 1.0 <= susto < 1.9:      # habla después de Chais: los globos no se pisan
+            ui.bubble(surf, self.fonts, "¡Corre, causa!", r.centerx, r.y - 4, "normal", 18)
+
+    def _update_fusion(self, dt):
+        if self.fusion is None and self.t > self._prox_fusion:
+            cx, cy = self.rnd.uniform(700, 1160), self.rnd.uniform(200, 270)
+            ini = [(cx + self.rnd.uniform(-220, 220), cy + self.rnd.uniform(140, 260)) for _ in range(3)]
+            self.fusion = {"t": 0.0, "c": (cx, cy), "ini": ini}
+        elif self.fusion is not None:
+            fu = self.fusion
+            fu["t"] += dt
+            if fu["t"] > 3.6:
+                self.fusion, self._prox_fusion = None, self.t + self.rnd.uniform(10, 16)
+
+    def _fusion(self, surf):
+        """Tres globos del rumor se juntan y forman un tigre que ruge y se deshace."""
+        fu = self.fusion
+        if fu is None:
+            return
+        t, (cx, cy) = fu["t"], fu["c"]
+        if t < 1.5:
+            k = min(1.0, t / 1.3)
+            k = k * k * (3 - 2 * k)
+            for i, (x0, y0) in enumerate(fu["ini"]):
+                ang = i * math.tau / 3 + t * 3 * k
+                rad = 34 * (1 - k)
+                x = x0 + (cx - x0) * k + math.cos(ang) * rad
+                y = y0 + (cy - y0) * k + math.sin(ang) * rad
+                globo_rumor(surf, x, y, 18 - 4 * k, int(200 * min(1.0, t * 3)))
+            return
+        u = t - 1.5
+        if u < 0.18:
+            pygame.draw.circle(surf, (230, 255, 230), (int(cx), int(cy)), int(16 + u * 260), 4)
+        brillo = pygame.Surface((150, 150), pygame.SRCALPHA)
+        a = 1.0 if u < 1.5 else max(0.0, 1 - (u - 1.5) / 0.5)
+        pygame.draw.circle(brillo, (*S.CHAT, int(70 * a)), (75, 75), 60)
+        pygame.draw.circle(brillo, (*S.CHAT, int(60 * a)), (75, 75), 40)
+        surf.blit(brillo, (cx - 75, cy - 75))
+        if a <= 0:
+            return
+        pop = 1 + 0.35 * max(0.0, 1 - u / 0.2)
+        img = a_alto(self.app.sprites.tiger_poses["ruge"]["frente"][int(u * 8) % 2], int(78 * pop))
+        img = img.copy()
+        img.fill((150, 255, 170, 255), special_flags=pygame.BLEND_RGBA_MULT)
+        img.set_alpha(int(235 * a))
+        surf.blit(img, img.get_rect(center=(int(cx + math.sin(u * 40) * 2 * (u < 0.6)), int(cy))))
+        if 0.1 < u < 1.4:
+            ui.text(surf, self.fonts, "¡GRR!", (cx + 52, cy - 40 - u * 10), 20, (200, 255, 200), True, "center")
+        if u > 1.5:
+            for i in range(8):
+                ang = i * math.tau / 8
+                d = 30 + (u - 1.5) * 120
+                pygame.draw.circle(surf, S.CHAT, (int(cx + math.cos(ang) * d), int(cy + math.sin(ang) * d)), max(1, int(6 * a)))
+
+    def _notificacion(self, surf):
+        """Notificación del celular que entra por la derecha: el rumor circulando por los grupos."""
+        if self.notif is None:
+            return
+        u = self.t - self.notif
+        k = min(1.0, u / 0.3, max(0.0, (4.2 - u) / 0.3))
+        k = 1 - (1 - k) ** 3
+        w, h = 330, 64
+        r = pygame.Rect(int(S.WIDTH + 10 - (w + 34) * k), 18, w, h)
+        ui.panel(surf, r, alpha=230, border=(90, 210, 130))
+        c = (r.x + 32, r.centery)
+        pygame.draw.circle(surf, WHATSAPP, c, 20)
+        pygame.draw.rect(surf, (255, 255, 255), (c[0] - 4, c[1] - 11, 8, 14), border_radius=4)
+        pygame.draw.arc(surf, (255, 255, 255), (c[0] - 8, c[1] - 6, 16, 14), math.pi, math.tau, 2)
+        pygame.draw.line(surf, (255, 255, 255), (c[0], c[1] + 7), (c[0], c[1] + 11), 2)
+        nombre, msg = NOTIFICACIONES[self._n_notif]
+        ui.text(surf, self.fonts, nombre, (r.x + 64, r.y + 13), 17, (160, 240, 180), True)
+        ui.text(surf, self.fonts, msg, (r.x + 64, r.y + 37), 15, (236, 226, 214), False)
 
     def _pie(self, surf):
         f = self.fonts
-        ui.text(surf, f, "Hecho por Sebastian e Isaac  ·  GameJam de Computación Gráfica UNI 2026", (62, S.HEIGHT - 28),
+        ui.text(surf, f, "Hecho por Sergio Sebastian Ninasivincha e Isaac Martel Balvin  ·  GameJam de Gráfica UNI 2026", (62, S.HEIGHT - 28),
                 15, (190, 176, 168), False)
         if self.cjk:
             img = self.cjk.render("三人成虎", True, (255, 230, 200))
@@ -618,10 +835,12 @@ class TitleScene:
 
     def draw(self, surf):
         self._fondo(surf)
+        self._fusion(surf)
         self._personajes(surf)
         self._titulo(surf)
         self._menu(surf)
         self._pie(surf)
+        self._notificacion(surf)
         if self.aviso:
             txt = self.aviso[0]
             w = self.fonts.get(18, True).size(txt)[0] + 40

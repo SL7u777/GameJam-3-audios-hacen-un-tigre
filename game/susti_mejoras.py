@@ -8,6 +8,11 @@ from . import ui
 from .iconos import icono
 
 TOPE = 3
+UNICAS = {"vaquita"}                          # no se mejoran: se toman una vez
+
+
+def tope(k):
+    return 1 if k in UNICAS else TOPE
 MEJORAS = {
     "doble": ("Plancha doble", lambda n: f"Lanzas {n + 1} plancha{'s' if n else ''} extra en abanico."),
     "grapas": ("Grapas", lambda n: f"Cada plancha atraviesa {n + 1} monstruo{'s' if n else ''} más."),
@@ -30,8 +35,9 @@ MEJORAS = {
     "golazo_largo": ("Tiempo extra", lambda n: "El MODO GOLAZO dura 2 s más."),
     "mecha_corta": ("Mecha corta", lambda n: "Las cajas sorpresa revientan más rápido."),
     "caja_grande": ("Caja premium", lambda n: "Sorpresas más fuertes: más radio, cartas y bombitas."),
+    "vaquita": ("Bendición de Vaquita", lambda n: "Una vez te salva de caer (de a dos, al primero que caiga)."),
 }
-EQUIPO = {"mochila", "reloj", "racha"}         # de a dos: cuentan para los dos
+EQUIPO = {"mochila", "reloj", "racha", "vaquita"}         # de a dos: cuentan para los dos
 PROPIAS = {"amanecida_larga": "chais", "segundo_aire": "chais", "capi_grande": "crackpi", "capi_terco": "crackpi",
            "grupo_grande": "willy", "apuntes": "willy", "mas_lluvia": "edy", "golazo_largo": "edy",
            "mecha_corta": "darcy", "caja_grande": "darcy"}
@@ -48,7 +54,7 @@ class Mejoras:
 
     def ofrecer(self, pj="chais"):
         """3 mejoras distintas; si alcanza, ninguna de la oferta anterior. Las propias, sólo a su dueño."""
-        libres = [k for k in MEJORAS if self.nivel[k] < TOPE and PROPIAS.get(k, pj) == pj]
+        libres = [k for k in MEJORAS if self.nivel[k] < tope(k) and PROPIAS.get(k, pj) == pj]
         nuevas = [k for k in libres if k not in self.ultima]
         base = nuevas if len(nuevas) >= 3 else libres
         oferta = self.rnd.sample(base, min(3, len(base)))
@@ -69,6 +75,8 @@ class Mejoras:
             elif k == "taper":
                 p.max_hp += 25
                 p.heal(40)
+        if k == "vaquita":
+            play.bendicion = True
 
     @property
     def tomadas(self):
@@ -133,7 +141,7 @@ class Eleccion:
             for ln in ui.wrap(self.texto(k, n), f.get(15), r.w - 20)[:3]:
                 ui.text(surf, f, ln, (r.centerx, y), 15, (232, 238, 248), False, "midtop")
                 y += 19
-            for j in range(TOPE):
+            for j in range(tope(k)):
                 c = (140, 230, 255) if j < n else (255, 214, 120) if j == n else (60, 70, 90)
                 pygame.draw.circle(surf, c, (r.centerx + (j - 1) * 18, r.bottom - 10), 5)
         pista = "A / D elegir · E tomar" if getattr(self.quien, "slot", 0) == 0 else "flechas elegir · J / K tomar"
@@ -192,7 +200,7 @@ class Eleccion:
             for ln in ui.wrap(self.texto(k, n), f.get(19), r.w - 36):
                 ui.text(surf, f, ln, (r.centerx, y), 19, (220, 228, 240), False, "midtop")
                 y += 26
-            for j in range(TOPE):
+            for j in range(tope(k)):
                 c = (140, 230, 255) if j < n else (255, 214, 120) if j == n else (60, 70, 90)
                 pygame.draw.circle(surf, c, (r.centerx + (j - 1) * 22, r.bottom - 22), 7)
         ui.text(surf, f, "1 / 2 / 3, flechas + ENTER o clic", (S.WIDTH // 2, 526), 17, (190, 200, 220), False,

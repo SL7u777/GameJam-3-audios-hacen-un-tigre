@@ -16,9 +16,10 @@ from . import settings as S
 from . import ui
 from . import vida
 from .engine3d import blit_billboard, draw_shadow
+from .guia import escala_sobre
 from .entities import BELIEVER, Entity
 from .minijuegos import Encuesta, Penales, Trilero
-from .sprites import a_alto, vista
+from .sprites import PATADA, cuadro_patada, a_alto, vista, paso_de
 from .world import ROUTE
 
 BRYAN_POS = (1188, 960)          # al costado de la cancha de pasto
@@ -26,6 +27,7 @@ TESISTA_POS = (540, 1965)        # junto a la Fotocopiadora
 DARCY_POS = (985, 2790)          # frente a la FIIS, con su mesita de trilero
 BRYAN_CADA, BRYAN_DURA = 30.0, 7.0
 PELOTA_VEL, PATADA_CD = 560, 0.7
+IMPULSO = 0.14                       # Edy toma impulso antes de patear
 CAMINO_TESISTA = [(560, 2045), (760, 2045)] + ROUTE[2:]
 
 
@@ -111,8 +113,7 @@ class Misiones:
 
         def premio():
             p.ammo = S.PLAYER_MAX_AMMO
-            play.toast(f"+Planchas al máximo ({S.PLAYER_MAX_AMMO}). Edy te cubrirá cuando veas monstruos.", 4,
-                       (150, 255, 180), nivel="personal")
+            play.toast("¡Planchas al máximo! Edy te cubrirá", 4, (150, 255, 180), nivel="personal")
             play.audio.play("pickup")
             play.desbloquear("edy", "Edy")
             self._aviso_verdadero()
@@ -147,8 +148,7 @@ class Misiones:
         self.darcy_estado = "informa"
 
         def premio():
-            play.toast("Darcy ahora apuesta por la verdad: le cuenta las fuentes oficiales a todo el que pasa.", 4.5,
-                       (150, 220, 255), nivel="personal")
+            play.toast("Darcy ahora reparte la verdad", 4, (150, 220, 255), nivel="personal")
             play.audio.play("source")
             self._juntar_oyentes()
             play.desbloquear("darcy", "Darcy")
@@ -237,15 +237,25 @@ class Misiones:
                 b.mira = ((p.x - b.x) / d, (p.y - b.y) / d)
                 b.anim_t += dt
             self.patada -= dt
+            if b.patada is not None:                  # toma impulso, le pega y sigue de largo
+                antes, b.patada = b.patada, b.patada + dt
+                if antes < 0 <= b.patada and b.blanco in play.monsters:
+                    m = b.blanco
+                    dx, dy = m.x - b.x, m.y - b.y
+                    dd = math.hypot(dx, dy) or 1
+                    self.pelotas.append([b.x + dx / dd * 12, b.y + dy / dd * 12, dx / dd * PELOTA_VEL,
+                                         dy / dd * PELOTA_VEL, 1.2])
+                    b.mira = (dx / dd, dy / dd)
+                    play.audio.play("shoot")
+                if b.patada >= PATADA:
+                    b.patada = None
             vivos = [m for m in play.monsters if math.hypot(m.x - b.x, m.y - b.y) < 460]
-            if vivos and self.patada <= 0:
-                m = min(vivos, key=lambda m: math.hypot(m.x - b.x, m.y - b.y))
-                dx, dy = m.x - b.x, m.y - b.y
+            if vivos and self.patada <= 0 and b.patada is None:
+                b.blanco = min(vivos, key=lambda m: math.hypot(m.x - b.x, m.y - b.y))
+                dx, dy = b.blanco.x - b.x, b.blanco.y - b.y
                 dd = math.hypot(dx, dy) or 1
-                self.pelotas.append([b.x, b.y, dx / dd * PELOTA_VEL, dy / dd * PELOTA_VEL, 1.2])
-                b.mira = (dx / dd, dy / dd)
+                b.mira, b.patada = (dx / dd, dy / dd), -IMPULSO
                 self.patada = PATADA_CD
-                play.audio.play("shoot")
             if self.bryan_vis <= 0 or play.dentro or p.riding:
                 b.say("¡Me voy, suerte!", "normal", 1.2)
                 self.ayuda = None
@@ -257,6 +267,7 @@ class Misiones:
         if any(math.hypot(m.x - p.x, m.y - p.y) < 500 for m in play.monsters):
             x, y = play.world.nearest_free(p.x - 60, p.y + 50)
             self.ayuda = NPC(x, y, "bryan")
+            self.ayuda.patada, self.ayuda.blanco = None, None
             self.ayuda.say(play.rnd.choice(C.BRYAN_LLEGA), "curado", 1.8)
             self.bryan_vis, self.patada, self.cutin = BRYAN_DURA, 0.5, 1.8
             play.effects.append({"type": "wave", "x": x, "y": y, "t": 0.0})
@@ -306,14 +317,19 @@ class Misiones:
         if not n.andando:
             mira = vida.mirada(n.x, n.y, n.mira, self.play.jugadores)
             alto, z = vida.respira(alto, n.x, n.y), vida.gesto(n)
-        img = hoja[vista(cam, n.x, n.y, mira)][n.paso]
-        blit_billboard(surf, cam, img, n.x, n.y, z, alto, cache=True)
+        img = paso_de(hoja[vista(cam, n.x, n.y, mira)], n.paso)
+        img, alto = self.play.sprites.festejo(n.hoja, vista(cam, n.x, n.y, mira), img, alto, getattr(n, "festeja_f", None))
+        if getattr(n, "patada", None) is not None:      # Edy pateando
+            normal = img
+            img = self.play.sprites.bryan_patea[vista(cam, n.x, n.y, n.mira)][cuadro_patada(n.patada)]
+            alto, z = n.height * img.get_height() / normal.get_height(), 0.0
+        blit_billboard(surf, cam, img, n.x, n.y, z + getattr(n, "brinco", 0.0), alto, cache=True)
 
     @staticmethod
     def _bola(surf, cam, x, y, z, radio=5):
-        p = cam.project(x, y, z)
+        p = cam.project_sprite(x, y, z)                  # en primera persona va a la altura de la gente
         if p and cam.on_screen(p[0], p[1]):
-            balon.dibujar(surf, p, max(4, int(radio * p[2])), (x + y + z) * 0.12)
+            balon.dibujar(surf, p, max(4, int(radio * p[2] / cam.zk)), (x + y + z) * 0.12)
 
     def _draw_pelota(self, surf, cam, b):
         v = math.hypot(b[2], b[3]) or 1
@@ -354,13 +370,15 @@ class Misiones:
         if self.tesista_estado == "listo":
             marcar = [m for m in marcar if m[0] is not self.tesista]
         for n, mision in marcar:
+            esc = escala_sobre(cam, n.x, n.y, n.height)
             pr = cam.project_sprite(n.x, n.y, n.height + 6)
             if not pr or not cam.on_screen(pr[0], pr[1], 0):
                 continue
             if n.speech:
                 ui.bubble(surf, play.fonts, n.speech[0], pr[0], pr[1] - 4, n.speech[1], 13)
             elif mision:
-                ui.signo(surf, play.fonts, pr[0], pr[1] - 26 - 6 * abs(math.sin(play.time * 4)), play.time)
+                ui.signo(surf, play.fonts, pr[0], pr[1] - (26 + 6 * abs(math.sin(play.time * 4))) * esc, play.time,
+                         escala=esc)
 
     def draw_hud(self, surf):
         """Aviso grande cuando llega Bryan y cuánto le queda ayudando."""

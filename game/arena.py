@@ -16,7 +16,7 @@ import pygame
 from . import settings as S
 from .engine3d import blit_billboard, draw_box, draw_poly, draw_shadow, wall_quad
 from .entities import Student
-from .sprites import SOURCE_COLORS, vista
+from .sprites import SOURCE_COLORS, vista, salto, nombre_hoja, con_lanza
 from .textures import Suelo, _a_superficie, _suave, sombra_poligono
 
 CX, CY, RX, RY = 1300, 3600, 290, 190
@@ -77,6 +77,36 @@ def caja_girada(surf, cam, piv, lado, ang, a0, a1, ancho, fondo, color):
         pr = draw_poly(surf, cam, pts, col)
         if len(pr) >= 3:
             pygame.draw.polygon(surf, tuple(v // 3 for v in color), pr, 1)
+
+
+_CASCOTES = {}
+
+
+def _cascote(variante, giro, tam):
+    """Trozo de concreto del Rectorado (crema con pintura roja y un fierro), girado y a escala; en caché."""
+    clave = (variante, giro, tam)
+    if clave not in _CASCOTES:
+        base = _CASCOTES.get((variante, "base"))
+        if base is None:
+            rng = np.random.default_rng(70 + variante)
+            s = pygame.Surface((48, 48), pygame.SRCALPHA)
+            pts = [(24 + math.cos(a) * r * 1.1, 24 + math.sin(a) * r * 0.85)
+                   for a, r in zip(np.linspace(0, math.tau, 8, endpoint=False), rng.uniform(12, 20, 8))]
+            pygame.draw.polygon(s, (150, 140, 126), [(x + 3, y + 4) for x, y in pts])         # cara de abajo
+            pygame.draw.polygon(s, CREMA, pts)
+            cara = [p for p in pts if p[1] < 26] + [(24, 26)]
+            if len(cara) >= 3:
+                pygame.draw.polygon(s, (246, 238, 220), cara)                                  # arriba, con luz
+            pygame.draw.polygon(s, ROJO_UNI, [pts[1], pts[2], (24 + 4, 30), (24 + 8, 22)])       # pintura roja
+            pygame.draw.line(s, (96, 64, 52), (24, 24), (24 + rng.uniform(-14, 14), 4), 2)      # fierro
+            pygame.draw.polygon(s, (70, 60, 56), pts, 2)
+            pygame.draw.line(s, (120, 110, 100), pts[4], (24, 24))                              # rajadura
+            _CASCOTES[(variante, "base")] = base = s
+        img = pygame.transform.rotate(base, giro * 30)
+        if len(_CASCOTES) > 400:
+            _CASCOTES.clear()
+        _CASCOTES[clave] = pygame.transform.smoothscale(img, (tam, tam))
+    return _CASCOTES[clave]
 
 
 class Piso(Suelo):
@@ -157,6 +187,35 @@ class Piso(Suelo):
             pygame.draw.rect(s, (220, 180, 80), (P(x, 3462), (int(4 * k), b[1] - a[1])))
         for x, y in COLUMNAS:                                 # zócalo de cada columna
             pygame.draw.rect(s, (150, 144, 134), (*P(x - 24, y - 19), int(48 * k), int(38 * k)))
+        for _ in range(38):                                   # volantes del rumor regados por el piso
+            a, f = rng.uniform(0, math.tau), math.sqrt(rng.random()) * 1.05
+            x, y = CX + math.cos(a) * RX * f, CY + math.sin(a) * RY * f
+            w, h = rng.uniform(7, 11), rng.uniform(5, 8)
+            ang = rng.uniform(-0.6, 0.6)
+            pts = [(x + math.cos(ang) * dx - math.sin(ang) * dy, y + math.sin(ang) * dx + math.cos(ang) * dy)
+                   for dx, dy in ((-w, -h), (w, -h), (w, h), (-w, h))]
+            pygame.draw.polygon(s, (236, 236, 226), [P(*p) for p in pts])
+            pygame.draw.circle(s, (64, 196, 110), P(x - w * 0.4, y - h * 0.2), max(1, int(2 * k)))
+            pygame.draw.line(s, (150, 150, 156), P(x - w * 0.1, y), P(x + w * 0.7, y))
+        for _ in range(9):                                    # quemaduras de los zarpazos
+            a, f = rng.uniform(0, math.tau), rng.uniform(0.3, 0.95)
+            x, y = CX + math.cos(a) * RX * f, CY + math.sin(a) * RY * f
+            for r in range(15, 0, -3):
+                v = 1 - r / 18
+                pygame.draw.ellipse(s, (int(168 * (1 - v) + 104 * v), int(158 * (1 - v) + 96 * v), int(146 * (1 - v) + 92 * v)),
+                                    (*P(x - r, y - r * 0.6), int(2 * r * k), int(1.2 * r * k)))
+        for x, y in COLUMNAS:                                 # piedritas al pie de las columnas
+            for _ in range(18):
+                px, py = x + rng.uniform(-40, 40), y + rng.uniform(-10, 34)
+                r = rng.uniform(1.5, 4)
+                pygame.draw.ellipse(s, (128, 120, 112), (*P(px - r, py - r * 0.6), int(2 * r * k) + 1, int(1.3 * r * k) + 1))
+                pygame.draw.ellipse(s, (176, 168, 158), (*P(px - r * 0.6, py - r * 0.6), int(r * k) + 1, int(0.6 * r * k) + 1))
+        for _ in range(7):                                    # charcos dentro del cerco que brillan
+            a, f = rng.uniform(0, math.tau), rng.uniform(0.45, 1.0)
+            x, y = CX + math.cos(a) * RX * f, CY + math.sin(a) * RY * f
+            w, h = rng.uniform(30, 56), rng.uniform(10, 18)
+            pygame.draw.ellipse(s, (128, 132, 148), (*P(x - w / 2, y - h / 2), int(w * k), int(h * k)))
+            pygame.draw.line(s, (236, 230, 206), P(x - w * 0.3, y - h * 0.15), P(x + w * 0.05, y - h * 0.15), 2)
         grieta = (96, 86, 78)                                 # grietas de la caída del Tigre
         for i in range(8):
             ang = math.pi * (0.1 + 0.8 * i / 7) + rng.uniform(-0.1, 0.1)
@@ -168,13 +227,17 @@ class Piso(Suelo):
                 x, y, ang = nx, ny, ang + rng.uniform(-0.5, 0.5)
 
         arr = pygame.surfarray.array3d(s).astype(np.float32)
+        celda = rng.uniform(0.94, 1.05, (W // 18 + 1, H // 12 + 1)).astype(np.float32)   # cada losa con su tono
+        arr *= np.repeat(np.repeat(celda, 18, 0), 12, 1)[:W, :H, None]
         xs = (np.arange(W, dtype=np.float32) / k + cls.X0)[:, None]
         ys = (np.arange(H, dtype=np.float32) / k + cls.Y0)[None, :]
         d = np.sqrt(((xs - CX) / RX) ** 2 + ((ys - CY) / RY) ** 2)
         luz = np.zeros((W, H), np.float32)
         for lx in (CX - 130, CX + 130):                       # lo que alumbran los reflectores
             luz += np.exp(-(((xs - lx) / 210) ** 2 + ((ys - CY - 20) / 140) ** 2))
-        arr *= (1 + 0.1 * np.clip(luz, 0, 1))[..., None]
+        arr *= (1 + np.clip(luz, 0, 1)[..., None] * np.array((0.24, 0.18, 0.06), np.float32))
+        cerco = np.exp(-((d - 1.1) / 0.06) ** 2)               # penumbra junto al cerco
+        arr *= (1 - 0.25 * cerco)[..., None]
         oscuro = np.clip((d - 1.3) / 0.95, 0, 1) ** 0.8       # afuera se apaga: no hay nada más
         arr *= (1 - 0.86 * oscuro)[..., None]
         sol = pygame.Surface((W, H))
@@ -714,7 +777,7 @@ class Arena:
         p = cam.project(x, y, z)
         if not p:
             return
-        pulso = max(0.0, math.sin(self.play.time * 9 + n * 1.3)) ** 3
+        pulso = max(0.0, math.sin(self.play.anim * 9 + n * 1.3)) ** 3
         r = 10.5 * p[2] * (1 + 0.14 * pulso)
         c = (int(p[0]), int(p[1]))
         pygame.draw.circle(surf, (78, 78, 88), c, int(r))
@@ -762,17 +825,18 @@ class Arena:
 
     def _persona(self, surf, cam, g):
         sp = self.play.sprites
-        t = self.play.time + g.off
+        t = self.play.anim + g.off
         draw_shadow(surf, cam, g.x, g.y, 10)
         if g.monstruo:
             img = sp.monster[vista(cam, g.x, g.y, g.mira)][int(t * 3) % 2]
             z, alto = abs(math.sin(t * 5)) * 5, 50
         else:
-            salta = self.animo > 0 or self.victoria
-            cuadro = (1, 0, 2, 0)[int(t * 8) % 4] if salta else 0
-            img = sp.students[g.variant][vista(cam, g.x, g.y, g.mira)][cuadro]
-            z = abs(math.sin(t * 7)) * 13 if salta else abs(math.sin(t * 2)) * 1.5
-            alto = g.height
+            v = vista(cam, g.x, g.y, g.mira)
+            img, alto, z = sp.students[g.variant][v][0], g.height, abs(math.sin(t * 2)) * 1.5
+            if self.animo > 0 or self.victoria:                  # saltan con los brazos arriba, cada uno a su ritmo
+                f, z = salto(t * (0.9 + 0.2 * g.u), 13)
+                img, alto = sp.festejo(nombre_hoja(g), v, img, alto, f)
+            img, alto = con_lanza(sp, g, v, img, alto, self.play.anim)
         r = blit_billboard(surf, cam, self._tenue(img), g.x, g.y, z, alto)
         if r and g.poof > 0:                     # se deshace el monstruo: estalla en audios
             k = 1 - g.poof / 0.6
@@ -784,7 +848,7 @@ class Arena:
 
     def draw_oscuro(self, surf):
         """Cada reflector que cae oscurece la arena; en la fase final late una luz roja de emergencia."""
-        rojo = self.rojo * (0.55 + 0.45 * math.sin(self.play.time * 4))
+        rojo = self.rojo * (0.55 + 0.45 * math.sin(self.play.anim * 4))
         alfa = int(255 * (1 - self.luz) + 46 * rojo)
         if alfa < 3:
             return
@@ -799,27 +863,29 @@ class Arena:
                 k = 1 - p["t"] / 0.8
                 col = (255, int(200 + 55 * k), int(80 * k))
                 pygame.draw.line(surf, col, a[:2], (a[0] - p["vx"] * 0.02, a[1] + p["vz"] * 0.02), 2)
-        for p in self.esquirlas:
+        for p in self.esquirlas:                   # piedritas que saltan al chocar
             a = cam.project(p["x"], p["y"], p["z"])
             if a:
-                r = 5 * a[2]
-                g = p["giro"] + p["t"] * 9
-                pts = [(a[0] + math.cos(g + j * 2.1) * r, a[1] + math.sin(g + j * 2.1) * r) for j in range(3)]
-                pygame.draw.polygon(surf, (150, 255, 210), pts)
-        for c in self.cascotes:                    # el pedazo de realidad que cae
+                r = max(1, int(3.2 * a[2]))
+                pygame.draw.ellipse(surf, (110, 100, 92), (a[0] - r, a[1] - r * 0.8, 2 * r, int(1.6 * r) + 1))
+                pygame.draw.ellipse(surf, (206, 196, 180), (a[0] - r * 0.7, a[1] - r * 0.8, r, max(1, r * 0.7)))
+        for c in self.cascotes:                    # un pedazo del Rectorado que se viene abajo
             k = (c["t"] - (AVISO - 0.38)) / 0.38
             if k < 0:
                 continue
+            for j, atras in enumerate((0.18, 0.1)):              # estela de polvo
+                b = cam.project(c["x"], c["y"], 560 * (1 - max(0.0, k - atras)) ** 2 + 30)
+                if b:
+                    rr = max(2, int((14 - j * 4) * b[2]))
+                    capa = pygame.Surface((2 * rr, 2 * rr), pygame.SRCALPHA)
+                    pygame.draw.circle(capa, (214, 206, 190, 60 - j * 25), (rr, rr), rr)
+                    surf.blit(capa, (b[0] - rr, b[1] - rr))
             a = cam.project(c["x"], c["y"], 560 * (1 - k) ** 2 + 10)
             if not a:
                 continue
-            r = 26 * a[2] * c["tam"]
-            g = c["giro"] + k * 3
-            pts = [(a[0] + math.cos(g + j * 2.2) * r * (1.0, 0.55, 0.8)[j], a[1] + math.sin(g + j * 2.2) * r * (1.0, 0.55, 0.8)[j])
-                   for j in range(3)]
-            pygame.draw.line(surf, (120, 255, 200), (a[0], a[1] - 70 * a[2]), (a[0], a[1]), 2)
-            pygame.draw.polygon(surf, (24, 40, 46), pts)
-            pygame.draw.polygon(surf, (120, 255, 200), pts, 2)
+            img = _cascote(int(c["giro"] * 10) % 4, int((c["giro"] + k * 3) * 12 / math.tau) % 12,
+                           max(8, int(54 * a[2] * c["tam"])))
+            surf.blit(img, img.get_rect(center=(int(a[0]), int(a[1]))))
         for h in self.humo:
             a = cam.project(h["x"], h["y"], h["z"])
             if a:

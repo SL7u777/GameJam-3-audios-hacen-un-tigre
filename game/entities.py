@@ -2,9 +2,12 @@
 import math
 import random
 
+import pygame
+
 from . import settings as S
 from . import content as C
 from .world import ROUTE, BUS_STOP_POINTS, nearest_route_index, point_on_route, route_length
+from .sprites import PATADA
 
 NEUTRAL, BELIEVER, CURED = "neutral", "believer", "cured"
 
@@ -43,7 +46,8 @@ class Entity:
 
     @property
     def paso(self):
-        return (1, 0, 2, 0)[int(self.anim_t * 8) % 4] if self.andando else 0
+        """0 quieto; 1..8 el cuadro del ciclo de caminar (las hojas de 3 cuadros lo traducen solas)."""
+        return 1 + int(self.anim_t * 16) % 8 if self.andando else 0
 
 
 # ----------------------------------------------------------------------------
@@ -65,7 +69,6 @@ class Player(Entity):
         self.sources = set()
         self.wave_charges = 0
         self.riding = None
-        self.vaquita_blessing = False
         self.lento = 1.0
         self.dorado = self.dorado_max = 0.0   # Hey Fit dorado activo (segundos): tiro rápido
         self.perdida = 0             # vida máxima sacrificada (se ve gris en la barra)
@@ -74,13 +77,15 @@ class Player(Entity):
         self.caido, self.pj, self.nombre = 0.0, "chais", "CHAIS"     # cooperativo: rendido hasta que lo despierten
         self.capi = self.capi_barra = self.capi_cd = 0.0             # SUSTI: modo capibara de Crackpi
         self.capi_trans = self.capi_salto = self.capi_aplasta = 0.0
-        self.racha = 0.0                                             # SUSTI: TODO O NADA de Darcy
         self.esquive_dir, self.estela, self.esquive_listo = (0.0, 1.0), [], 0.0
         self.pose, self.alfa = None, 255     # cinemáticas: salto/giro/estirón y transparencia
         self.bebe = None                     # avance (0..1) mientras toma un Hey Fit
+        self.patada = None                   # Edy: tiempo desde que le pegó al balón
 
     def update(self, dt, move, world):
         self.tick_speech(dt)
+        if self.patada is not None:
+            self.patada = self.patada + dt if self.patada + dt < PATADA else None
         self.shoot_cd = max(0.0, self.shoot_cd - dt)
         self.hurt_t = max(0.0, self.hurt_t - dt)
         self.boost_t = max(0.0, self.boost_t - dt)
@@ -245,6 +250,15 @@ class Student(Entity):
 
 
 # ----------------------------------------------------------------------------
+GALOPE = 7.0                     # cuadros por segundo del galope de la embestida
+
+
+def galope(t):
+    """(avance dentro del cuadro, ¿va por el aire?): el cuadro estirado es el salto, el recogido el apoyo."""
+    p = t * GALOPE
+    return p % 1.0, int(p) % 2 == 0
+
+
 class Monster(Entity):
     """Grupo de creyentes fusionados. Camina hacia el Rectorado."""
 
@@ -284,6 +298,14 @@ class Monster(Entity):
         self.mordida_cd, self.muerde = 0.0, 0.0
         self.piso, self.rendido = None, False          # batalla final: no baja de piso, queda de rodillas
         self.escala, self.furia, self.viral_final = 1.0, False, False
+        self.dolor = self.respingo = self.blanco = 0.0     # Tigre: cara de dolor, sacudón y cuadro blanco al golpe
+        self.golpe_dir, self._ux, self._uy = None, x, y
+        self.garra = False                   # decisiones del final: alza la garra antes del zarpazo
+        self.espera = 0.0                    # quieto un momento (al empezar o al aterrizar) sin verse mareado
+        self.alza = False                    # decisiones del final: se alza antes de tirarse encima
+        self.suave = None                    # forma (ancho, alto, elevación) suavizada para dibujar
+        self.brillo, self.tinte_brillo = 0.0, (255, 220, 120)     # resplandor parejo (0..1) en las cinemáticas
+        self.manotazo = 0.0                  # final verdadero: se saca a alguien de encima de un zarpazo
         self.mini = False        # batalla final: minitigre (todo el arsenal, menos vida y daño)
 
     HOJAS = {"tigre": "tiger", "captura": "captura", "voz": "nota_voz"}
@@ -360,8 +382,8 @@ class Monster(Entity):
     @property
     def forma(self):
         """(ancho, alto, elevación) del sprite: se agacha antes de saltar, se estira en el aire y amortigua al caer."""
-        if self.rendido:
-            return 1.12, 0.72, 0.0
+        if self.rendido:                     # la hoja ya lo muestra sentado
+            return 1.02, 0.97, 0.0
         a = self.ataque
         if a:
             return self._forma_ataque(a)
@@ -369,9 +391,9 @@ class Monster(Entity):
         if s is None:
             k = max(0.0, (self.salto_cd - (S.TIGRE_SALTO_CD - 0.18)) / 0.18)
             return 1 + 0.06 * k, 1 - 0.08 * k, 0.0
-        if s["fase"] == "aviso":
+        if s["fase"] == "aviso":                     # se alza, más grande, antes de saltar
             k = math.sin(min(1.0, s["t"] / S.TIGRE_SALTO_AVISO) * math.pi / 2)
-            return 1 + 0.08 * k, 1 - 0.12 * k, 0.0
+            return 1 + 0.05 * k, 1 + 0.1 * k, 4 * k
         p = min(1.0, s["t"] / S.TIGRE_SALTO_DUR)
         e, c = math.sin(math.pi * p), max(0.0, 1 - p * 5)
         return 1 + 0.08 * c - 0.05 * e * (1 - c), 1 - 0.12 * c + 0.06 * e * (1 - c), 16 * e
@@ -385,11 +407,17 @@ class Monster(Entity):
             k = max(0.0, 1 - t / 0.3)
             return 1 + 0.14 * k, 1 - 0.08 * k, 0.0
         if a["tipo"] == "embestida":
-            if f == "aviso":
-                return 1.08 + 0.03 * math.sin(t * 60), 0.9, 0.0
-            if f == "carga":
-                return 1.14, 0.9, 5 * abs(math.sin(t * 14))
-            return 1.0, 1.0, 0.0
+            if f == "aviso":                         # se agacha de a poco, tenso, tomando impulso
+                k = min(1.0, t / S.EMBESTIDA_AVISO)
+                k = k * k * (3 - 2 * k)
+                return 1 + 0.1 * k, 1 - 0.15 * k, 0.0
+            if f == "carga":                         # galope: en el cuadro estirado va por el aire
+                u, aire = galope(t)
+                if aire:
+                    return 1.05, 0.96, 12 * math.sin(math.pi * u)
+                return 1.1 - 0.06 * math.sin(math.pi * u), 0.9 + 0.06 * math.sin(math.pi * u), 0.0
+            k = max(0.0, 1 - t / 0.4)                # frena derrapando
+            return 1 + 0.12 * k, 1 - 0.1 * k, 0.0
         if f == "aviso":
             k = min(1.0, t / S.RUGIDO_AVISO)
             return 1 - 0.05 * k, 1 + 0.16 * k, 6 * k
@@ -559,10 +587,25 @@ class Monster(Entity):
             self.max_hp += S.MONSTER_HP_PER_MEMBER
             self.hp += S.MONSTER_HP_PER_MEMBER
 
+    @property
+    def frame(self):
+        if self.tiger:
+            return int(self.anim_t * 10) % 4 if self.andando else 0
+        return int(self.anim_t * 6) % 2
+
+    def reaccion(self, dt):
+        self.dolor = max(0.0, self.dolor - dt)
+        self.respingo = max(0.0, self.respingo - dt)
+        self.blanco = max(0.0, self.blanco - dt)
+
     def hit(self, dmg, stun=0.0):
         self.hp -= dmg
         self.flash = 0.15
         self.stun = max(self.stun, stun)
+        if self.tiger and dmg > 0:
+            self.respingo = max(self.respingo, 0.2)
+            if dmg >= 60 or stun >= 1.0:
+                self.dolor = max(self.dolor, 0.45)
         if self.piso is not None and self.hp <= self.piso:
             self.hp, self.rendido = self.piso, True
             return
@@ -575,12 +618,27 @@ class Monster(Entity):
         self.tick_speech(dt)
         self.flash = max(0.0, self.flash - dt)
         self.anim_t += dt * 0.7
+        if self.tiger:
+            if math.hypot(self.x - self._ux, self.y - self._uy) > 0.4:      # camina; si se traba un instante, no
+                self.andando, self._quieto = True, 0.0                     # alterna cuadros (se veía parpadear)
+            else:
+                self._quieto = getattr(self, "_quieto", 0.0) + dt
+                self.andando = self.andando and self._quieto < 0.15
+            self._ux, self._uy = self.x, self.y
+            self.reaccion(dt)
+            a = self.suave or self.forma                                   # la forma cambia suave, sin saltos
+            f, k = self.forma, min(1.0, dt * 14)
+            self.suave = (a[0] + (f[0] - a[0]) * k, a[1] + (f[1] - a[1]) * k, f[2])
         self.taunt_t -= dt
         if self.taunt_t <= 0 and not self.mediano:
             self.taunt_t = random.uniform(2.0, 4.0)
             lines = {"tigre": C.TIGER_TAUNTS, "captura": C.CAPTURA_TAUNTS,
                      "voz": C.VOZ_TAUNTS}.get(self.tipo, C.MONSTER_TAUNTS)
             self.say(random.choice(lines), "tigre" if self.tiger else "monstruo", 1.8)
+        if self.espera > 0:
+            self.espera -= dt
+            self.salto = self.ataque = None
+            return
         if self.stun > 0:
             self.stun -= dt
             self.salto = self.ataque = None
@@ -628,6 +686,70 @@ class Monster(Entity):
                 self.ignore_t, self.stuck_t = 4.0, 0.0
         else:
             self.stuck_t = 0.0
+
+
+class Embestidora(Monster):
+    """Captura de pantalla: parpadea, marca su carril y se lanza. Si no te alcanza, queda aturdida."""
+
+    def __init__(self, x, y, members):
+        super().__init__(x, y, members, tipo="captura")
+        self.embiste_t = random.uniform(1.5, 3.0)
+
+    @property
+    def parpadeo(self):
+        return bool(self.ataque and self.ataque["fase"] == "aviso")
+
+    def update(self, dt, world, player):
+        a = self.ataque
+        if not a:
+            if self.stun <= 0 and self.espera <= 0 and not self.reunion and player.hp > 0:
+                self.embiste_t -= dt
+                dx, dy = player.x - self.x, player.y - self.y
+                d = math.hypot(dx, dy) or 1
+                if self.embiste_t <= 0 and 110 < d < 330 and not player.riding:
+                    self.ataque = {"tipo": "embiste", "fase": "aviso", "t": 0.0, "u": (dx / d, dy / d)}
+                    return
+            super().update(dt, world, player)
+            return
+        self.tick_speech(dt)
+        self.flash = max(0.0, self.flash - dt)
+        self.anim_t += dt * 2
+        a["t"] += dt
+        if a["fase"] == "aviso":
+            if a["t"] < S.EMBISTE_AVISO * 0.6:
+                dx, dy = player.x - self.x, player.y - self.y
+                d = math.hypot(dx, dy) or 1
+                a["u"] = (dx / d, dy / d)
+            self._girar(*a["u"], min(1.0, dt * 10))
+            if a["t"] >= S.EMBISTE_AVISO:
+                a["fase"], a["t"] = "corre", 0.0
+            return
+        ux, uy = a["u"]
+        paso = S.EMBISTE_VEL * dt
+        nx, ny = world.move(self.x, self.y, ux * paso, uy * paso, 10)
+        choco = math.hypot(nx - self.x, ny - self.y) < paso * 0.5
+        self.x, self.y, self.andando = nx, ny, True
+        if not a.get("pego") and math.hypot(player.x - self.x, player.y - self.y) < self.radius + player.radius + 4:
+            a["pego"] = True
+            self.golpes.append(("embiste", a["u"]))
+        if choco or a["t"] >= S.EMBISTE_DUR:
+            self.ataque, self.embiste_t = None, S.EMBISTE_CD
+            if not a.get("pego"):
+                self.stun = S.EMBISTE_ATURDE * (1.4 if choco else 1.0)
+
+    def dibujar_aviso(self, play, surf):
+        a = self.ataque
+        if a["fase"] != "aviso":
+            return
+        ux, uy = a["u"]
+        px, py = -uy * self.radius, ux * self.radius
+        largo = S.EMBISTE_VEL * S.EMBISTE_DUR
+        x1, y1 = self.x + ux * largo, self.y + uy * largo
+        sp = play.cam.poly([(self.x + px, self.y + py, 1), (x1 + px, y1 + py, 1),
+                            (x1 - px, y1 - py, 1), (self.x - px, self.y - py, 1)])
+        if len(sp) > 2:
+            col = (255, 60, 40) if int(a["t"] * 12) % 2 else (255, 170, 60)
+            pygame.draw.polygon(surf, col, sp, 3)
 
 
 # ----------------------------------------------------------------------------
@@ -740,7 +862,6 @@ class Burrita(Entity):
         self.dir = 1
         self.stop_i = 0
         self.wait = S.BUS_STOP_TIME
-        self.honk_t = 0.0
 
     @property
     def stopped(self):

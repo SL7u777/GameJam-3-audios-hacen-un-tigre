@@ -9,6 +9,7 @@ Las medidas no son exactas: es un mapa de videojuego, no un plano.
 """
 import colorsys
 import math
+import os
 import random
 from dataclasses import dataclass, field
 
@@ -18,6 +19,7 @@ from . import settings as S
 from . import vida
 from .cerro import Cerro
 from .ciudad import Ciudad
+from .ui import Fonts
 from .engine3d import LADO, blit_billboard, draw_box, draw_poly, draw_tank, shade, wall_quad, windows_south
 from .sprites import vista
 from .textures import TANQUE, Suelo, texturas_edificios, texturas_lados
@@ -30,6 +32,8 @@ GOAL = (1300, 3500)          # entrada del Rectorado
 GOAL_RADIUS = 115
 START = (400, 450)            # puerta del Pabellón R (Facultad de Ciencias)
 
+_FUENTES = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets", "fuentes")
+LETRERO = Fonts(os.path.join(_FUENTES, "Silkscreen-Bold.ttf"), os.path.join(_FUENTES, "Silkscreen-Regular.ttf"), (0.62, 0.72))
 POI = {
     "lapida_vaquita": (505, 330),
     "manchas": (610, 1255),
@@ -42,7 +46,7 @@ POI = {
 
 HEYFIT_SPOTS = [(760, 700), (520, 1330), (1010, 1760), (690, 2210), (1210, 2820),
                 (900, 3120), (400, 2050), (1140, 1050)]
-PLANCHA_SPOTS = [(440, 500), (760, 1600), (1160, 1910), (600, 2920), (1040, 3380), (300, 1320)]
+PLANCHA_SPOTS = [(440, 500), (760, 1600), (1160, 1910), (600, 2920), (1120, 3452), (300, 1320)]
 
 BUS_STOPS = {0: "Paradero Ciencias", 1: "Paradero Estadio", 2: "Paradero Biblioteca",
              3: "Paradero Rectorado"}
@@ -143,7 +147,7 @@ HILLS = [(1560, -200, 1950, 900, 300), (1540, 850, 1950, 2000, 360),
 # alto en el mundo, radio y altura de la sombra, ¿crece en primera persona?
 DECO = {"arbol_0": (70, 22, 45, True), "arbol_1": (70, 20, 45, True), "arbol_2": (74, 27, 45, True),
         "arbol_3": (76, 23, 50, True), "palmera": (85, 18, 80, True), "arbusto": (20, 11, 8, False),
-        "flores": (19, 11, 8, False)}
+        "flores": (19, 11, 8, False), "roca": (16, 9, 6, False)}
 DECO.update({f"parque_{t}_{i}": (40, 12, 4, False) for t in ("laptop", "libro") for i in range(3)})
 COLA_COMEDOR = (300, 2380, 730, 2600)      # sin árboles: ahí se forma la cola y caminan los de la cola
 
@@ -277,7 +281,12 @@ class World:
         self.lados = texturas_lados(self.buildings, self.tex)
         self.cerro = Cerro()
         self.ciudad = Ciudad()
+        self.noche, self.luces = False, []
+        self._viento = {}          # de noche (SUSTI) cada luz que se dibuja se anota aquí
         self.postes = self._postes()
+        self.mobiliario = self._mobiliario()
+        self.deco += self._deco_cerro()
+        self.deco += [(68, y, "arbusto") for y in range(-680, 3660, 95)]          # berma de la Túpac
         self._suelo = None
         self.flujo = None            # mapa de caminos hacia Chais (lo actualiza la partida)
         self.t, self.copiando, self._sprites = 0.0, 0.0, None
@@ -349,6 +358,7 @@ class World:
                 cajas += [(x - r, y - r, x + r, y + r, b.h + z0, b.h + z0 + hh) for x, y, r, z0, hh in az["tanques"]]
         cajas += self.ciudad.sombras()
         cajas += [(x - 1.5, y - 1.5, x + 1.5, y + 1.5, 0, 92) for x, y, _, _ in self.postes]
+        cajas += [(x - w, y - d, x + w, y + d, 0, h) for _, x, y, w, d, h in self.mobiliario]
         copas = [(x, y, DECO[n][1], DECO[n][2]) for x, y, n in self.deco]
         return cajas, copas
 
@@ -383,6 +393,9 @@ class World:
         fx, fy = focus
         R = S.VIEW_RADIUS
         self._sprites = sprites
+        self.luces = []
+        for zona in (self.cerro, self.ciudad):
+            zona.noche, zona.luces = self.noche, self.luces
         out.append((None, -1e12, self.cerro.draw))
         self.ciudad.collect(cam, focus, out)
         for b in self.buildings:
@@ -393,11 +406,14 @@ class World:
             px, py = (min(max(cam.x, b.x0), b.x1), min(max(cam.y, b.y0), b.y1)) if cam.fp else (b.x0, b.y1)
             out.append((px, py, (b.x0, b.y0, b.x1, b.y1), lambda s, c, b=b: self.draw_building(s, c, b)))
         jx, jy = self.jugador or focus
+        delante = cam.delante
         for (x, y, nombre) in self.deco:
-            if abs(x - fx) < R and -R < y - fy < R * 0.8:
+            if abs(x - fx) < R and -R < y - fy < R * 0.8 and delante(x, y):
                 h, _, _, crece = DECO[nombre]
                 tapa = not cam.fp and crece and 0 < y - jy < 100 and abs(x - jx) < 48
                 img = self._translucido(sprites.deco[nombre]) if tapa else sprites.deco[nombre]
+                if crece and not tapa:
+                    img = self._mecido(nombre, img, x)
                 if nombre.startswith("parque_"):            # los que estudian en el parque respiran
                     out.append((x, y, lambda s, c, x=x, y=y, img=img, h=h:
                                 self._billboard(s, c, img, x, y, vida.respira(h, x, y, 0.025))))
@@ -406,11 +422,100 @@ class World:
                             self._billboard(s, c, img, x, y, h * (c.zk if k else 1))))
         for poste in self.postes:
             x, y = poste[0], poste[1]
-            if abs(x - fx) < R and -R < y - fy < R * 0.8:
+            if abs(x - fx) < R and -R < y - fy < R * 0.8 and delante(x, y):
                 out.append((x, y, lambda s, c, poste=poste: self._draw_poste(s, c, poste)))
+        for m in self.mobiliario:
+            if abs(m[1] - fx) < R and -R < m[2] - fy < R * 0.8 and delante(m[1], m[2]):
+                out.append((m[1], m[2], lambda s, c, m=m: self._draw_mueble(s, c, m)))
         for car in self.cars:
-            if abs(car["y"] - fy) < R:
+            if abs(car["y"] - fy) < R and delante(car["x"], car["y"], 260):
                 out.append((car["x"], car["y"] + 20, lambda s, c, car=car: self._draw_car(s, c, car)))
+
+    def _deco_cerro(self):
+        """Pinos, árboles redondos y rocas sobre las terrazas, lejos de los bordes de las paredes."""
+        import numpy as np
+        rnd = random.Random(52)
+        out = []
+        for _ in range(900):
+            x, y = rnd.uniform(S.TERRAZA_X + 70, 2600), rnd.uniform(-600, 3640)
+            pts = np.array([(x, y), (x, y - 50), (x + 24, y), (x, y + 14), (x - 14, y)], np.float32)
+            t = self.cerro.terraza(pts[:, 0], pts[:, 1])
+            if t[0] == 0 or (t != t[0]).any():
+                continue
+            if any(math.hypot(x - a, y - b) < 46 for a, b, _ in out):
+                continue
+            out.append((x, y, rnd.choices(("arbol_1", "arbol_0", "roca", "arbusto"), (4, 2, 3, 2))[0]))
+            if len(out) > 220:
+                break
+        for _ in range(2500):                                   # rocas apoyadas en el borde de arriba de las paredes
+            x, y = rnd.uniform(S.TERRAZA_X + 40, 2600), rnd.uniform(-600, 3640)
+            t = self.cerro.terraza(np.array([x, x - 34, x, x + 20], np.float32), np.array([y, y, y - 30, y], np.float32))
+            if t[0] == 0 or t[1] >= t[0] or t[2] != t[0] or t[3] != t[0]:
+                continue
+            if any(math.hypot(x - a, y - b) < 30 for a, b, _ in out):
+                continue
+            out.append((x + 8, y, "roca"))
+            if len(out) > 330:
+                break
+        return out
+
+    def _mecido(self, nombre, img, x):
+        """El árbol se mece con el viento: la copa se corre y el pie queda quieto (cuadros guardados)."""
+        cuadros = self._viento.get(nombre)
+        if cuadros is None:
+            w, h = img.get_size()
+            cuadros = []
+            for k in range(S.VIENTO_CUADROS):
+                corre = math.sin(k / S.VIENTO_CUADROS * math.tau) * w * 0.035
+                s = pygame.Surface((w + 4, h), pygame.SRCALPHA)
+                for y in range(h):
+                    dx = corre * (1 - y / h) ** 1.6
+                    s.blit(img, (2 + round(dx), y), (0, y, w, 1))
+                cuadros.append(s)
+            self._viento[nombre] = cuadros
+        fase = pygame.time.get_ticks() / 1000 * S.VIENTO_VEL + x * 0.011
+        return cuadros[int(fase * S.VIENTO_CUADROS) % S.VIENTO_CUADROS]
+
+    def _mobiliario(self):
+        """Bancas, tachos y conos a los costados de las pistas (decoración: no estorban el paso)."""
+        rnd = random.Random(44)
+        out = []
+        for x0, y0, x1, y1 in ROADS:
+            vertical = y1 - y0 > x1 - x0
+            largo = (y1 - y0) if vertical else (x1 - x0)
+            for i in range(int(largo // 150)):
+                t = (i + 0.3 + rnd.random() * 0.4) * largo / int(largo // 150)
+                lado = rnd.choice((-1, 1))
+                if vertical:
+                    x, y = (x0 - 22 if lado < 0 else x1 + 22), y0 + t
+                else:
+                    x, y = x0 + t, (y0 - 22 if lado < 0 else y1 + 22)
+                cruce = any(rx0 - 50 < x < rx1 + 50 and ry0 - 50 < y < ry1 + 50
+                            for rx0, ry0, rx1, ry1 in ROADS if (rx0, ry0, rx1, ry1) != (x0, y0, x1, y1))
+                if cruce or self.blocked(x, y, 14) or not (160 < x < 1530 and 130 < y < 3670):
+                    continue
+                tipo = rnd.choices(("banca", "tacho", "cono"), (5, 4, 1))[0]
+                w, d, h = {"banca": (13, 4, 9) if not vertical else (4, 13, 9), "tacho": (4, 4, 12),
+                           "cono": (3, 3, 8)}[tipo]
+                out.append((tipo, x, y, w, d, h))
+                if tipo == "banca" and rnd.random() < 0.6:          # tacho al lado de la banca
+                    dx, dy = (0, 20) if vertical else (20, 0)
+                    out.append(("tacho", x + dx, y + dy, 4, 4, 12))
+        return out
+
+    @staticmethod
+    def _draw_mueble(surf, cam, m):
+        tipo, x, y, w, d, h = m
+        if tipo == "banca":                                       # asiento y respaldar (pocas caras: no pesa)
+            draw_box(surf, cam, x - w, y - d, x + w, y + d, 6, (168, 108, 62), outline=False)
+            if w > d:
+                draw_box(surf, cam, x - w, y - d, x + w, y - d + 1.5, 6, (140, 88, 50), z0=6, outline=False)
+            else:
+                draw_box(surf, cam, x + w - 1.5, y - d, x + w, y + d, 6, (140, 88, 50), z0=6, outline=False)
+        elif tipo == "tacho":
+            draw_box(surf, cam, x - w, y - d, x + w, y + d, h, (46, 120, 70))
+        else:
+            draw_box(surf, cam, x - w * 0.7, y - d * 0.7, x + w * 0.7, y + d * 0.7, h, (246, 132, 52), outline=False)
 
     def _postes(self):
         """Postes de alumbrado cada ~260 a un costado de cada pista, lejos de los cruces."""
@@ -429,8 +534,7 @@ class World:
                 out.append((x, y, dx, dy))
         return out
 
-    @staticmethod
-    def _draw_poste(surf, cam, poste):
+    def _draw_poste(self, surf, cam, poste):
         x, y, dx, dy = poste
         gris = (156, 156, 152)
         draw_box(surf, cam, x - 1.5, y - 1.5, x + 1.5, y + 1.5, 92, gris, outline=False)
@@ -439,6 +543,11 @@ class World:
                  outline=False)
         draw_box(surf, cam, ax - 4, ay - 2.5, ax + 4, ay + 2.5, 3, (70, 72, 76), z0=86, outline=False)
         a = cam.project(ax, ay, 86)
+        if a and self.noche:
+            self.luces.append((a[0], a[1], 26 * a[2] + 6, (255, 214, 140)))
+            piso = cam.project(ax, ay, 0)
+            if piso:
+                self.luces.append((piso[0], piso[1], 70 * piso[2], None))
         if a and not cam.fp:
             return
         if a:
@@ -678,20 +787,26 @@ class World:
             draw_tank(surf, cam, x, y, h + z0, r, hh, TANQUE)
 
     def _sign(self, surf, cam, x, y, z, text, bg, fg, scale=1.0):
-        """Letrero plano con texto, pegado a una fachada sur."""
+        """Letrero plano con texto (tipografía de títulos del juego), pegado a una fachada sur."""
         p = cam.project(x, y, z)
         if not p:
             return
         sx, sy, k = p
-        img = self.text(text, 28, fg)
-        w = max(4, int(img.get_width() * 0.42 * k * scale))
-        h = max(3, int(img.get_height() * 0.42 * k * scale))
-        if w > 600:
+        clave = ("letrero", text, bg, fg, round(k * scale, 2))
+        img = self._text_cache.get(clave)
+        if img is None:
+            letra = LETRERO.get(int(30 * k * scale * 0.42) + 6, True).render(text, True, fg)
+            borde = tuple(int(c * 0.6) for c in bg)
+            img = pygame.Surface((letra.get_width() + 14, letra.get_height() + 4), pygame.SRCALPHA)
+            pygame.draw.rect(img, borde, img.get_rect(), border_radius=3)
+            pygame.draw.rect(img, bg, img.get_rect().inflate(-4, -4), border_radius=2)
+            sombra = LETRERO.get(int(30 * k * scale * 0.42) + 6, True).render(text, True, borde)
+            img.blit(sombra, (8, 3))
+            img.blit(letra, (7, 2))
+            self._text_cache[clave] = img
+        if img.get_width() > 600:
             return
-        img = pygame.transform.smoothscale(img, (w, h))
-        r = img.get_rect(center=(sx, sy))
-        pygame.draw.rect(surf, bg, r.inflate(8 * k, 4 * k))
-        surf.blit(img, r)
+        surf.blit(img, img.get_rect(center=(sx, sy)))
 
     def _draw_ciencias(self, surf, cam, b):
         """Pabellón R: concreto gris, bloque de ladrillo y pórtico con la R."""
@@ -730,13 +845,6 @@ class World:
         red = (190, 40, 40)
         cream = (238, 228, 205)
 
-        def stripes(s, c, a, bx, y, top, n):
-            w = (bx - a) / n
-            for i in range(n):
-                if i % 2 == 0:
-                    draw_poly(s, c, wall_quad(a + i * w, y + 0.5, a + (i + 1) * w, y + 0.5, 4, top - 6), red)
-            draw_poly(s, c, wall_quad(a, y + 0.6, bx, y + 0.6, top - 6, top), red)
-
         tex, tex_top = self.tex.get(id(b), (None, None))
         lados = self.lados.get(id(b))
         draw_box(surf, cam, x0, y0, x1, y1, h, cream, top=(225, 215, 195), tex=tex, lados=lados, tex_top=tex_top,
@@ -750,16 +858,21 @@ class World:
                      [draw_poly(s, c, wall_quad(cx0 + 46 + i * 14, y1 + 26, cx0 + 52 + i * 14, y1 + 26, 10, h),
                                 (205, 195, 175)) for i in range(5)],
                      draw_poly(s, c, wall_quad(cx0 + 62, y1 + 26.2, cx1 - 62, y1 + 26.2, 0, 38), (60, 40, 35)),
-                     self._sign(s, c, (cx0 + cx1) / 2, y1 + 26, h + 28, "UNIVERSIDAD NACIONAL DE INGENIERÍA",
-                                cream, (120, 30, 30), 0.45)))
-        # escalinata
-        draw_box(surf, cam, cx0 + 20, y1 + 25, cx1 - 20, y1 + 55, 8, (110, 110, 115))
-        # astas y bandera del Perú
-        for fxp in ((cx0 + cx1) / 2 - 30, (cx0 + cx1) / 2 + 30):
-            draw_box(surf, cam, fxp - 1.5, y1 + 85, fxp + 1.5, y1 + 88, 150, (200, 200, 205), outline=False)
-        fxp = (cx0 + cx1) / 2 - 30
-        for i, col in enumerate(((210, 30, 40), (250, 250, 250), (210, 30, 40))):
-            draw_poly(surf, cam, wall_quad(fxp + 2 + i * 12, y1 + 86, fxp + 14 + i * 12, y1 + 86, 118, 148), col)
+                     None if getattr(self, "sin_letrero", False) else
+                     self._sign(s, c, (cx0 + cx1) / 2, y1 + 26, h + 27, "RECTORADO UNI", (178, 30, 34),
+                                (255, 248, 236), 1.0)))
+        # ventanas altas y oscuras en lo rojo de la torre, a cada lado del pórtico crema
+        for xa in (cx0 + 10, cx0 + 24, cx1 - 34, cx1 - 20):
+            for za in (16, 56, 96):
+                draw_poly(surf, cam, wall_quad(xa, y1 + 25.8, xa + 9, y1 + 25.8, za, za + 26), (40, 46, 58))
+                draw_poly(surf, cam, wall_quad(xa + 4, y1 + 26, xa + 5, y1 + 26, za, za + 26), (196, 190, 180))
+        # escalinata de tres gradas
+        for k, (a, b) in enumerate(((10, 70), (20, 58), (30, 46))):
+            draw_box(surf, cam, cx0 + a, y1 + 25, cx1 - a, y1 + b, 3 + k * 3, (118, 118, 124) if k % 2 else (132, 132, 138))
+        # faroles a los costados de la plaza
+        for lx in (x0 + 140, x1 - 140):
+            draw_box(surf, cam, lx - 1.5, y1 + 58, lx + 1.5, y1 + 61, 110, (70, 72, 80), outline=False)
+            draw_box(surf, cam, lx - 5, y1 + 56, lx + 5, y1 + 63, 4, (236, 230, 200), z0=108, outline=False)
 
     def draw_zone_labels(self, surf, cam, focus):
         if cam.fp:
@@ -786,9 +899,16 @@ class World:
             p = cam.project(bx, b.y1, b.h + 55)
             if not p or not cam.on_screen(p[0], p[1], 0):
                 continue
-            img = self.text(b.name, 16, (255, 255, 255))
-            r = img.get_rect(center=(p[0], p[1]))
-            bg = pygame.Surface(r.inflate(12, 6).size, pygame.SRCALPHA)
-            bg.fill((40, 20, 25, 170))
-            surf.blit(bg, r.inflate(12, 6))
-            surf.blit(img, r)
+            if b.style in ("rectorado", "bodega"):        # ya llevan su letrero (torre, toldo)
+                continue
+            clave = ("placa", b.name)
+            img = self._text_cache.get(clave)
+            if img is None:
+                letra = LETRERO.get(17, True).render(b.name, True, (255, 244, 220))
+                img = pygame.Surface((letra.get_width() + 18, letra.get_height() + 6), pygame.SRCALPHA)
+                pygame.draw.rect(img, (24, 10, 14, 120), img.get_rect().move(0, 2), border_radius=7)
+                pygame.draw.rect(img, (120, 26, 40, 235), img.get_rect().inflate(0, -2), border_radius=7)
+                pygame.draw.rect(img, (232, 186, 84), img.get_rect().inflate(0, -2), 2, border_radius=7)
+                img.blit(letra, (9, 2))
+                self._text_cache[clave] = img
+            surf.blit(img, img.get_rect(center=(p[0], p[1])))

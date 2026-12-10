@@ -207,86 +207,22 @@ def nota_voz(v, f):
     return lz
 
 
-# ---------------------------------------------------------------- tigre
-def ojo_tigre(lz, cx, cy, lado):
-    m = G.elipse(cx, cy, 3.4, 3)
-    lz.rgb[m] = PAL["cuerpo"]
-    lz.a |= m
-    lz.rgb[m & G.vecinos(~m)] = G.OUT
-    for y in range(int(cy - 2), int(cy + 3)):
-        lz.px(cx, y, G.OUT)
-    lz.px(cx - 1, cy - 1, (255, 255, 255))
-    for x in range(int(cx - 4), int(cx + 4)):
-        lz.px(x, cy - 3 + lado * (x - cx) * 0.4, G.OUT)
+# ---------------------------------------------------------------- tigre (se dibuja en tools/tigre_dibujo.py)
+GESTOS_TIGRE = ("dolor", "mareado", "rendido", "furia")
 
 
-def tigre(v, f):
-    c, r, b = PAL["tigre"], PAL["raya_t"], PAL["pecho"]
-    lz = lienzo(84, 60)
-    if v == "lado":
-        pasos = (3, 0, 3, 0) if f else (0, 3, 0, 3)
-        for (x, s), k in zip(zip((52, 60, 24, 32), pasos), (0.8, 1, 0.8, 1)):
-            col = tuple(int(t * k) for t in c)
-            lz.pintar(G.caja(x - 3.4, 38, x + 3.4, 57 - s, 2), col, ("cil", x - 1, 4))
-            lz.pintar(G.caja(x - 4, 53 - s, x + 4.6, 57.5 - s, 2), b if k == 1 else G.tonos(b)[1], borde=False)
-        lz.pintar(G.poligono([(70, 32), (80, 20), (83, 8), (80, 7), (76, 19), (66, 28)]), c, ("cil", 76, 5))
-        bola(lz, G.elipse(46, 33, 27, 13), c, 40, 26, 27, 13)
-        cuerpo = lz.a.copy()
-        for x0 in range(28, 70, 8):
-            gruesa(lz, x0, 22, x0 + 4, 34, r, cuerpo)
-        lz.pintar(G.elipse(44, 41, 18, 5), b, borde=False)
-        for cx, cy in ((36, 38), (50, 39), (62, 36)):
-            lz.pintar(G.elipse(cx, cy, 4.6, 4), PAL["cuerpo"], ("esfera", cx - 1, cy - 1, 4.6, 4))
-            for wx in (-2, 0, 2):
-                raya(lz, G.trazo(cx + wx, cy - 1.5, cx + wx, cy + 1), (255, 255, 255))
-        lz.pintar(G.poligono([(10, 10), (12, 0), (18, 7)]), c, ("cil", 12, 4))
-        lz.pintar(G.poligono([(22, 8), (27, 0), (29, 10)]), c, ("cil", 26, 4))
-        bola(lz, G.elipse(18, 20, 14, 13), c, 14, 15, 14, 13)
-        lz.pintar(G.elipse(10, 25, 8, 5.5), b, ("esfera", 8, 23, 8, 5.5))
-        for x0, y0 in ((18, 8), (22, 9), (26, 12)):
-            gruesa(lz, x0, y0, x0 + 2, y0 + 5, r)
-        lz.pintar(G.elipse(4, 22, 2, 1.6), (40, 24, 24), borde=False)
-        boca(lz, 3, 14, 26, 4)
-        ojo_tigre(lz, 13, 16, 1)
-        return lz
-    if v == "espalda":
-        lz.pintar(G.poligono([(29, 12), (30, 1), (37, 8)]), c, ("cil", 31, 4))
-        lz.pintar(G.poligono([(47, 8), (54, 1), (55, 12)]), c, ("cil", 53, 4))
-        bola(lz, G.elipse(42, 15, 13, 12), c, 38, 10, 13, 12)
-        cabeza = G.elipse(42, 15, 13, 12)
-        for x0, y0, x1, y1 in ((36, 5, 37, 12), (42, 4, 42, 12), (48, 5, 47, 12)):
-            gruesa(lz, x0, y0, x1, y1, r, cabeza)
-        for x, s in zip((31, 53), (0, 3) if f else (3, 0)):
-            lz.pintar(G.caja(x - 4.6, 38, x + 4.6, 57 - s, 2), c, ("cil", x - 1, 5))
-            lz.pintar(G.caja(x - 5, 53 - s, x + 5, 57.5 - s, 2), b, borde=False)
-        bola(lz, G.elipse(42, 36, 19, 14), c, 38, 30, 19, 14)
-        cuerpo = G.elipse(42, 36, 19, 14)
-        lz.rgb[cuerpo & G.vecinos(~cuerpo) & (G.YY < 30)] = G.tonos(c)[0]
-        for x0 in (28, 35, 49, 56):
-            gruesa(lz, x0, 25, x0 + (2 if x0 < 42 else -2), 44, r, cuerpo)
-        lz.pintar(G.poligono([(40, 30), (44, 30), (47, 14), (52, 6), (55, 8), (50, 15), (46, 32)]), c,
-                  ("cil", 47, 4))
-        for x0, y0 in ((46, 18), (48, 13), (51, 9)):
-            raya(lz, G.trazo(x0, y0, x0 + 2, y0), r)
-        return lz
-    for x, s in zip((32, 52), (0, 3) if f else (3, 0)):
-        lz.pintar(G.caja(x - 4.6, 36, x + 4.6, 57 - s, 2), c, ("cil", x - 1, 5))
-        lz.pintar(G.caja(x - 5.4, 53 - s, x + 5.4, 57.5 - s, 2), b, borde=False)
-    bola(lz, G.elipse(42, 38, 20, 12), c, 38, 32, 20, 12)
-    lz.pintar(G.elipse(42, 41, 9, 8), b, borde=False)
-    lz.pintar(G.poligono([(27, 12), (28, 0), (36, 7)]), c, ("cil", 30, 4))
-    lz.pintar(G.poligono([(48, 7), (56, 0), (57, 12)]), c, ("cil", 54, 4))
-    bola(lz, G.elipse(42, 20, 16, 14), c, 38, 15, 16, 14)
-    cara = G.elipse(42, 20, 16, 14)
-    for x0, y0, x1, y1 in ((38, 7, 39, 12), (42, 6, 42, 11), (46, 7, 45, 12), (27, 18, 32, 19), (27, 22, 32, 22),
-                           (57, 18, 52, 19), (57, 22, 52, 22)):
-        gruesa(lz, x0, y0, x1, y1, r, cara)
-    lz.pintar(G.elipse(42, 27, 9, 6), b, ("esfera", 40, 25, 9, 6))
-    lz.pintar(G.elipse(42, 23.5, 2.6, 1.8), (40, 24, 24), borde=False)
-    boca(lz, 35, 49, 28, 4)
-    ojo_tigre(lz, 35, 17, 1)
-    ojo_tigre(lz, 49, 17, -1)
-    return lz
+def _girar(pts, cx, cy, a):
+    ca, sa = math.cos(a), math.sin(a)
+    return [(cx + (x - cx) * ca - (y - cy) * sa, cy + (x - cx) * sa + (y - cy) * ca) for x, y in pts]
+
+
+def _tigre():
+    import tigre_dibujo
+    return tigre_dibujo
+
+
+def tigre(v, f, gesto="normal"):
+    return _tigre().tigre(v, f, gesto)
 
 
 # ---------------------------------------------------------------- Manchas
@@ -449,102 +385,53 @@ def burrita(f):
 
 
 # ---------------------------------------------------------------- mano de Chais en primera persona
-def mano_fp():
-    """Antebrazo con la manga celeste de Chais sosteniendo el paquete de planchas."""
+MANOS = {"chais": ((146, 198, 232), (242, 204, 178), False), "crackpi": ((36, 36, 42), (120, 82, 58), True),
+         "willy": ((76, 128, 88), (216, 162, 122), False), "edy": (G.ROJO_UNI, (204, 150, 112), True),
+         "darcy": ((32, 32, 36), (200, 150, 112), True)}
+
+
+def mano_fp(manga=(146, 198, 232), piel=(242, 204, 178), corta=False, objeto="planchas"):
+    """Antebrazo de primera persona: manga larga (o la piel, si es de manga corta) y lo que lleva en la mano."""
     lz = lienzo(48, 40)
-    manga, piel = (146, 198, 232), (242, 204, 178)
-    lz.pintar(G.poligono([(30, 41), (50, 41), (50, 30), (27, 19), (18, 29)]), manga, ("cil", 30, 14))
-    lz.pintar(G.poligono([(17, 30), (27, 20), (30, 23), (20, 33)]), G.tonos(manga)[1], borde=False)
-    for x, y in G.trazo(30, 40, 42, 28):
-        lz.px(x, y, G.tonos(manga)[3])
-    for k in range(3):
-        o = 2 - k
-        lz.pintar(G.poligono([(1 + o, 7 + o), (25 + o, 1 + o), (30 + o, 15 + o), (6 + o, 21 + o)]),
-                  (250, 250, 246) if k == 2 else (214, 214, 222))
-    for i in range(4):
-        raya(lz, G.trazo(8 + i * 0.6, 10 + i * 2.6, 24 + i * 0.6, 6 + i * 2.6), (150, 150, 166))
-    lz.pintar(G.caja(4, 6, 8, 9, 0.5), G.GUINDA, borde=False)
+    if corta:                                    # manga corta: se ve el brazo y un poco de la manga en la esquina
+        lz.pintar(G.poligono([(30, 41), (50, 41), (50, 30), (27, 19), (18, 29)]), piel, ("cil", 30, 14))
+        lz.pintar(G.poligono([(40, 41), (50, 41), (50, 31)]), manga, ("cil", 46, 6))
+    else:
+        lz.pintar(G.poligono([(30, 41), (50, 41), (50, 30), (27, 19), (18, 29)]), manga, ("cil", 30, 14))
+        lz.pintar(G.poligono([(17, 30), (27, 20), (30, 23), (20, 33)]), G.tonos(manga)[1], borde=False)
+        for x, y in G.trazo(30, 40, 42, 28):
+            lz.px(x, y, G.tonos(manga)[3])
+    if objeto == "hoja":                         # una sola plancha, lista para lanzar
+        lz.pintar(G.poligono([(1, 7), (25, 1), (30, 15), (6, 21)]), (250, 250, 246))
+        for i in range(4):
+            raya(lz, G.trazo(8 + i * 0.6, 10 + i * 2.6, 24 + i * 0.6, 6 + i * 2.6), (150, 150, 166))
+        lz.pintar(G.caja(4, 6, 8, 9, 0.5), G.GUINDA, borde=False)
+    if objeto == "planchas":
+        for k in range(3):
+            o = 2 - k
+            lz.pintar(G.poligono([(1 + o, 7 + o), (25 + o, 1 + o), (30 + o, 15 + o), (6 + o, 21 + o)]),
+                      (250, 250, 246) if k == 2 else (214, 214, 222))
+        for i in range(4):
+            raya(lz, G.trazo(8 + i * 0.6, 10 + i * 2.6, 24 + i * 0.6, 6 + i * 2.6), (150, 150, 166))
+        lz.pintar(G.caja(4, 6, 8, 9, 0.5), G.GUINDA, borde=False)
+    elif objeto == "balon":
+        m = G.elipse(14, 11, 10, 10)
+        bola(lz, m, (246, 246, 242), 11, 8, 10, 10)
+        lz.rgb[m & G.vecinos(~m)] = G.OUT
+        for cx, cy, r in ((14, 11, 3.0), (14, 1.5, 2.2), (4.5, 9, 2.2), (23.5, 9, 2.2), (8, 20, 2.0), (20, 20, 2.0)):
+            lz.pintar(G.elipse(cx, cy, r, r * 0.9) & m, (34, 34, 40), borde=False)
+        for x0, y0, x1, y1 in ((14, 8, 14, 3), (11, 10, 6, 9), (17, 10, 22, 9), (12, 14, 9, 18), (16, 14, 19, 18)):
+            raya(lz, G.trazo(x0, y0, x1, y1), (120, 120, 128), m)
+    elif objeto == "cartas":
+        for i, (dx, ang) in enumerate(((-6, -0.5), (0, 0.0), (6, 0.5))):
+            pts = _girar([(6, 0), (18, 0), (18, 20), (6, 20)], 12, 20, ang)
+            pts = [(x + dx + 2, y) for x, y in pts]
+            lz.pintar(G.poligono(pts), (150, 30, 48) if i != 1 else (250, 248, 240))
+            cx, cy = sum(x for x, _ in pts) / 4, sum(y for _, y in pts) / 4
+            lz.pintar(G.elipse(cx, cy, 2.2, 3), (236, 190, 70) if i != 1 else (200, 40, 50), borde=False)
     for m, (cx, cy, rx, ry) in ((G.elipse(17, 22, 6.5, 6), (15, 19, 6.5, 6)), (G.elipse(23, 15, 3, 2.4), (22, 14, 3, 2.4))):
         bola(lz, m, piel, cx, cy, rx, ry)
         lz.rgb[m & G.vecinos(~m)] = G.tonos(piel)[0]
-    return lz
-
-
-# ---------------------------------------------------------------- árboles y palmera (decoración)
-def copa(lz, bolas, c):
-    union = np.zeros((G.H, G.W), bool)
-    for cx, cy, r in bolas:
-        union |= G.elipse(cx, cy, r, r * 0.92)
-    lz.pintar(union, c, ("esfera", 11, 7, 14, 13), borde=False)
-    t = G.tonos(c)
-    for cx, cy, r in bolas:
-        m = G.elipse(cx, cy, r, r * 0.92)
-        abajo = np.zeros_like(m)
-        abajo[:-1] = ~m[1:]
-        lz.rgb[m & abajo & union & (G.YY > cy)] = t[0]
-        lz.rgb[G.elipse(cx - r * 0.35, cy - r * 0.4, r * 0.32, r * 0.22) & union] = t[3]
-
-
-def arbol(variante):
-    """0 = copa redonda en racimos; 1 = pino de tres pisos; 2 = ficus de copa ancha; 3 = jacarandá lila."""
-    if variante == 2:
-        lz = lienzo(36, 34, 1)
-        lz.pintar(G.caja(16, 18, 20, 34, 1), (110, 80, 56), ("cil", 17, 3))
-        lz.pintar(G.caja(14, 31.5, 22, 34, 1), (110, 80, 56), ("cil", 17, 4))
-        copa(lz, ((18, 12, 10), (8, 15, 7), (28, 15, 7), (12, 7, 6.5), (24, 7, 6.5), (18, 18, 7)), (58, 138, 78))
-        return lz
-    if variante == 3:
-        lz = lienzo(30, 38, 1)
-        tronco = (104, 78, 66)
-        lz.pintar(G.caja(13, 22, 17, 38, 1), tronco, ("cil", 14, 3))
-        for x, y in G.trazo(15, 26, 8, 18):
-            lz.px(x, y, tronco)
-        copa(lz, ((15, 12, 9.5), (7, 16, 6), (23, 16, 6), (10, 7, 5.5), (20, 7, 5.5), (15, 18, 6)), (172, 132, 214))
-        for i in range(14):
-            lz.px(4 + (i * 7) % 22, 5 + (i * 5) % 15, (236, 214, 250))
-        return lz
-    lz = lienzo(28, 36, 1)
-    tronco = (122, 86, 58)
-    lz.pintar(G.caja(12, 20, 16, 36, 1), tronco, ("cil", 13, 3))
-    lz.pintar(G.caja(10.5, 33.5, 17.5, 36, 1), tronco, ("cil", 13, 4))
-    if variante:
-        for y0, y1, ancho in ((16, 30, 13), (8, 22, 10.5), (0, 14, 7.5)):
-            lz.pintar(G.poligono([(14, y0), (14 + ancho, y1), (14 - ancho, y1)]), (70, 150, 92), ("cil", 11, ancho),
-                      borde="abajo")
-        return lz
-    copa(lz, ((14, 13, 10.5), (6.5, 17, 6.2), (21.5, 17, 6.2), (9.5, 8, 6), (18.5, 8, 6), (14, 20, 6.5)), (92, 170, 84))
-    return lz
-
-
-def arbusto(flores=False):
-    lz = lienzo(24, 13, 1)
-    copa(lz, ((12, 7.5, 5.5), (6, 8.5, 4.2), (18, 8.5, 4.2), (9, 5, 3.8), (15, 5, 3.8)),
-         (76, 150, 70) if not flores else (70, 140, 66))
-    if flores:
-        for i, c in enumerate(((236, 80, 96), (250, 210, 70), (250, 250, 245), (236, 120, 190)) * 3):
-            x, y = 4 + (i * 7) % 16, 3 + (i * 3) % 8
-            lz.px(x, y, c)
-            lz.px(x + 1, y, G.tonos(c)[1])
-    return lz
-
-
-def palmera():
-    lz = lienzo(30, 42, 1)
-    tronco = (150, 112, 72)
-    for i in range(14):
-        y = 41 - i * 2.4
-        x = 15 + math.sin(i / 13 * 1.2) * 2
-        lz.pintar(G.caja(x - 1.6, y - 2.6, x + 1.6, y), tronco, ("cil", x - 0.6, 2))
-        lz.px(x - 1, y - 2.4, G.tonos(tronco)[0])
-    cx, cy = 16.6, 8
-    for ang, largo in ((-170, 13), (-130, 12), (-90, 9), (-50, 12), (-10, 13), (30, 11), (150, 11)):
-        a = math.radians(ang)
-        tx, ty = cx + math.cos(a) * largo, cy + math.sin(a) * largo * 0.55 + 5
-        mx, my = cx + math.cos(a) * largo * 0.5, cy + math.sin(a) * largo * 0.3 - 1.5
-        nx, ny = -math.sin(a) * 1.8, math.cos(a) * 1.8
-        lz.pintar(G.poligono([(cx, cy), (mx + nx, my + ny), (tx, ty), (mx - nx, my - ny)]), (82, 160, 78),
-                  ("esfera", cx - 3, cy - 4, 14, 9), borde="abajo")
-    lz.pintar(G.elipse(cx, cy + 1, 2.2, 1.8), (110, 84, 50), borde=False)
     return lz
 
 
@@ -629,24 +516,47 @@ def megafono(v, f):
     return lz
 
 
-CRIATURAS = {"audio": (audio, 2), "captura": (captura, 2), "voz": (nota_voz, 2), "tigre": (tigre, 2),
+CRIATURAS = {"audio": (audio, 2), "captura": (captura, 2), "voz": (nota_voz, 2), "tigre": (tigre, 4),
              "manchas": (manchas, 3), "capibara": (capibara, 3), "eslabon": (eslabon, 2),
              "cadena_cabeza": (lambda v, f: eslabon(v, f, True), 2), "megafono": (megafono, 2)}
 
 
-def sprite(nombre, d, f):
+def _volteado(s, d):
+    return pygame.transform.flip(s, True, False) if d == "derecha" else s
+
+
+def sprite(nombre, d, f, gesto=None):
     v = "lado" if d in ("izquierda", "derecha") else d
-    s = CRIATURAS[nombre][0](v, f).superficie()
+    s = (CRIATURAS[nombre][0](v, f, gesto) if gesto else CRIATURAS[nombre][0](v, f)).superficie()
     return pygame.transform.flip(s, True, False) if d == "derecha" else s
 
 
 def main():
     pygame.init()
     os.makedirs(SALIDA, exist_ok=True)
+    hojas = {}
     for nombre, (_, n) in CRIATURAS.items():
-        cuadros = [sprite(nombre, d, f) for d in VISTAS for f in range(n)]
+        hojas[nombre] = [sprite(nombre, d, f) for d in VISTAS for f in range(n)]
+    for g in GESTOS_TIGRE:                 # caras del Tigre: mismas vistas y cuadros, y el mismo recorte
+        hojas["tigre_" + g] = [sprite("tigre", d, f, g) for d in VISTAS for f in range(4)]
+    for g in ("mareado", "rendido", "dolor"):    # sentado de frente (aturdido o de rodillas), en toda vista
+        hojas["tigre_sentado_" + g] = [_tigre().sentado(f, g).superficie() for _ in VISTAS for f in range(2)]
+    hojas["tigre_garra"] = [_volteado(_tigre().garra("lado" if d in ("izquierda", "derecha") else d, f).superficie(), d)
+                            for d in VISTAS for f in range(2)]
+    hojas["tigre_embiste"] = [_volteado(_tigre().embiste("lado" if d in ("izquierda", "derecha") else d, f).superficie(), d)
+                              for d in VISTAS for f in range(2)]
+    hojas["tigre_ruge"] = [sprite("tigre", d, (0, 2)[f], "ruge") for d in VISTAS for f in range(2)]
+    hojas["tigre_echado"] = [(_tigre().echado_frente(f) if d == "frente" else _tigre().echado(f)).superficie()
+                             if d != "derecha" else _volteado(_tigre().echado(f).superficie(), d)
+                             for d in VISTAS for f in range(2)]
+    hojas["tigre_risa"] = [_tigre().risa(f).superficie() for _ in VISTAS for f in range(2)]
+    hojas["tigre_salta"] = [_volteado(_tigre().salta("lado" if d in ("izquierda", "derecha") else d, f).superficie(), d)
+                            for d in VISTAS for f in range(2)]
+    for nombre, cuadros in hojas.items():
+        n = len(cuadros) // 4
+        grupo = [c for k, cs in hojas.items() if k.split("_")[0] == nombre.split("_")[0] for c in cs]             if nombre.startswith("tigre") else cuadros
         a = np.zeros(cuadros[0].get_size(), bool)
-        for s in cuadros:
+        for s in grupo:
             a |= pygame.surfarray.array_alpha(s) > 0
         xs, ys = np.nonzero(a.any(1))[0], np.nonzero(a.any(0))[0]
         r = pygame.Rect(xs[0], ys[0], xs[-1] - xs[0] + 1, ys[-1] - ys[0] + 1)
@@ -655,6 +565,11 @@ def main():
             hoja.blit(s, ((i % n) * r.w, (i // n) * r.h), r)
         pygame.image.save(hoja, os.path.join(SALIDA, nombre + ".png"))
     pygame.image.save(mano_fp().superficie(), os.path.join(SALIDA, "mano_fp.png"))
+    for pj, (manga, piel, corta) in MANOS.items():        # una por personaje jugable (y lo que lleva en su poder)
+        if pj != "chais":
+            pygame.image.save(mano_fp(manga, piel, corta).superficie(), os.path.join(SALIDA, f"mano_fp_{pj}.png"))
+    pygame.image.save(mano_fp(*MANOS["edy"], "balon").superficie(), os.path.join(SALIDA, "mano_fp_edy_balon.png"))
+    pygame.image.save(mano_fp(*MANOS["darcy"], "cartas").superficie(), os.path.join(SALIDA, "mano_fp_darcy_cartas.png"))
     cuadros = [burrita(f).superficie() for f in range(3)]
     hoja = pygame.Surface((cuadros[0].get_width() * 3, cuadros[0].get_height()), pygame.SRCALPHA)
     for i, s in enumerate(cuadros):
@@ -662,10 +577,14 @@ def main():
     pygame.image.save(hoja, os.path.join(SALIDA, "burrita.png"))
     deco = os.path.join(G.RAIZ, "assets", "decoracion")
     os.makedirs(deco, exist_ok=True)
-    piezas = [(f"arbol_{v}", lambda v=v: arbol(v)) for v in range(4)]
-    piezas += [("palmera", palmera), ("arbusto", arbusto), ("flores", lambda: arbusto(True))]
-    for nombre, hacer in piezas:
-        pygame.image.save(hacer().superficie(), os.path.join(deco, nombre + ".png"))
+    import arboles_dibujo as A                               # árboles al doble de resolución, con volumen
+    piezas = [(f"arbol_{v}", lambda v=v: A.arbol(v)) for v in range(4)]
+    piezas += [("palmera", A.palmera), ("arbusto", A.arbusto), ("flores", lambda: A.arbusto(True)), ("roca", A.roca)]
+    for nombre, hacer in piezas:                        # recortada: el tronco toca el suelo, no flota
+        s = hacer().superficie()
+        pygame.image.save(s.subsurface(s.get_bounding_rect()).copy(), os.path.join(deco, nombre + ".png"))
+    import rediseno_monstruos                                # audio, viral, nota de voz y Cadena rediseñados
+    rediseno_monstruos.aplicar()
     print(f"{len(CRIATURAS)} hojas, la mano y la decoración en assets/")
 
 

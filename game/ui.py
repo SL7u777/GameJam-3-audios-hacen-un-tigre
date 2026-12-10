@@ -1,5 +1,6 @@
 """Utilidades de interfaz: fuentes, globos de diálogo, paneles y texto."""
 import math
+import re
 
 import pygame
 
@@ -9,14 +10,15 @@ from . import settings as S
 class Fonts:
     """Fuentes del sistema, o archivos propios: titulo para negrita y texto para lo demás."""
 
-    def __init__(self, titulo=None, texto=None):
+    def __init__(self, titulo=None, texto=None, escala=(1.0, 1.0)):
         self._cache = {}
         self.archivos = {True: titulo, False: texto}
+        self.escala = {True: escala[0], False: escala[1]}          # las fuentes pixel son más anchas: se achican
 
     def get(self, size, bold=False):
         key = (size, bold)
         if key not in self._cache and self.archivos[bool(bold)]:
-            self._cache[key] = pygame.font.Font(self.archivos[bool(bold)], size)
+            self._cache[key] = pygame.font.Font(self.archivos[bool(bold)], max(8, round(size * self.escala[bool(bold)])))
         if key not in self._cache:
             font = None
             try:
@@ -84,7 +86,7 @@ def bubble(surf, fonts, text, x, y, kind="normal", size=15, ocupados=None, max_s
             if not o:
                 break
             box.bottom = o.top - 3
-        if base - box.bottom > max_sube or any(box.colliderect(o) for o in ocupados):
+        if base - box.bottom > min(max_sube, box.h * 1.6) or any(box.colliderect(o) for o in ocupados):   # 1 piso, no torre
             return None                        # no hay sitio: mejor no dibujarlo que armar una torre
         punta = box.bottom + 9
         if any(o.colliderect((x - 5, box.bottom, 10, 9)) for o in ocupados):
@@ -99,6 +101,13 @@ def bubble(surf, fonts, text, x, y, kind="normal", size=15, ocupados=None, max_s
     return box
 
 
+def corazon(surf, x, y, r, color):
+    """Corazón dibujado (la fuente pixel no trae «♥»), con la punta en (x, y + r)."""
+    pygame.draw.circle(surf, color, (int(x - r * 0.5), int(y - r * 0.2)), max(1, int(r * 0.55)))
+    pygame.draw.circle(surf, color, (int(x + r * 0.5), int(y - r * 0.2)), max(1, int(r * 0.55)))
+    pygame.draw.polygon(surf, color, [(x - r * 1.02, y), (x + r * 1.02, y), (x, y + r)])
+
+
 def text(surf, fonts, txt, pos, size=18, color=(255, 255, 255), bold=False, anchor="topleft",
          shadow=True):
     font = fonts.get(size, bold)
@@ -109,6 +118,61 @@ def text(surf, fonts, txt, pos, size=18, color=(255, 255, 255), bold=False, anch
         surf.blit(sh, r.move(2, 2))
     surf.blit(img, r)
     return r
+
+
+_TECLA = re.compile(r"(\[[^\]]+\])")
+
+
+def _tecla_w(fonts, k, size):
+    return max(fonts.get(max(10, size - 4), True).size(k)[0] + 12, int(size * 1.3))
+
+
+def ancho_teclas(fonts, txt, size=18, bold=True):
+    """Ancho de un texto donde «[ESPACIO]» se dibuja como tecla."""
+    total = 0
+    for p in _TECLA.split(txt):
+        if p.startswith("[") and p.endswith("]"):
+            total += _tecla_w(fonts, p[1:-1], size) + 4
+        elif p:
+            total += fonts.get(size, bold).size(p)[0]
+    return total
+
+
+def wrap_teclas(txt, fonts, size, ancho, bold=True):
+    lineas, actual = [], ""
+    for palabra in txt.split(" "):
+        prueba = (actual + " " + palabra).strip()
+        if actual and ancho_teclas(fonts, prueba, size, bold) > ancho:
+            lineas.append(actual)
+            actual = palabra
+        else:
+            actual = prueba
+    return lineas + ([actual] if actual else [])
+
+
+def texto_teclas(surf, fonts, txt, pos, size=18, color=(255, 255, 255), bold=True, anchor="center"):
+    """Como text(), pero cada «[X]» sale como una tecla de verdad."""
+    if "[" not in txt:
+        return text(surf, fonts, txt, pos, size, color, bold, anchor)
+    w = ancho_teclas(fonts, txt, size, bold)
+    h = fonts.get(size, bold).get_height()
+    caja = pygame.Rect(0, 0, w, h)
+    setattr(caja, anchor, pos)
+    x, cy = caja.x, caja.centery
+    for p in _TECLA.split(txt):
+        if p.startswith("[") and p.endswith("]"):
+            k = p[1:-1]
+            tw, th = _tecla_w(fonts, k, size), int(size * 1.3)
+            r = pygame.Rect(x + 2, cy - th // 2, tw, th)
+            pygame.draw.rect(surf, (16, 10, 16), r.move(0, 3), border_radius=6)
+            pygame.draw.rect(surf, (250, 246, 236), r, border_radius=6)
+            pygame.draw.rect(surf, (110, 86, 96), r, 1, border_radius=6)
+            text(surf, fonts, k, r.center, max(10, size - 4), (34, 22, 30), True, "center", shadow=False)
+            x += tw + 4
+        elif p:
+            r = text(surf, fonts, p, (x, cy), size, color, bold, "midleft")
+            x = r.right
+    return caja
 
 
 def bar(surf, rect, frac, color, back=(50, 40, 45), border=(255, 255, 255)):
@@ -133,15 +197,17 @@ def cjk_font(size):
     return None
 
 
-def signo(surf, fonts, x, y, t, texto="!", color=(255, 214, 70), tinta=(70, 36, 10)):
-    """Globo que late sobre un personaje: «!» misión, «?» secreto."""
-    r = int(17 + 2 * math.sin(t * 6))
+def signo(surf, fonts, x, y, t, texto="!", color=(255, 214, 70), tinta=(70, 36, 10), escala=1.0):
+    """Globo que late sobre un personaje: «!» misión, «?» secreto. `escala` lo agranda en primera persona."""
+    e = escala
+    r = int((17 + 2 * math.sin(t * 6)) * e)
     x, y = int(x), int(y)
-    halo = pygame.Surface((2 * r + 24, 2 * r + 24), pygame.SRCALPHA)
-    pygame.draw.circle(halo, (*color, int(60 + 40 * math.sin(t * 6))), (r + 12, r + 12), r + 10)
-    surf.blit(halo, (x - r - 12, y - r - 12))
-    pygame.draw.polygon(surf, tinta, [(x - 8, y + r - 4), (x + 8, y + r - 4), (x, y + r + 12)])
-    pygame.draw.polygon(surf, color, [(x - 5, y + r - 4), (x + 5, y + r - 4), (x, y + r + 8)])
+    m = int(12 * e)
+    halo = pygame.Surface((2 * (r + m), 2 * (r + m)), pygame.SRCALPHA)
+    pygame.draw.circle(halo, (*color, int(60 + 40 * math.sin(t * 6))), (r + m, r + m), r + int(10 * e))
+    surf.blit(halo, (x - r - m, y - r - m))
+    pygame.draw.polygon(surf, tinta, [(x - 8 * e, y + r - 4 * e), (x + 8 * e, y + r - 4 * e), (x, y + r + 12 * e)])
+    pygame.draw.polygon(surf, color, [(x - 5 * e, y + r - 4 * e), (x + 5 * e, y + r - 4 * e), (x, y + r + 8 * e)])
     pygame.draw.circle(surf, color, (x, y), r)
-    pygame.draw.circle(surf, tinta, (x, y), r, 3)
-    text(surf, fonts, texto, (x, y + 1), 30, tinta, True, "center", shadow=False)
+    pygame.draw.circle(surf, tinta, (x, y), r, max(3, int(3 * e)))
+    text(surf, fonts, texto, (x, y + 1), int(30 * e), tinta, True, "center", shadow=False)

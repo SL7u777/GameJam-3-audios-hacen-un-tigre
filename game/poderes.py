@@ -12,7 +12,7 @@ from . import balon
 from . import content as C
 from . import settings as S
 from . import ui
-from .engine3d import blit_billboard, draw_shadow
+from .engine3d import blit_billboard, draw_shadow, recorta
 from .entities import Plancha, Student
 
 VARIANTES = tuple(range(S.VARIANTES_ESTUDIANTE, S.VARIANTES_ESTUDIANTE + 5))
@@ -20,6 +20,9 @@ PUESTOS = ((-62, 46), (62, 46), (0, -64), (-92, -14), (92, -14), (0, 92))
 SORPRESAS = (("bomba", 0.4), ("cartas", 0.3), ("racimo", 0.3))
 NOMBRE_SORPRESA = {"bomba": "¡BOMBAZO!", "cartas": "¡LLUVIA DE CARTAS!", "racimo": "¡RACIMO!"}
 ROSA, VERDE, ORO = (240, 120, 160), (120, 230, 140), (255, 214, 70)
+
+
+DEJA_CAJA = 0.45                # Darcy se arrodilla y deja la caja en el piso
 
 
 class Poderes:
@@ -101,6 +104,8 @@ class Poderes:
     def update(self, dt):
         play = self.play
         for q in play.jugadores:
+            if getattr(q, "deja_caja", 0.0) > 0:
+                q.deja_caja = max(0.0, q.deja_caja - dt)
             if q.poder_t > 0:
                 q.poder_t = max(0.0, q.poder_t - dt)
                 if q.pj == "edy":
@@ -108,13 +113,17 @@ class Poderes:
                 elif q.pj == "darcy":
                     q.caja_cd -= dt
                     if q.caja_cd <= 0 and not any(c["dueno"] is q for c in self.cajas):
-                        self.cajas.append({"x": q.x, "y": q.y, "t": 0.0, "dueno": q,
+                        mx, my = q.mira if math.hypot(*q.mira) > 0.1 else (0.0, 1.0)
+                        q.deja_caja = DEJA_CAJA
+                        self.cajas.append({"x": q.x + mx * 20, "y": q.y + my * 14, "t": -DEJA_CAJA, "dueno": q,
                                            "mecha": S.DARCY_MECHA * 0.75 ** self.mej("mecha_corta", q)})
                         play.sonar("pickup", q.x, q.y)
         self._ayudantes(dt)
         self._caer(dt)
         self._cajas(dt)
         for e in self.explosiones:
+            if e["t"] == 0.0:
+                play.particulas.explosion(e["x"], e["y"], e["r"], e["col"])
             e["t"] += dt
         self.explosiones = [e for e in self.explosiones if e["t"] < 0.6]
 
@@ -240,6 +249,7 @@ class Poderes:
         dx, dy = m.x - a.x, m.y - a.y
         d = math.hypot(dx, dy) or 1
         pl = Plancha(a.x, a.y, dx / d, dy / d)
+        a.lanzo, a.mira = self.play.anim, (dx / d, dy / d)
         pl.dueno = next((q for q in self.play.jugadores if q.pj == "willy"), a.jefe)
         self.play.planchas.append(pl)
         self.play.sonar("shoot", a.x, a.y)
@@ -368,8 +378,10 @@ class Poderes:
             if int(c["t"] * (4 + 10 * c["t"])) % 2:
                 img = img.copy()
                 img.fill((70, 40, 40), special_flags=pygame.BLEND_RGB_ADD)
-            draw_shadow(surf, cam, c["x"], c["y"], 14)
-            blit_billboard(surf, cam, img, c["x"] + temblor, c["y"], 0, 30)
+            k = min(1.0, 1 + c["t"] / DEJA_CAJA)
+            z = 0.0 if k >= 1 else 26 * (1 - k * k) + abs(math.sin(k * math.pi * 2)) * 3 * (k > 0.7)
+            draw_shadow(surf, cam, c["x"], c["y"], 14 - z * 0.2)
+            blit_billboard(surf, cam, img, c["x"] + temblor, c["y"], z, 30)
         for b in self.bombitas:
             k = min(1.0, b["t"] / b["dur"])
             x, y = b["x0"] + (b["x1"] - b["x0"]) * k, b["y0"] + (b["y1"] - b["y0"]) * k
@@ -387,12 +399,18 @@ class Poderes:
             if e.get("grande") and e["t"] < 0.25 and S.DESTELLOS:
                 pts = cam.poly([(e["x"] + math.cos(i / 32 * math.tau) * e["r"] * k, e["y"] + math.sin(i / 32 * math.tau) * e["r"] * k, 1)
                                 for i in range(32)])
+                if pts and cam.cerca < 300:            # en primera persona el círculo pasa por la cámara
+                    pts = recorta(pts, cam.w, cam.h, 0)
                 if len(pts) > 2:
                     caja = pygame.Rect(0, 0, 0, 0).unionall([pygame.Rect(x, y, 1, 1) for x, y in pts])
-                    capa = pygame.Surface(caja.size, pygame.SRCALPHA)
-                    pygame.draw.polygon(capa, (255, 150, 60, int(110 * (1 - e["t"] / 0.25))),
+                    caja = caja.clip(surf.get_rect())
+                    if caja.w < 2 or caja.h < 2:
+                        continue
+                    capa = pygame.Surface(caja.size)
+                    f = 1 - e["t"] / 0.25
+                    pygame.draw.polygon(capa, (int(170 * f), int(90 * f), int(40 * f)),
                                         [(x - caja.x, y - caja.y) for x, y in pts])
-                    surf.blit(capa, caja)
+                    surf.blit(capa, caja, special_flags=pygame.BLEND_RGB_ADD)
 
     def _pelota(self, surf, x, y, z, r0):
         q = self.play.cam.project(x, y, z)

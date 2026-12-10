@@ -11,7 +11,7 @@ import math
 import random
 
 from . import settings as S
-from .entities import BELIEVER, NEUTRAL, Monster
+from .entities import BELIEVER, NEUTRAL, Embestidora, Monster
 
 
 class RumorSystem:
@@ -161,6 +161,8 @@ class RumorSystem:
                 o.alive = False
             if getattr(self, "world", None):
                 cx, cy = self.world.nearest_free(cx, cy, 14)
-            m = Monster(cx, cy, min(len(group), S.MONSTER_MAX_MEMBERS), tipo=self._tipo(ph, monsters))
+            tipo = self._tipo(ph, monsters)
+            n = min(len(group), S.MONSTER_MAX_MEMBERS)
+            m = Embestidora(cx, cy, n) if tipo == "captura" else Monster(cx, cy, n, tipo=tipo)
             monsters.append(m)
             self.emit("monster", m)

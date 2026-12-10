@@ -1,9 +1,11 @@
-"""Intro al abrir el juego: Sebastian e Isaac saludan frente al telón y lo abren jalándolo hacia los lados."""
+"""Intro al abrir el juego: Sebastian e Isaac (los autores) saludan frente al telón y lo abren jalándolo hacia los lados."""
 import math
+import threading
 
 import pygame
 
 from . import settings as S
+from . import textures
 from . import ui
 from .menu import TitleScene
 from .sprites import a_alto, caminando
@@ -61,20 +63,32 @@ class PresentacionScene:
     def __init__(self, app):
         self.app, self.fonts, self.t = app, app.fonts_menu, 0.0
         self.menu = TitleScene(app)
+        self.menu.retraso = JALAN - VAN - 0.3            # el título cae cuando el telón ya se abrió
         self.telon = _telon(S.WIDTH // 2 + 40, S.HEIGHT)
         self.cenefa = _cenefa(S.WIDTH)
         self.foco = _foco(S.WIDTH, S.HEIGHT)
         self.bordes = (CX + 30, CX - 30)
+        self.listo, self.espera = threading.Event(), 0.0      # el campus se prepara mientras saludan
+        threading.Thread(target=self._precargar, daemon=True).start()
+
+    def _precargar(self):
+        try:
+            textures.precargar(self.menu.world)
+        finally:
+            self.listo.set()
 
     def handle_event(self, ev):
         if ev.type in (pygame.KEYDOWN, pygame.MOUSEBUTTONDOWN):
             self.terminar()
 
     def terminar(self):
+        self.listo.wait(30)                       # si saltan la intro, que termine de preparar el campus
         self.app.change(self.menu)
 
     def update(self, dt):
         self.t += dt
+        if self.t > VAN - 0.05 and not self.listo.is_set() and self.espera < 30:
+            self.t, self.espera = VAN - 0.05, self.espera + dt    # el telón no se abre hasta que todo esté listo
         if self.t >= VAN:
             self.menu.update(dt)
         if self.t >= FIN:
@@ -148,6 +162,10 @@ class PresentacionScene:
             velo = pygame.Surface((S.WIDTH, S.HEIGHT))
             velo.set_alpha(int(255 * (1 - self.t / ENTRA)))
             surf.blit(velo, (0, 0))
+        if self.espera > 0 and not self.listo.is_set():
+            puntos = "." * (1 + int(self.espera * 3) % 3)
+            ui.text(surf, self.fonts, "preparando el campus" + puntos, (20, S.HEIGHT - 10), 15, (200, 170, 160), False,
+                    "bottomleft")
         if self.t < VAN:
             ui.text(surf, self.fonts, "cualquier tecla para saltar", (S.WIDTH - 20, S.HEIGHT - 10), 15,
                     (200, 170, 160), False, "bottomright")

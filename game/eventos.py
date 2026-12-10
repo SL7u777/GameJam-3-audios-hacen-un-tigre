@@ -9,9 +9,11 @@ from . import settings as S
 from . import ui
 from .dialogo import CAJA, DORADO, LETRAS_POR_SEG, Boca, escribir, marco
 from .engine3d import blit_billboard, draw_shadow
-from .entities import BELIEVER, Entity, Monster, Student
+from .entities import BELIEVER, Embestidora, Entity, Student
+from .guia import imagen
+from .iconos import icono
 from .rumor import RumorSystem
-from .sprites import vista
+from .sprites import vista, paso_de
 
 ALMUERZO = (30 / 180, 90 / 180)          # 12:30 pm a 1:30 pm
 COLA = pygame.Rect(430, 2405, 260, 60)
@@ -161,8 +163,8 @@ class Eventos:
                 s.puesto = spot
                 self.cola.append(s)
                 play.students.append(s)
-            play.toast("12:30 pm — ¡Abrió el comedor! Entra a almorzar (vida al máximo)... pero en la cola "
-                       "el chisme corre más rápido.", 5, (255, 220, 150))
+            play.toast("12:30 pm — ¡Abrió el comedor! Almorzar te llena la vida (ojo: en la cola corre el chisme).",
+                       5, (255, 220, 150), icono=icono("corazon", 30))
         elif self.almuerzo == 1:
             self.t_cola += dt
             vivos = [s for s in self.cola if s.alive]
@@ -226,7 +228,7 @@ class Eventos:
         rnd.shuffle(orden)
         self.entrevista = {"pregunta": q[0], "opciones": [q[1][i] for i in orden], "ok": orden.index(q[2]),
                            "t": 0.0, "res": None, "elegida": None, "linea": rnd.choice(C.MONTOYA_INTRO),
-                           "c": 0.0, "abierto": 0.0}
+                           "c": 0.0, "abierto": 0.0, "sel": 0}
         self.boca = Boca(self.play, "montoya")
 
     def responder(self, i):
@@ -281,8 +283,7 @@ class Eventos:
             play, p = self.play, self.play.player
             if e["elegida"] is not None and e["res"]:
                 tecla = "L" if play.coop and p is play.jugadores[1] else "Q"
-                play.toast(f"¡La entrevista se hizo viral! La gente verifica antes de reenviar. +1 VERDAD [{tecla}]",
-                           4.5, (150, 220, 255))
+                play.toast(f"¡Tu entrevista se hizo viral! +1 verdad [{tecla}]", 4, (150, 220, 255))
             elif e["elegida"] is not None:
                 self._meme()
             else:
@@ -317,27 +318,44 @@ class Eventos:
             if i == 0:
                 s.say("¡Vi tu video!", "rumor", 2.0)
             play.students.append(s)
-        play.toast("Tu respuesta se volvió meme: 3 estudiantes creyeron el rumor. ¡Desmiéntelos antes que se junten!",
-                   4.5, (255, 170, 170))
+        play.toast("¡Tu respuesta se volvió meme! 3 creen el rumor: desmiéntelos antes de que se junten.",
+                   4.5, (255, 170, 170), icono=imagen(play.sprites, "monstruo", 30))
 
     def _captura(self):
         """No responder: Montoya sube el video igual y una captura se vuelve monstruo."""
         play = self.play
         x, y = self._junto_a_chais(150, 14)
-        m = Monster(x, y, 3, tipo="captura")
+        m = Embestidora(x, y, 3)
         m.stun = 1.5
         m.say("¡Tengo tu pantallazo!", "monstruo", 2.2)
         play.monsters.append(m)
         play.audio.play("monster")
-        play.toast("Te quedaste callado... Montoya subió el video igual y una CAPTURA se volvió monstruo.",
-                   4.5, (255, 150, 150))
+        play.toast("Te quedaste callado... y una CAPTURA de tu video se volvió monstruo.", 4.5, (255, 150, 150),
+                   icono=imagen(play.sprites, "monstruo", 30))
+
+    def _controles(self):
+        """Arriba, abajo y confirmar de quien responde (en cooperativo, el J2 usa flechas y J/K)."""
+        if self.play.coop and self.objetivo is self.play.jugadores[1]:
+            return (pygame.K_UP,), (pygame.K_DOWN,), (pygame.K_j, pygame.K_k), "FLECHAS y J"
+        return (pygame.K_w, pygame.K_UP), (pygame.K_s, pygame.K_DOWN), (pygame.K_SPACE, pygame.K_e, pygame.K_RETURN), "W/S y ESPACIO"
 
     def handle_event(self, ev):
+        e = self.entrevista
         if ev.type == pygame.KEYDOWN:
             teclas = {pygame.K_1: 0, pygame.K_2: 1, pygame.K_3: 2,
                       pygame.K_KP1: 0, pygame.K_KP2: 1, pygame.K_KP3: 2}
+            sube, baja, ok, _ = self._controles()
             if ev.key in teclas:
                 self.responder(teclas[ev.key])
+            elif e and e["res"] is None and ev.key in sube + baja:
+                e["sel"] = (e["sel"] + (1 if ev.key in baja else -1)) % 3
+                self.play.audio.play("toc")
+            elif e and ev.key in ok:
+                self.responder(e["sel"])
+        elif ev.type == pygame.MOUSEMOTION and e:
+            for i, r in enumerate(self.rects):
+                if r.collidepoint(ev.pos):
+                    e["sel"] = i
         elif ev.type == pygame.MOUSEBUTTONDOWN and ev.button == 1:
             for i, r in enumerate(self.rects):
                 if r.collidepoint(ev.pos):
@@ -353,7 +371,7 @@ class Eventos:
 
     def _npc(self, surf, cam, m):
         draw_shadow(surf, cam, m.x, m.y, 12)
-        img = self.play.sprites.montoya[vista(cam, m.x, m.y, m.mira)][m.paso]
+        img = paso_de(self.play.sprites.montoya[vista(cam, m.x, m.y, m.mira)], m.paso)
         blit_billboard(surf, cam, img, m.x, m.y, 0, m.height, cache=True)
 
     def draw_top(self, surf, cam):
@@ -385,16 +403,17 @@ class Eventos:
             return
         play = self.play
         f = play.app.fonts_menu
-        area = marco(surf, f, [self.boca.imagen()], "Montoya  ·  EN VIVO" + (f" con {self.objetivo.nombre}" if self.play.coop and self.objetivo else ""), e["abierto"], entra=e["abierto"])
+        area = marco(surf, f, [self.boca.imagen()], "Montoya  ·  EN VIVO con " + (self.objetivo or play.player).nombre, e["abierto"], entra=e["abierto"])
         rec = (CAJA.right - 30, CAJA.y + 24)
         ui.text(surf, f, "REC · ENTREVISTA EN LA UNI", rec, 18, (255, 255, 255), True, "midright")
         if int(e["t"] * 2) % 2 == 0:
             w = f.get(18, True).size("REC · ENTREVISTA EN LA UNI")[0]
             pygame.draw.circle(surf, (230, 40, 40), (rec[0] - w - 16, rec[1]), 8)
         c = int(e["c"])
-        escribir(surf, f, e["linea"], c, area.topleft, area.w, 22, (226, 200, 170), False, 38)
+        fd = play.app.fonts_dialogo
+        escribir(surf, fd, e["linea"], c, area.topleft, area.w, 24, (226, 200, 170), False, 38)
         n = c - len(e["linea"]) - 2 if e["res"] is None else 999
-        escribir(surf, f, e["pregunta"], n, (area.x, area.y + 38), area.w, 27, (255, 240, 200), True, 36)
+        escribir(surf, fd, e["pregunta"], n, (area.x, area.y + 38), area.w, 28, (255, 240, 200), True, 36)
         self.rects = []
         x0, w = 420, S.WIDTH - 420 - 70
         oy = CAJA.y - 40 - 3 * 62
@@ -406,7 +425,7 @@ class Eventos:
                     col, borde = (40, 130, 70), (160, 240, 180)
                 elif i == e["elegida"]:
                     col, borde = (150, 40, 40), (255, 160, 160)
-            elif r.collidepoint(pygame.mouse.get_pos()):
+            elif i == e["sel"] and e["res"] is None:
                 col, borde = S.GUINDA, DORADO
             pygame.draw.rect(surf, col, r, border_radius=12)
             pygame.draw.rect(surf, borde, r, 2, border_radius=12)
@@ -417,5 +436,5 @@ class Eventos:
             barra = pygame.Rect(area.x, CAJA.bottom - 34, area.w - 260, 14)
             col = S.CHAT if frac > 0.5 else (S.AMARILLO if frac > 0.25 else (230, 60, 60))
             ui.bar(surf, barra, frac, col)
-            ui.text(surf, f, "Responde con 1, 2 o 3", (CAJA.right - 32, CAJA.bottom - 27), 16,
+            ui.text(surf, f, f"Elige con {self._controles()[3]}", (CAJA.right - 32, CAJA.bottom - 27), 16,
                     (190, 176, 168), False, "midright")

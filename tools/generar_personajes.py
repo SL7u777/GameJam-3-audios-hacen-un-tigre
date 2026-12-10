@@ -1,7 +1,8 @@
 """Genera las hojas de personajes de assets/personajes (pixel art anime, 4 vistas x 3 cuadros).
 
 Uso:  python tools/generar_personajes.py
-Cada hoja tiene 4 filas (frente, izquierda, espalda, derecha) y 3 columnas (quieto, paso 1, paso 2).
+Cada hoja tiene 4 filas (frente, izquierda, espalda, derecha) y 3 columnas (quieto, paso 1, paso 2);
+las de «_camina» tienen 8 columnas con el ciclo completo de la caminata.
 """
 import math
 import os
@@ -18,7 +19,7 @@ DW, DH, PAD = 26, 54, 4
 W, H = DW + 2 * PAD, DH + 2 * PAD
 EJE = 13.0
 OUT = np.array((18, 16, 22))
-OJO, OJO_BAJO, MARCO = (34, 30, 40), (88, 82, 100), (26, 24, 30)
+OJO, MARCO = (34, 30, 40), (26, 24, 30)
 BLANCO_ROPA = (240, 240, 236)
 GUINDA = (132, 26, 44)
 LUZ = np.array((-0.45, -0.6, 0.66))
@@ -295,6 +296,20 @@ def pelo_completo(lz, p, d):
         resombrear(lz, c, 11, 4, 12)
         gorra(lz, d)
         return
+    if est == "atras":                                   # engominado hacia atrás: frente despejada
+        if d == "frente":
+            lz.pintar(elipse(13, 6.2, 9.6, 5.4), c, borde=False, capa="pelo")
+            lz.pintar(caja(3.4, 6, 5.8, 12.5, 1.2), c, borde=False, capa="pelo")
+            lz.pintar(caja(sim(5.8), 6, sim(3.4), 12.5, 1.2), c, borde=False, capa="pelo")
+        elif d == "espalda":
+            lz.pintar(elipse(13, 9.4, 9.8, 9.2), c, borde=False, capa="pelo")
+        else:
+            lz.pintar(elipse(15, 6.6, 9, 5.6), c, borde=False, capa="pelo")
+            lz.pintar(caja(15, 8, 21.5, 15, 3), c, borde=False, capa="pelo")
+        resombrear(lz, c, 11, 4, 12)
+        for seg in (((8, 3, 16, 3), (7, 5, 18, 5)) if d != "espalda" else ((9, 4, 8, 10), (13, 3, 13, 11))):
+            linea(lz, c, trazo(*seg), 0)
+        return
     if est == "peinado":
         if d == "frente":
             lz.pintar(elipse(13, 8.2, 9.6, 7), c, borde=False, capa="pelo")
@@ -409,12 +424,48 @@ def ojos(lz, p, d):
                 lz.px(4, y, MARCO); lz.px(9, y, MARCO)
             for x in range(10, 16):
                 lz.px(x, y0, MARCO)
+    if p.get("cara"):
+        cara_gesto(lz, p, d, y0)
     if p["peinado"] == "anime":
         t = tonos(p["pelo"])
         pts = {"frente": ((9, 15, 2), (9, 16, 1), (12, 15, 2), (12, 16, 1), (16, 15, 2), (16, 16, 1), (19, 15, 1)),
                "lado": ((5, 15, 2), (5, 16, 1), (8, 15, 1))}[d]
         for x, y, k in pts:
             lz.mechon(x, y, t[k])
+
+
+def cara_gesto(lz, p, d, y0):
+    """Ojos con emoción: «susto» (abiertos de golpe), «dolor» (apretados) o «cansado» (párpados caídos)."""
+    ojos_x = ((7, 10), (15, 18)) if d == "frente" else ((5, 7),)
+    piel = p["piel"]
+    for k, (xa, xb) in enumerate(ojos_x):
+        for x in range(xa, xb + 1):
+            for y in range(y0, y0 + 5):
+                lz.px(x, y, piel)
+        if p["cara"] == "susto":
+            for x in range(xa, xb + 1):
+                for y in range(y0, y0 + 5):
+                    lz.px(x, y, (250, 250, 250))
+                lz.px(x, y0 - 1, OUT)
+                lz.px(x, y0 + 5, OUT)
+            for y in range(y0, y0 + 5):
+                lz.px(xa - 1, y, OUT)
+                lz.px(xb + 1, y, OUT)
+            c = (xa + xb) / 2
+            lz.px(c, y0 + 2, OUT)
+            lz.px(c, y0 + 3, OUT)
+        elif p["cara"] == "dolor":                     # «> <»
+            hacia = 1 if (d == "frente" and k == 0) or d == "lado" else -1
+            a, b = (xa, xb) if hacia > 0 else (xb, xa)
+            for x, y in trazo(a, y0, b, y0 + 2) + trazo(b, y0 + 2, a, y0 + 4):
+                lz.px(x, y, OUT)
+        else:                                          # cansado: el párpado pesa, mira hacia abajo
+            for x in range(xa, xb + 1):
+                lz.px(x, y0 + 2, OUT)
+                lz.px(x, y0 + 3, OJO)
+                lz.px(x, y0 + 4, (64, 60, 78))
+            lz.px(xa, y0 + 1, OUT)
+            lz.px(xb, y0 + 1, OUT)
 
 
 # ---------------------------------------------------------------- cuerpo
@@ -450,6 +501,288 @@ def piernas(lz, p, f, d):
             lz.px(x, 49 - s, (236, 236, 236))
         if d == "frente":
             lz.px(int((x0 + x1) / 2), 47 - s, (226, 226, 230))
+
+
+# rodilla y pie de la pierna que patea en cada cuadro: preparar (atrás), golpe, seguir de largo
+PATADA = {"lado": (((13.5, 44.5), (19.5, 45.5)), ((9.5, 44), (5, 47.5)), ((8.5, 42), (3.5, 38.5))),
+          "frente": (((17, 45), (17.3, 47.5)), ((17, 44.5), (17.5, 47.5)), ((17, 43), (17.5, 41.5))),
+          "espalda": (((17, 45), (17.5, 46.5)), ((17, 44.5), (17.5, 43.5)), ((17, 43), (17.5, 40)))}
+SUELA = {"frente": (0, 1, 1), "espalda": (1, 0, 0)}           # cuándo se ve la suela (pie hacia la cámara)
+
+
+def patada(lz, p, f, d):
+    """Una pierna firme y la otra se echa atrás, golpea el balón y sigue de largo."""
+    pa, za = p["pantalon"], p.get("zapato", (30, 30, 36))
+    if d == "lado":
+        lz.pintar(poligono([(10, 38), (15.5, 38), (16, 46.5), (10.5, 46.5)]), pa, ("cil", 12.5, 4))
+        if p.get("short"):
+            lz.pintar(poligono([(10.3, 41.5), (15.6, 41.5), (15.8, 44.2), (10.5, 44.2)]), p["piel"], borde=False)
+            lz.pintar(poligono([(10.5, 44.2), (15.8, 44.2), (16, 46.5), (10.7, 46.5)]), p["medias"], borde=False)
+        lz.pintar(caja(7.3, 46, 15.7, 51.5, 1.8), za, ("cil", 11.5, 6))
+        for x in range(8, 15):
+            lz.px(x, 49, (236, 236, 236))
+        cadera = (12.5, 39.5)
+    else:
+        x0, x1 = 6.8, 11.8
+        lz.pintar(caja(6.5, 37, 19.5, 41.5, 1.5), pa, ("cil", 12, 9))
+        lz.pintar(caja(x0, 40, x1, 46.5), pa, ("cil", 9, 4))
+        if p.get("short"):
+            lz.pintar(caja(x0 + 0.3, 41.8, x1 - 0.3, 44.2), p["piel"], ("cil", 9, 4), borde=False)
+            lz.pintar(caja(x0 + 0.3, 44.2, x1 - 0.3, 46.5), p["medias"], ("cil", 9, 4), borde=False)
+        lz.pintar(caja(x0 - 2, 46, x1 + 0.4, 51.5, 1.8), za, ("cil", 9, 6))
+        for x in range(int(x0 - 1), int(x1 + 1)):
+            lz.px(x, 49, (236, 236, 236))
+        cadera = (16.7, 40.5)
+    rodilla, pie = PATADA[d][f]
+    suela = d == "lado" or SUELA[d][f]
+    if not suela:                                       # el pie se aleja: queda detrás de la pierna
+        lz.pintar(elipse(pie[0], pie[1], 2.6, 2), za)
+    pierna = tramo(cadera, rodilla, 2.7) | tramo(rodilla, pie, 2.4) | elipse(rodilla[0], rodilla[1], 2.5, 2.5)
+    cil = ("cil", (cadera[0] + pie[0]) / 2, 4)
+    lz.pintar(pierna, p["piel"] if p.get("short") else pa, cil)        # una sola pieza, un solo contorno
+    if p.get("short"):
+        muslo = (cadera[0] + (rodilla[0] - cadera[0]) * 0.55, cadera[1] + (rodilla[1] - cadera[1]) * 0.55)
+        tobillo = (rodilla[0] + (pie[0] - rodilla[0]) * 0.4, rodilla[1] + (pie[1] - rodilla[1]) * 0.4)
+        lz.pintar(pierna & (tramo(cadera, muslo, 3.2) | elipse(cadera[0], cadera[1], 3.2, 2.5)), pa, cil, borde=False)
+        lz.pintar(pierna & tramo(tobillo, pie, 3.2), p["medias"], cil, borde=False)
+    if d == "lado":
+        lz.pintar(elipse(pie[0] - 1, pie[1] + 1, 3.6, 2.3), za)
+        lz.px(int(pie[0] - 1), int(pie[1] + 2), (236, 236, 236))
+    elif suela:
+        lz.pintar(elipse(pie[0], pie[1], 3.3, 2.8), za)
+        lz.pintar(elipse(pie[0], pie[1], 2.1, 1.7), (224, 224, 228), borde=False)
+
+
+# piernas al montar al Tigre (de perfil, mirando a la izquierda): cadera, rodilla, pie; la de lejos y la de cerca
+MONTA_PIERNAS = (((13.5, 39.5), (9.5, 42), (16, 45.5)), ((12.5, 39.5), (6, 40.5), (11, 47))), \
+                (((13.5, 39.5), (9.5, 46), (18.5, 49.5)), ((12.5, 39.5), (6.5, 45.5), (16, 49.5))), \
+                (((13.5, 39.5), (9, 46), (18.5, 49.5)), ((12.5, 39.5), (6, 45.5), (16, 49.5)))
+# brazos (hombro, codo, mano), lejos y cerca: con el chute en alto al saltar y montado; abajo al clavarlo
+MONTA_BRAZOS = (((14, 25), (8, 19), (2.5, 9.5)), ((12.5, 25), (4, 19.5), (0, 9.5))), \
+               (((14, 25), (8.5, 18.5), (3, 8.5)), ((12.5, 25), (4.5, 19), (0.5, 8.5))), \
+               (((14, 25), (11, 31), (9.5, 38.5)), ((12.5, 25), (7.5, 30.5), (8, 38.5)))
+
+
+def montado(lz, p, f):
+    """Piernas de rodillas sobre el lomo del Tigre (o recogidas en el salto, f=0)."""
+    pa, za = p["pantalon"], p.get("zapato", (30, 30, 36))
+    for k, (cadera, rodilla, pie) in enumerate(MONTA_PIERNAS[f]):
+        tono = 0.78 if k == 0 else 1.0
+        col = tuple(int(c * tono) for c in (p["piel"] if p.get("short") else pa))
+        pierna = tramo(cadera, rodilla, 2.7) | tramo(rodilla, pie, 2.4) | elipse(rodilla[0], rodilla[1], 2.5, 2.5)
+        lz.pintar(pierna, col, ("cil", (cadera[0] + pie[0]) / 2, 4))
+        if p.get("short"):
+            lz.pintar(pierna & tramo(cadera, rodilla, 3.2), tuple(int(c * tono) for c in pa), borde=False)
+        lz.pintar(elipse(pie[0] + 1, pie[1], 2.8, 2.0), tuple(int(c * tono) for c in za))
+
+
+MONTA_FRENTE = (((5.1, 25.5), (1, 15), (11, 2.5)), ((20.9, 25.5), (25, 15), (15, 2.5))), \
+               (((5.1, 25.5), (1.5, 14.5), (11.2, 2)), ((20.9, 25.5), (24.5, 14.5), (14.8, 2))), \
+               (((5.1, 25.5), (2.5, 31.5), (11.4, 37)), ((20.9, 25.5), (23.5, 31.5), (14.6, 37)))
+
+
+def montado_frente(lz, p, f):
+    """De frente: de rodillas sobre el lomo (las piernas se acortan hacia ti) o recogidas en el salto."""
+    pa, za = p["pantalon"], p.get("zapato", (30, 30, 36))
+    for x in (9.2, 16.8):
+        rodilla = (x + (x - 13) * 0.15, 45.5 if f else 43)
+        pierna = tramo((x, 38.5), rodilla, 3.0) | elipse(rodilla[0], rodilla[1], 3.0, 2.6)
+        lz.pintar(pierna, p["piel"] if p.get("short") else pa, ("cil", x - 0.5, 4))
+        if not f:
+            lz.pintar(elipse(rodilla[0], rodilla[1] + 4, 2.8, 2.0), za)
+
+
+def monta(nombre):
+    """De perfil: 0 salta con el chute en alto, 1 montado alzándolo, 2 montado clavándolo (las dos manos)."""
+    p = REPARTO[nombre]
+    manga = p["piel"] if (p.get("camiseta") or p.get("polo")) else p["ropa"]
+    cuadros = []
+    for f in range(3):
+        lejos, cerca = MONTA_BRAZOS[f]
+        atras = Lienzo()
+        sombra = tuple(int(c * 0.78) for c in p["ropa"])
+        brazo(atras, sombra, lejos[0], lejos[1], 1.8)
+        brazo(atras, tuple(int(c * 0.78) for c in manga), lejos[1], lejos[2], 1.7)
+        cuerpo = sprite(dict(p, monta=f, sin_brazo=True), "izquierda")
+        frente = Lienzo()
+        brazo(frente, p["ropa"], cerca[0], cerca[1], 1.8)
+        brazo(frente, manga, cerca[1], cerca[2], 1.7)
+        frente.pintar(elipse(cerca[2][0], cerca[2][1], 2.2, 2.0), p["piel"])
+        s = atras.superficie()
+        s.blit(cuerpo, (0, 0))
+        s.blit(frente.superficie(), (0, 0))
+        cuadros.append(s)
+    volteados = [pygame.transform.flip(s, True, False) for s in cuadros]
+    frente = []
+    for f in range(3):                                   # de frente: montado detrás de la cabeza del Tigre
+        brazos = MONTA_FRENTE[f]
+        s = sprite(dict(p, monta=f, alza=["izq", "der"]), "frente")
+        lz = Lienzo()
+        for hombro, codo, mano in brazos:
+            brazo(lz, p["ropa"], hombro, codo, 1.8)
+            brazo(lz, manga, codo, mano, 1.7)
+            lz.pintar(elipse(mano[0], mano[1], 2.1, 1.9), p["piel"])
+        s.blit(lz.superficie(), (0, 0))
+        frente.append(s)
+    return frente + cuadros + cuadros + volteados       # filas: frente, izquierda, espalda, derecha
+
+
+DUELE_BRAZOS = (((14, 25), (10, 19), (6, 13)), ((12.5, 25), (5, 21), (1, 15))), \
+               (((14, 25), (11, 33), (8.5, 41)), ((12.5, 25), (8, 34), (5, 41.5))), \
+               (((14, 25), (11, 33.5), (9, 41.5)), ((12.5, 25), (8.5, 34.5), (5.5, 42)))
+
+
+DUELE_FRENTE = (((5.1, 25.5), (0, 19), (-2, 11)), ((20.9, 25.5), (26, 19), (28, 11))), \
+               (((5.1, 25.5), (2.5, 35), (4, 45.5)), ((20.9, 25.5), (23.5, 35), (22, 45.5))), \
+               (((5.1, 25.5), (2, 35.5), (3.5, 46)), ((20.9, 25.5), (24, 35.5), (22.5, 46)))
+
+
+# ---------------------------------------------------------------- caídas (el clímax: el Tigre los bota)
+def cae_nombres():
+    return (["bryan", "tesista", "willy", "darcy", "chais", "crackpi"] + [f"estudiante_{v:02d}" for v in range(N_ESTUDIANTES)]
+            + [f"futbol_0_{v}" for v in range(5)] + ["clase_" + c for c in CLASE])
+
+
+def _pieza(lz, p, puntos, radios, tono=1.0):
+    """Una pierna (cadera, rodilla, pie) de un solo trazo, con el zapato."""
+    col = tuple(int(c * tono) for c in (p["piel"] if p.get("short") else p["pantalon"]))
+    a, b, c = puntos
+    m = tramo(a, b, radios[0]) | tramo(b, c, radios[1]) | elipse(b[0], b[1], radios[0], radios[0])
+    lz.pintar(m, col, ("cil", (a[0] + c[0]) / 2, 4))
+    if p.get("short"):
+        lz.pintar(m & (tramo(a, b, radios[0] + 0.5)), tuple(int(v * tono) for v in p["pantalon"]), borde=False)
+
+
+def _zapato(lz, p, x, y, tono=1.0, suela=False):
+    za = tuple(int(c * tono) for c in p.get("zapato", (30, 30, 36)))
+    if suela:                                             # la planta, vista de frente
+        lz.pintar(elipse(x, y, 2.9, 2.6), za)
+        lz.pintar(elipse(x, y + 0.3, 1.8, 1.5), (210, 210, 214), borde=False)
+    else:
+        lz.pintar(elipse(x, y, 2.9, 2.0), za)
+
+
+def _brazos(lz, p, manga, brazos, tono=1.0):
+    ropa = tuple(int(c * tono) for c in p["ropa"])
+    mg = tuple(int(c * tono) for c in manga)
+    for hombro, codo, mano in brazos:
+        brazo(lz, ropa, hombro, codo, 1.8)
+        brazo(lz, mg, codo, mano, 1.7)
+        lz.pintar(elipse(mano[0], mano[1], 2.1, 1.9), tuple(int(c * (0.88 if tono < 1 else 1)) for c in p["piel"]))
+
+
+def _cae_cuadro(p, manga, v, f):
+    """v: frente / lado (mirando a la izquierda) / espalda.  f: 0 en el aire, 1 cae sentado, 2 en una rodilla."""
+    dy = (0, 8, 5)[f]
+    flags = dict(p, sin_piernas=True, cara=("susto", "dolor", "cansado")[f] if v != "espalda" else None)
+    if v == "lado":
+        flags["sin_brazo"] = True
+    else:
+        flags["alza"] = ["izq", "der"]
+    cuerpo = sprite(flags, "izquierda" if v == "lado" else v)
+    atras, piernas, adelante = Lienzo(), Lienzo(), Lienzo()
+    hy = 39.5 + dy                                        # la cadera baja cuando se sienta o se arrodilla
+    if v == "lado":
+        if f == 0:                                        # encogido en el aire, brazos al aire
+            _pieza(piernas, p, ((13.5, hy), (9.5, 42), (16, 45.5)), (2.7, 2.4), 0.8)
+            _zapato(piernas, p, 17, 45.5, 0.8)
+            _pieza(piernas, p, ((12.5, hy), (6, 40.5), (11, 47)), (2.7, 2.4))
+            _zapato(piernas, p, 12, 47)
+            _brazos(atras, p, manga, [((14, 25), (12, 17), (14, 10))], 0.78)
+            _brazos(adelante, p, manga, [((12.5, 25), (5, 20), (0, 13))])
+        elif f == 1:                                      # sentado de golpe: piernas adelante, manos atrás
+            _pieza(piernas, p, ((13.5, hy), (7, 45.5), (0.5, 49.5)), (2.7, 2.4), 0.8)
+            _zapato(piernas, p, -0.5, 49.5, 0.8)
+            _pieza(piernas, p, ((12.5, hy), (5.5, 46.5), (-1.5, 51)), (2.7, 2.4))
+            _zapato(piernas, p, -2.5, 51)
+            _brazos(atras, p, manga, [((14, 25 + dy), (18.5, 39), (21, 46.5))], 0.78)
+            _brazos(adelante, p, manga, [((12.5, 25 + dy), (16.5, 40), (19, 48))])
+        else:                                             # una rodilla en el piso, la otra pierna adelante
+            _pieza(piernas, p, ((13.5, hy), (13, 51), (20, 51.5)), (2.7, 2.4), 0.8)
+            _zapato(piernas, p, 21, 51, 0.8)
+            _pieza(piernas, p, ((12.5, hy), (5.5, 44), (5.5, 51)), (2.7, 2.4))
+            _zapato(piernas, p, 4.5, 51.5)
+            _brazos(atras, p, manga, [((14, 25 + dy), (15.5, 36), (16, 42))], 0.78)
+            _brazos(adelante, p, manga, [((12.5, 25 + dy), (8, 34), (6, 41))])
+    else:
+        frente = v == "frente"
+        if f == 0:                                        # en el aire: piernas recogidas, brazos arriba
+            for x in (9.2, 16.8):
+                rod = (x + (x - 13) * 0.15, 43)
+                _pieza(piernas, p, ((x, 38.5), rod, rod), (3.0, 3.0))
+                _zapato(piernas, p, rod[0], rod[1] + 4.5)
+            _brazos(adelante, p, manga, [((5.1, 25.5), (0, 19), (-2, 11)), ((20.9, 25.5), (26, 19), (28, 11))])
+        elif f == 1:                                      # sentado: manos apoyadas atrás
+            if frente:
+                for x, sx in ((9, 6.5), (17, 19.5)):      # las piernas vienen hacia ti: se ven las suelas
+                    _pieza(piernas, p, ((x, hy), (sx, hy + 3), (sx, hy + 4)), (3.2, 3.0))
+                    _zapato(piernas, p, sx, hy + 5, suela=True)
+            _brazos(atras, p, manga, [((5.1, 25.5 + dy), (1, 40), (0, 47)), ((20.9, 25.5 + dy), (25, 40), (26, 47))])
+        else:                                             # en una rodilla
+            if frente:
+                _pieza(piernas, p, ((9, hy), (8, hy + 3), (8, hy + 7)), (3.0, 2.6))
+                _zapato(piernas, p, 8, hy + 8)
+                _pieza(piernas, p, ((17, hy), (18, hy + 6), (18, hy + 6.5)), (3.0, 2.8))
+            else:
+                _pieza(piernas, p, ((9, hy), (8, hy + 5), (8, hy + 7)), (3.0, 2.6))
+                _zapato(piernas, p, 8, hy + 8)
+                _zapato(piernas, p, 18, hy + 7, suela=True)
+            _brazos(adelante, p, manga, [((5.1, 25.5 + dy), (2.5, 34), (7, 42)), ((20.9, 25.5 + dy), (23.5, 34), (19, 43))])
+    s = atras.superficie()
+    s.blit(piernas.superficie(), (0, 0))
+    s.blit(cuerpo, (0, dy))
+    s.blit(adelante.superficie(), (0, 0))
+    return s
+
+
+def cae(nombre):
+    """Hoja de caída: filas frente, izquierda, espalda, derecha; cuadros en el aire, sentado de golpe, en una rodilla."""
+    p = REPARTO[nombre]
+    manga = p["piel"] if (p.get("camiseta") or p.get("polo")) else p["ropa"]
+    filas = {v: [_cae_cuadro(p, manga, v, f) for f in range(3)] for v in ("frente", "lado", "espalda")}
+    der = [pygame.transform.flip(s, True, False) for s in filas["lado"]]
+    return filas["frente"] + filas["lado"] + filas["espalda"] + der
+
+
+def duele(nombre):
+    """El zarpazo del Tigre Supremo, de perfil: 0 sale volando (susto), 1 y 2 a gatas sin poder pararse."""
+    p = REPARTO[nombre]
+    manga = p["piel"] if (p.get("camiseta") or p.get("polo")) else p["ropa"]
+    cuadros = []
+    for f, cara in enumerate(("susto", "cansado", "dolor")):
+        lejos, cerca = DUELE_BRAZOS[f]
+        atras = Lienzo()
+        brazo(atras, tuple(int(c * 0.78) for c in p["ropa"]), lejos[0], lejos[1], 1.8)
+        brazo(atras, tuple(int(c * 0.78) for c in manga), lejos[1], lejos[2], 1.7)
+        atras.pintar(elipse(lejos[2][0], lejos[2][1], 2.0, 1.8), tuple(int(c * 0.85) for c in p["piel"]))
+        cuerpo = sprite(dict(p, monta=0 if f == 0 else 1, sin_brazo=True, cara=cara), "izquierda")
+        frente = Lienzo()
+        brazo(frente, p["ropa"], cerca[0], cerca[1], 1.8)
+        brazo(frente, manga, cerca[1], cerca[2], 1.7)
+        frente.pintar(elipse(cerca[2][0], cerca[2][1], 2.2, 2.0), p["piel"])
+        s = atras.superficie()
+        s.blit(cuerpo, (0, 0))
+        s.blit(frente.superficie(), (0, 0))
+        cuadros.append(s)
+    volteados = [pygame.transform.flip(s, True, False) for s in cuadros]
+    frente = []
+    for f, cara in enumerate(("susto", "cansado", "dolor")):     # de frente: vuela hacia ti, luego a gatas
+        s = sprite(dict(p, monta=0 if f == 0 else 1, alza=["izq", "der"], cara=cara), "frente")
+        lz = Lienzo()
+        for hombro, codo, mano in DUELE_FRENTE[f]:
+            brazo(lz, p["ropa"], hombro, codo, 1.8)
+            brazo(lz, manga, codo, mano, 1.7)
+            lz.pintar(elipse(mano[0], mano[1], 2.2, 1.8), p["piel"])
+        s.blit(lz.superficie(), (0, 0))
+        frente.append(s)
+    return frente + cuadros + cuadros + volteados
+
+
+def tramo(a, b, r):
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    n = math.hypot(dx, dy) or 1
+    nx, ny = -dy / n * r, dx / n * r
+    return poligono([(a[0] + nx, a[1] + ny), (b[0] + nx, b[1] + ny), (b[0] - nx, b[1] - ny), (a[0] - nx, a[1] - ny)])
 
 
 def en_mano(lz, p, hx, hy):
@@ -502,7 +835,7 @@ def celular(lz, p, d):
         lz.pintar(elipse(6.8, 29.4, 1.6, 1.4), p["piel"])
 
 
-def torso(lz, p, f, d):
+def torso(lz, p, f, d, brazos=None):
     ropa = p["ropa"]
     t = tonos(ropa)
     if d == "lado":
@@ -541,7 +874,10 @@ def torso(lz, p, f, d):
             return
         if p.get("audifonos"):
             lz.pintar(elipse(11.5, 23.4, 1.6, 1.3), p["audifonos"])
-        ang = 1.3 if p.get("jala") else (0, -0.45, 0.45)[f]
+        if p.get("sin_brazo"):                            # los brazos los pone quien arma la pose
+            lz.pintar(caja(10.5, 21.5, 15, 24), tonos(p["piel"])[1], borde=False)
+            return
+        ang = 1.3 if p.get("jala") else -1.5 if p.get("empuja") else brazos[1] if brazos else (0, -0.45, 0.45)[f]
         hx, hy = 13, 25
         ex, ey = hx + math.sin(ang) * 11.5, hy + math.cos(ang) * 11.5
         nx, ny = math.cos(ang) * 1.9, -math.sin(ang) * 1.9
@@ -560,14 +896,14 @@ def torso(lz, p, f, d):
             en_mano(lz, p, ex, ey + 1)
         lz.pintar(caja(10.5, 21.5, 15, 24), tonos(p["piel"])[1], borde=False)
         return
-    sw = ((0, 0), (1, -1), (-1, 1))[f] if not (p.get("habla") or p.get("sentado")) else (0, 0)
+    sw = brazos[0] if brazos else ((0, 0), (1, -1), (-1, 1))[f] if not (p.get("habla") or p.get("sentado")) else (0, 0)
     if p.get("saluda") and d == "frente":
         hx, hy = ((23.5, 13), (25.5, 14), (21.5, 13.5))[f]
         lz.pintar(poligono([(19.4, 26), (22.6, 24.5), (hx + 1.6, hy + 1), (hx - 1.6, hy + 1)]), ropa, ("cil", 21, 3))
         lz.pintar(elipse(hx, hy, 1.9, 1.9), p["piel"])
         sw = ((0, 0), (0, 0), (0, 0))[f]
     for (x0, x1), dy in zip(((3.4, 6.8), (19.2, 22.6)), sw):
-        if d == "espalda" and ("izq" if x0 < 10 else "der") in p.get("alza", ()):
+        if d in ("espalda", "frente") and ("izq" if x0 < 10 else "der") in p.get("alza", ()):
             continue
         if p.get("saluda") and d == "frente" and x0 > 10:
             continue
@@ -775,14 +1111,15 @@ def gesto(lz, p, f):
 
 
 def laptop(lz, p):
-    for a, b, c in (((5.1, 25), (4.2, 31.5), (7.4, 35.6)), ((20.9, 25), (21.8, 31.5), (18.6, 35.6))):
+    sube = {1: (1.4, 0.0), 2: (0.0, 1.4)}.get(p.get("teclea", 0), (0.0, 0.0))     # tecleo: una mano y luego la otra
+    for (a, b, c), s in zip((((5.1, 25), (4.2, 31.5), (7.4, 35.6)), ((20.9, 25), (21.8, 31.5), (18.6, 35.6))), sube):
         brazo(lz, p["ropa"], a, b, 1.8)
-        brazo(lz, p["ropa"], b, c, 1.7)
+        brazo(lz, p["ropa"], b, (c[0], c[1] - s), 1.7)
     lz.pintar(caja(6.8, 29.2, 19.2, 37.6, 0.8), (178, 180, 190))
     lz.pintar(caja(6.4, 37.2, 19.6, 38.8, 0.5), (120, 122, 134), borde=False)
     lz.pintar(elipse(13, 33.2, 1.4, 1.4), (236, 236, 242), borde=False)
-    for hx in (7.2, 18.8):
-        lz.pintar(elipse(hx, 36.6, 1.6, 1.3), p["piel"])
+    for hx, s in zip((7.2, 18.8), sube):
+        lz.pintar(elipse(hx, 36.6 - s, 1.6, 1.3), p["piel"])
 
 
 def libro_abierto(lz, p):
@@ -861,8 +1198,18 @@ def sprite(p, d, f=0, abierta=0):
     vista = "lado" if d in ("izquierda", "derecha") else d
     if p.get("sentado") and vista == "frente":
         piernas_cruzadas(lz, p)
+    elif p.get("patea"):
+        patada(lz, p, f, vista)
+    elif p.get("monta") is not None:
+        montado(lz, p, p["monta"]) if vista == "lado" else montado_frente(lz, p, p["monta"])
+    elif p.get("sin_piernas"):
+        pass
     else:
         piernas(lz, p, 0 if p.get("habla") or p.get("sentado") else f, vista)
+    if p.get("empuja") and vista == "lado":            # el otro brazo, detrás, también empuja
+        lejos = tuple(int(v * 0.78) for v in p["ropa"])
+        brazo(lz, lejos, (12.5, 25.5), (1.5, 28.5), 1.8)
+        lz.pintar(elipse(1.5, 29.5, 1.7, 1.6), tuple(int(v * 0.85) for v in p["piel"]))
     torso(lz, p, f, vista)
     estampar(lz, p)
     cara(lz, p, vista)
@@ -883,9 +1230,314 @@ def sprite(p, d, f=0, abierta=0):
     return pygame.transform.flip(s, True, False) if d == "derecha" else s
 
 
+# ---------------------------------------------------------------- caminata (8 cuadros por vista)
+# (muslo, flexión de rodilla) en grados: contacto, baja, pasa, sube y lo mismo con la otra pierna
+CICLO = ((30, 4), (18, 16), (2, 6), (-16, 4), (-30, 8), (-14, 44), (14, 64), (30, 24))
+BOB = (0, 1, 0, -1, 0, 1, 0, -1)                 # el cuerpo baja al pisar y sube al cruzar
+MUSLO = CANILLA = 5.2
+CADERA = 51.5 - MUSLO - CANILLA - 2.2
+
+
+def _pierna(i, hy):
+    t, b = (math.radians(v) for v in CICLO[i % 8])
+    hx = 12.75
+    k = (hx - math.sin(t) * MUSLO, hy + math.cos(t) * MUSLO)
+    return (hx, hy), k, (k[0] - math.sin(t - b) * CANILLA, k[1] + math.cos(t - b) * CANILLA)
+
+
+def _apoyo(i):
+    return 51.5 - max(_pierna(j, CADERA)[2][1] + 2.2 for j in (i, i + 4))
+
+
+def _rodar(lz, dx, dy):
+    for n in ("rgb", "a", "pelo", "piel"):
+        setattr(lz, n, np.roll(np.roll(getattr(lz, n), dy, 0), dx, 1))
+
+
+def _encima(base, capa):
+    m = capa.a
+    base.rgb[m] = capa.rgb[m]
+    base.a |= m
+    base.pelo = (base.pelo & ~m) | capa.pelo
+    base.piel = (base.piel & ~m) | capa.piel
+
+
+def _piernas_lado(lz, p, i, cuerpo):
+    pa, za = p["pantalon"], p.get("zapato", (30, 30, 36))
+    off = _apoyo(i)
+    for j, k in ((i + 4, 0.66), (i, 1.0)):
+        c, zc = tuple(int(v * k) for v in pa), tuple(int(v * k) for v in za)
+        h, rod, pie = _pierna(j, CADERA + off)
+        lz.pintar(tramo(h, rod, 2.1) | elipse(*rod, 2.0, 2.0) | elipse(h[0], h[1], 2.3, 2.0), c, ("cil", rod[0], 4))
+        lz.pintar(tramo(rod, pie, 1.9) | elipse(*rod, 1.9, 1.9), c, ("cil", pie[0], 4))
+        if p.get("short"):
+            piel, medias = tuple(int(v * k) for v in p["piel"]), tuple(int(v * k) for v in p["medias"])
+            m = (h[0] + (rod[0] - h[0]) * 0.6, h[1] + (rod[1] - h[1]) * 0.6)
+            n = (rod[0] + (pie[0] - rod[0]) * 0.35, rod[1] + (pie[1] - rod[1]) * 0.35)
+            lz.pintar(tramo(m, rod, 1.9) | elipse(*rod, 1.9, 1.9) | tramo(rod, n, 1.8), piel, ("cil", rod[0], 4),
+                      borde=False)
+            lz.pintar(tramo(n, pie, 1.8), medias, ("cil", pie[0], 4), borde=False)
+        lz.pintar(caja(pie[0] - 4.6, pie[1] - 1.0, pie[0] + 2.4, pie[1] + 2.2, 1.5), zc, ("cil", pie[0] - 1, 5))
+        for x in range(int(pie[0] - 4), int(pie[0] + 2)):
+            lz.px(x, pie[1] + 1.2, (236, 236, 236) if k == 1.0 else (180, 180, 184))
+    cuerpo.pintar(caja(9.6, 36.5, 15.8, 40.5, 1.5), pa, ("cil", 12, 4))
+
+
+def _piernas_frente(lz, p, i, off, d):
+    pa, za = p["pantalon"], p.get("zapato", (30, 30, 36))
+    suelo = max(_pierna(j, CADERA)[2][1] for j in (i, i + 4))
+    lz.pintar(caja(6.5, 37 + off, 19.5, 41.5 + off, 1.5), pa, ("cil", 12, 9))
+    for (x0, x1), j in zip(((6.8, 11.8), (14.2, 19.2)), (i, i + 4)):
+        t = math.radians(CICLO[j % 8][0])
+        alto = suelo - _pierna(j, CADERA)[2][1]
+        fw = math.sin(t) * 2.0 * (1 if d == "frente" else -1)
+        y = min(0, round(-alto * 0.9 + fw))
+        lz.pintar(caja(x0, 40 + off, x1, 46.5 + y, 1), pa, ("cil", (x0 + x1) / 2 - 0.5, 4))
+        if p.get("short"):
+            lz.pintar(caja(x0 + 0.3, 41.8 + off, x1 - 0.3, 44.2 + y), p["piel"], ("cil", (x0 + x1) / 2 - 0.5, 4),
+                      borde=False)
+            lz.pintar(caja(x0 + 0.3, 44.2 + y, x1 - 0.3, 46.5 + y), p["medias"], ("cil", (x0 + x1) / 2 - 0.5, 4),
+                      borde=False)
+        elif alto > 1.2 and d == "frente":
+            for x in range(int(x0 + 1), int(x1)):
+                lz.px(x, 42 + off + y * 0.5, tonos(pa)[1])
+        gr = 0.5 if fw > 0.6 else 0
+        lz.pintar(caja(x0 - 2 - gr, 46 + y, (x1 + 0.4 if x0 < 12 else x1 + 2) + gr, 51.5 + y, 1.8), za,
+                  ("cil", (x0 + x1) / 2, 6))
+        for x in range(int(x0 - 1), int(x1 + 1)):
+            lz.px(x, 49 + y, (236, 236, 236))
+            if d == "espalda" and alto > 1.2:
+                lz.px(x, 50 + y, (200, 200, 204))
+        if d == "frente":
+            lz.px(int((x0 + x1) / 2), 47 + y, (226, 226, 230))
+
+
+def camina(p, d, i):
+    """Cuadro i (0..7) de la caminata: zancada con rodilla, brazos opuestos a las piernas y rebote del cuerpo."""
+    vista = "lado" if d in ("izquierda", "derecha") else d
+    off = BOB[i % 8]
+    patas, cuerpo, cab = Lienzo(), Lienzo(), Lienzo()
+    tn, tf = (math.radians(CICLO[j % 8][0]) for j in (i, i + 4))
+    if vista == "lado":
+        _piernas_lado(patas, p, i, cuerpo)
+        if not p.get("celular") and not p.get("sin_brazo"):
+            a = tf * 1.7
+            ex, ey = 13 + math.sin(a) * 11.5, 25 + math.cos(a) * 11.5
+            brazo(cuerpo, tuple(int(v * 0.74) for v in p["ropa"]), (13, 25), (ex, ey), 1.8)
+            cuerpo.pintar(elipse(ex, ey + 1, 1.6, 1.5), tuple(int(v * 0.82) for v in p["piel"]))
+        torso(cuerpo, p, 0, vista, ((0, 0), tn * 1.7))
+    else:
+        _piernas_frente(patas, p, i, off, vista)
+        s = 1 if vista == "frente" else -1
+        torso(cuerpo, p, 0, vista, ((round(math.sin(tf) * 2 * s), round(math.sin(tn) * 2 * s)), 0))
+    estampar(cuerpo, p)
+    cara(cab, p, vista)
+    pelo_completo(cab, p, vista)
+    if vista != "espalda":
+        ojos(cab, p, vista)
+        if p.get("bigote"):
+            bigote(cab, p, vista)
+    if p.get("audifonos") and vista == "frente" and not p.get("celular"):
+        audifonos(cab, p)
+    dx = -1 if vista == "lado" else 0
+    _rodar(cuerpo, dx, off)
+    _rodar(cab, dx, BOB[(i - 1) % 8] if i % 4 == 2 else off)     # la cabeza llega un cuadro tarde, una vez por paso
+    _encima(patas, cuerpo)
+    _encima(patas, cab)
+    sup = patas.superficie()
+    return pygame.transform.flip(sup, True, False) if d == "derecha" else sup
+
+
+# ---------------------------------------------------------------- festejo: salto con los brazos arriba
+# por cuadro (se agacha, despega, en el aire, aterriza): cuánto baja el cuerpo, (muslo, rodilla) de cada pierna
+# de costado y cuánto suben los pies de frente
+SALTO = ((2, ((48, 92), (56, 100)), 0), (-1, ((-6, 0), (-14, 4)), 0), (-1, ((58, 108), (36, 84)), 3),
+         (1, ((30, 60), (40, 70)), 0))
+# brazos de frente (codo, mano) del lado izquierdo; el derecho es su espejo
+SALTO_BRAZOS = (((3.2, 31.5), (5.4, 36.5)), ((3.6, 18), (4.8, 10.5)), ((1.4, 19), (-0.8, 11.2)),
+                ((0.6, 28), (-2.2, 24.5)))
+SALTO_LADO = ((0.55, 0.35), (math.pi + 0.5, math.pi + 0.2), (math.pi + 0.8, math.pi + 0.4), (-0.95, 0.95))
+
+
+def _pierna_angulos(t, b, hy):
+    t, b = math.radians(t), math.radians(b)
+    hx = 12.75
+    k = (hx - math.sin(t) * MUSLO, hy + math.cos(t) * MUSLO)
+    return (hx, hy), k, (k[0] - math.sin(t - b) * CANILLA, k[1] + math.cos(t - b) * CANILLA)
+
+
+def _brazo_recto(lz, p, ang, k):
+    ex, ey = 13 + math.sin(ang) * 11.5, 25 + math.cos(ang) * 11.5
+    brazo(lz, tuple(int(v * k) for v in p["ropa"]), (13, 25), (ex, ey), 1.8)
+    lz.pintar(elipse(ex, ey + (1 if math.cos(ang) > 0 else -0.6), 1.7, 1.6), tuple(int(v * min(1, k + 0.1)) for v in p["piel"]))
+
+
+def festeja(p, d, f):
+    """Cuadro f del salto de celebración (0 se agacha, 1 despega, 2 en el aire, 3 aterriza)."""
+    vista = "lado" if d in ("izquierda", "derecha") else d
+    baja, angs, sube = SALTO[f]
+    patas, cuerpo, cab, brazos = Lienzo(), Lienzo(), Lienzo(), Lienzo()
+    pa, za = p["pantalon"], p.get("zapato", (30, 30, 36))
+    q = dict(p, alza=("izq", "der"), sin_brazo=True, celular=False, libro=False, micro=False, planchas=False)
+    if vista == "lado":
+        geos = [_pierna_angulos(t, b, CADERA) for t, b in angs]
+        off = 51.5 - max(g[2][1] + 2.2 for g in geos) if f != 2 else -1
+        for (h, rod, pie), k in zip(reversed([_pierna_angulos(t, b, CADERA + off) for t, b in angs]), (0.66, 1.0)):
+            c, zc = tuple(int(v * k) for v in pa), tuple(int(v * k) for v in za)
+            patas.pintar(tramo(h, rod, 2.1) | elipse(*rod, 2.0, 2.0) | elipse(h[0], h[1], 2.3, 2.0), c, ("cil", rod[0], 4))
+            patas.pintar(tramo(rod, pie, 1.9) | elipse(*rod, 1.9, 1.9), c, ("cil", pie[0], 4))
+            if p.get("short"):
+                m = (h[0] + (rod[0] - h[0]) * 0.6, h[1] + (rod[1] - h[1]) * 0.6)
+                n = (rod[0] + (pie[0] - rod[0]) * 0.35, rod[1] + (pie[1] - rod[1]) * 0.35)
+                patas.pintar(tramo(m, rod, 1.9) | elipse(*rod, 1.9, 1.9) | tramo(rod, n, 1.8),
+                             tuple(int(v * k) for v in p["piel"]), ("cil", rod[0], 4), borde=False)
+                patas.pintar(tramo(n, pie, 1.8), tuple(int(v * k) for v in p["medias"]), ("cil", pie[0], 4), borde=False)
+            patas.pintar(caja(pie[0] - 4.6, pie[1] - 1.0, pie[0] + 2.4, pie[1] + 2.2, 1.5), zc, ("cil", pie[0] - 1, 5))
+            for x in range(int(pie[0] - 4), int(pie[0] + 2)):
+                patas.px(x, pie[1] + 1.2, (236, 236, 236) if k == 1.0 else (180, 180, 184))
+        cuerpo_y = round(off)
+        lejos, cerca = SALTO_LADO[f][1], SALTO_LADO[f][0]
+        _brazo_recto(cuerpo, p, lejos, 0.74)
+        cuerpo.pintar(caja(9.6, 36.5, 15.8, 40.5, 1.5), pa, ("cil", 12, 4))
+        torso(cuerpo, q, 0, vista)
+        _brazo_recto(brazos, p, cerca, 1.0)
+    else:
+        cuerpo_y = baja
+        patas.pintar(caja(6.5, 37 + baja, 19.5, 41.5 + baja, 1.5), pa, ("cil", 12, 9))
+        for (x0, x1), lado in (((6.8, 11.8), -1), ((14.2, 19.2), 1)):
+            xc = (x0 + x1) / 2
+            pie = 46.5 - sube - (0.6 if f == 1 else 0)
+            rod = (xc + lado * (1.6 if f in (0, 2, 3) else 0.2), (40 + baja + pie) / 2 - (1.2 if f == 2 else 0))
+            patas.pintar(tramo((xc, 40 + baja), rod, 2.5) | tramo(rod, (xc, pie), 2.4) | elipse(*rod, 2.5, 2.5), pa,
+                         ("cil", xc - 0.5, 4))
+            if p.get("short"):
+                patas.pintar(tramo(rod, (xc, pie), 2.2) | elipse(*rod, 2.2, 2.2), p["piel"], ("cil", xc - 0.5, 4),
+                             borde=False)
+                patas.pintar(caja(x0 + 0.3, pie - 2.3, x1 - 0.3, pie), p["medias"], ("cil", xc - 0.5, 4), borde=False)
+            if f in (0, 3):
+                for x in range(int(x0 + 1), int(x1)):
+                    patas.px(x, rod[1], tonos(pa)[1])
+            punta = 0.8 if f == 1 else 0
+            patas.pintar(caja(x0 - 2 + punta, pie - 0.5, (x1 + 0.4 if x0 < 12 else x1 + 2) - punta, pie + 5, 1.8), za,
+                         ("cil", xc, 6))
+            for x in range(int(x0 - 1), int(x1 + 1)):
+                patas.px(x, pie + 2.5, (236, 236, 236))
+                if vista == "espalda" and f == 2:
+                    patas.px(x, pie + 3.5, (200, 200, 204))
+        torso(cuerpo, q, 0, vista)
+        codo, mano = SALTO_BRAZOS[f]
+        for hombro, c, m in (((5.1, 25.5), codo, mano), ((20.9, 25.5), (sim(codo[0]), codo[1]), (sim(mano[0]), mano[1]))):
+            brazo(brazos, p["ropa"], hombro, c, 1.8)
+            brazo(brazos, p["piel"] if (p.get("camiseta") or p.get("polo")) else p["ropa"], c, m, 1.7)
+            brazos.pintar(elipse(m[0], m[1], 1.9, 1.8), p["piel"])
+    estampar(cuerpo, p)
+    cara(cab, p, vista)
+    pelo_completo(cab, p, vista)
+    if vista != "espalda":
+        ojos(cab, q, vista)
+        if p.get("bigote"):
+            bigote(cab, p, vista)
+        if vista == "frente":
+            expresion(cab, p, "feliz")
+    if p.get("audifonos") and vista == "frente":
+        audifonos(cab, p)
+    dx = -1 if vista == "lado" and f in (1, 2) else 0
+    for capa in (cuerpo, cab, brazos):
+        _rodar(capa, dx, cuerpo_y)
+    if f == 0 and vista != "lado":
+        _rodar(cab, 0, 1)                                # la cabeza se hunde un poco más al agacharse
+    for capa in (cuerpo, cab, brazos):
+        _encima(patas, capa)
+    sup = patas.superficie()
+    return pygame.transform.flip(sup, True, False) if d == "derecha" else sup
+
+
+# ---------------------------------------------------------------- patada (6 cuadros por vista)
+# apoya, carga atrás, impacta, sigue de largo arriba, recoge y se asienta:
+# (muslo, rodilla) de la pierna que patea y de la de apoyo, ángulo del brazo de cerca y del de lejos, inclinación
+PATEA = (((-20, 30), (10, 10), -0.6, 0.6, 0), ((-42, 100), (8, 16), -1.2, 0.9, 1), ((26, 8), (2, 12), 0.9, -0.9, 0),
+         ((72, 14), (-6, 6), 1.4, -1.2, 1), ((38, 70), (0, 8), 0.5, -0.5, 0), ((10, 22), (0, 6), 0.15, -0.15, 0))
+PATEA_CUADROS = 6
+
+
+def _pata(lz, p, h, rod, pie, k=1.0, lado=True, suela=False):
+    """Una pierna de cadera a pie (con short y medias si las lleva) y su zapatilla."""
+    pa, za = tuple(int(v * k) for v in p["pantalon"]), tuple(int(v * k) for v in p.get("zapato", (30, 30, 36)))
+    pierna = tramo(h, rod, 2.1) | elipse(*rod, 2.0, 2.0) | elipse(h[0], h[1], 2.3, 2.0) | tramo(rod, pie, 1.9)
+    lz.pintar(pierna, pa, ("cil", rod[0], 4))
+    if p.get("short"):
+        m = (h[0] + (rod[0] - h[0]) * 0.6, h[1] + (rod[1] - h[1]) * 0.6)
+        n = (rod[0] + (pie[0] - rod[0]) * 0.35, rod[1] + (pie[1] - rod[1]) * 0.35)
+        lz.pintar(tramo(m, rod, 1.9) | elipse(*rod, 1.9, 1.9) | tramo(rod, n, 1.8), tuple(int(v * k) for v in p["piel"]),
+                  ("cil", rod[0], 4), borde=False)
+        lz.pintar(tramo(n, pie, 1.8), tuple(int(v * k) for v in p["medias"]), ("cil", pie[0], 4), borde=False)
+    if lado:
+        lz.pintar(caja(pie[0] - 4.6, pie[1] - 1.0, pie[0] + 2.4, pie[1] + 2.2, 1.5), za, ("cil", pie[0] - 1, 5))
+        for x in range(int(pie[0] - 4), int(pie[0] + 2)):
+            lz.px(x, pie[1] + 1.2, (236, 236, 236) if k == 1.0 else (180, 180, 184))
+    elif suela:
+        lz.pintar(elipse(pie[0], pie[1] + 0.5, 3.3, 2.8), za)
+        lz.pintar(elipse(pie[0], pie[1] + 0.5, 2.1, 1.7), (224, 224, 228), borde=False)
+    else:
+        lz.pintar(caja(pie[0] - 3, pie[1] - 0.5, pie[0] + 3, pie[1] + 3.5, 1.6), za, ("cil", pie[0], 5))
+        for x in range(int(pie[0] - 2.5), int(pie[0] + 3)):
+            lz.px(x, pie[1] + 2, (236, 236, 236))
+
+
+def patea(p, d, f):
+    """Cuadro f de la patada: la pierna de cerca (de costado) o la derecha (de frente) le pega al balón."""
+    vista = "lado" if d in ("izquierda", "derecha") else d
+    (tk, bk), (ts, bs), cerca, lejos, inclina = PATEA[f]
+    atras, patas, cuerpo, cab, delante = Lienzo(), Lienzo(), Lienzo(), Lienzo(), Lienzo()
+    apoyo = _pierna_angulos(ts, bs, CADERA)
+    off = 51.5 - (apoyo[2][1] + 2.2)
+    sube = round(off)
+    if vista == "lado":
+        _pata(patas, p, *_pierna_angulos(ts, bs, CADERA + off), k=0.66)
+        _pata(patas, p, *_pierna_angulos(tk, bk, CADERA + off))
+        _brazo_recto(cuerpo, p, lejos, 0.74)
+        cuerpo.pintar(caja(9.6, 36.5, 15.8, 40.5, 1.5), p["pantalon"], ("cil", 12, 4))
+        torso(cuerpo, dict(p, libro=False, micro=False, planchas=False), 0, vista, ((0, 0), cerca))
+        dx = inclina
+    else:
+        s = 1 if vista == "frente" else -1
+        h0, k0, f0 = _pierna_angulos(tk, bk, CADERA)
+        hx, hy = 16.7, 40.5
+        proy = lambda q: (hx + (h0[0] - q[0]) * 0.12 * s, hy + (q[1] - h0[1]) * 0.85 + (h0[0] - q[0]) * 0.4 * s)
+        rod, pie = proy(k0), proy(f0)
+        rod = (rod[0] + 0.8, rod[1])
+        adelante = (h0[0] - f0[0]) * s
+        patas.pintar(caja(6.5, 37 + sube, 19.5, 41.5 + sube, 1.5), p["pantalon"], ("cil", 12, 9))
+        _pata(patas, p, (9.3, 40 + sube), (9.0, 44 + sube), (9.3, 47.5), lado=False)
+        capa = delante if adelante > -1 else atras
+        _pata(capa, p, (hx, hy + sube), (rod[0], rod[1] + sube * 0.5), pie, lado=False, suela=adelante > 2)
+        torso(cuerpo, p, 0, vista, ((round(math.sin(lejos) * 2 * s), round(math.sin(cerca) * 2 * s)), 0))
+        dx = 0
+    estampar(cuerpo, p)
+    cara(cab, p, vista)
+    pelo_completo(cab, p, vista)
+    if vista != "espalda":
+        ojos(cab, p, vista)
+    for capa in (cuerpo, cab):
+        _rodar(capa, dx if vista == "lado" else 0, sube)
+    base = atras
+    for capa in (patas, cuerpo, cab, delante):
+        _encima(base, capa)
+    sup = base.superficie()
+    return pygame.transform.flip(sup, True, False) if d == "derecha" else sup
+
+
+PATEAN = ["bryan"] + [f"futbol_{e}_{v}" for e in (0, 1) for v in range(5)]
+
+
+NO_CAMINAN = ("habla", "sentado", "pose", "saluda", "jala", "lee", "patea", "laptop")
+
+
+def caminantes():
+    return [n for n, p in REPARTO.items() if not any(p.get(k) for k in NO_CAMINAN)]
+
+
 # ---------------------------------------------------------------- reparto
-CAMISAS = [(70, 110, 170), (200, 170, 70), (90, 90, 95), (160, 80, 140),
-           (230, 230, 225), (60, 140, 120), (200, 110, 70), (40, 40, 48)]
 PELOS = [(40, 28, 24), (20, 16, 14), (90, 60, 30), (60, 40, 30)]
 PIELES = [(236, 190, 156), (214, 160, 120), (194, 140, 104), (242, 204, 178)]
 PANTALONES = [(52, 62, 104), (48, 52, 86), (62, 62, 74), (40, 44, 60)]
@@ -1140,6 +1792,39 @@ def caras(nombre):
 EMPUNA = ((("izq", (5.1, 25.5), (0.8, 14.5), (11.4, 1.5)), ("der", (20.9, 25.5), (25.2, 14.5), (14.6, 1.5))),
           (("der", (20.9, 25.5), (27.2, 17), (28, 5)),),
           (("izq", (5.1, 25.5), (-1.2, 17), (-2, 2)),))
+# el tajo: atrás (se prepara, manos arriba a la izquierda) y abajo (descargó, manos al pecho a la derecha)
+EMPUNA_ATRAS = ((("izq", (5.1, 25.5), (-1.5, 13), (5.5, 0.5)), ("der", (20.9, 25.5), (21, 12), (8.5, -1.5))),
+                (("der", (20.9, 25.5), (27.5, 15), (28, 1)),),
+                (("izq", (5.1, 25.5), (-1.5, 15), (-2, -1)),))
+EMPUNA_ABAJO = ((("izq", (5.1, 25.5), (8, 30), (18.5, 18.5)), ("der", (20.9, 25.5), (25.5, 26), (21.5, 16.5))),
+                (("der", (20.9, 25.5), (27, 25), (28, 17)),),
+                (("izq", (5.1, 25.5), (-1, 25), (-2, 16)),))
+
+
+GUARDIA = {   # (lado, hombro, codo, mano) de espaldas: Chais alza las planchas, Crackpi levanta los puños
+    "chais": ((("der", (20.9, 25.5), (26, 15), (23, 5)),), (("der", (20.9, 25.5), (26.5, 14), (23.5, 3.5)),)),
+    "crackpi": ((("izq", (5.1, 25.5), (-2.5, 21), (-1.5, 11)), ("der", (20.9, 25.5), (28.5, 21), (27.5, 11))),
+                (("izq", (5.1, 25.5), (-2.5, 21.5), (-1.5, 12.5)), ("der", (20.9, 25.5), (28.5, 21.5), (27.5, 12.5))))}
+
+
+def guardia(nombre):
+    """De espaldas, listo para pelear: dos cuadros que se alternan."""
+    p = REPARTO[nombre]
+    manga = p["piel"] if (p.get("camiseta") or p.get("polo")) else p["ropa"]
+    cuadros = []
+    for brazos in GUARDIA[nombre]:
+        s = sprite(dict(p, alza=[b[0] for b in brazos]), "espalda")
+        lz = Lienzo()
+        for _, hombro, codo, mano in brazos:
+            brazo(lz, p["ropa"], hombro, codo, 1.8)
+            brazo(lz, manga, codo, mano, 1.7)
+            if nombre == "chais":
+                en_mano(lz, dict(p, planchas=True), mano[0], mano[1])
+            else:
+                lz.pintar(elipse(mano[0], mano[1], 2.3, 2.1), p["piel"])
+        s.blit(lz.superficie(), (0, 0))
+        cuadros.append(s)
+    return cuadros
 
 
 def empuna(nombre):
@@ -1147,7 +1832,7 @@ def empuna(nombre):
     p = REPARTO[nombre]
     manga = p["piel"] if (p.get("camiseta") or p.get("polo")) else p["ropa"]
     cuadros = []
-    for brazos in EMPUNA:
+    for brazos in EMPUNA + EMPUNA_ATRAS + EMPUNA_ABAJO:
         s = sprite(dict(p, alza=[b[0] for b in brazos]), "espalda")
         lz = Lienzo()
         for _, hombro, codo, mano in brazos:
@@ -1183,13 +1868,20 @@ def main():
     for n in ("chais", "crackpi"):
         hojas[n + "_bebe"] = bebe(n, dorado=True)
         hojas[n + "_espada"] = empuna(n)
+        hojas[n + "_guardia"] = guardia(n)
+        hojas[n + "_empuja"] = [sprite(dict(REPARTO[n], empuja=True), d, f) for d in VISTAS for f in range(3)]
+        hojas[n + "_monta"] = monta(n)
+        hojas[n + "_duele"] = duele(n)
     for n in CLASE:
         hojas[f"clase_{n}_bebe"] = bebe("clase_" + n, dorado=False)
+    for n in cae_nombres():
+        hojas[n + "_cae"] = cae(n)
+    caminan = caminantes()
 
     def grupo(n):                    # cada grupo con su recorte para no cambiar el tamaño de los demás
         if n.endswith("_sueno"):
             return n
-        if n.endswith(("_bebe", "_espada")):
+        if n.endswith(("_bebe", "_espada", "_patea", "_guardia", "_empuja", "_monta", "_duele", "_cae")):
             return n.rsplit("_", 1)[1]
         if n in MENU:
             return "menu"
@@ -1199,15 +1891,30 @@ def main():
     recortes = {g: recorte({n: c for n, c in hojas.items() if grupo(n) == g}) for g in {grupo(n) for n in hojas}}
     rn = recortes[""]
     eje = PAD + int(EJE)                             # centrado en el cuerpo aunque el brazo salga a un lado
-    for g in ("bebe", "espada"):
+    for n in caminan:                # con el recorte de su hoja base: el cuadro quieto y los de caminar calzan
+        hojas[n + "_camina"] = [camina(REPARTO[n], d, i) for d in VISTAS for i in range(8)]
+    for n in caminan:
+        hojas[n + "_festeja"] = [festeja(REPARTO[n], d, f) for d in VISTAS for f in range(4)]
+    for n in PATEAN:
+        hojas[n + "_patea"] = [patea(REPARTO[n], d, f) for d in VISTAS for f in range(PATEA_CUADROS)]
+    recortes["patea"] = recorte({n: c for n, c in hojas.items() if n.endswith("_patea")})
+    r = recortes["patea"]
+    medio = max(eje - r.left, r.right - eje)
+    recortes["patea"] = pygame.Rect(eje - medio, r.y, 2 * medio, r.h)
+    recortes["festeja"] = recorte({n: c for n, c in hojas.items() if n.endswith("_festeja")})
+    r = recortes["festeja"]
+    medio = max(eje - r.left, r.right - eje)
+    recortes["festeja"] = pygame.Rect(eje - medio, r.y, 2 * medio, r.bottom - r.y)
+    for g in ("bebe", "espada", "patea", "guardia", "empuja", "monta", "duele", "cae"):
         r = recortes[g]
         medio = max(eje - r.left, r.right - eje)
         recortes[g] = pygame.Rect(eje - medio, r.y, 2 * medio, r.h)
     for n, cuadros in hojas.items():
-        r = recortes[grupo(n)]
-        hoja = pygame.Surface((r.w * 3, r.h * 4), pygame.SRCALPHA)
+        r = recortes["festeja" if n.endswith("_festeja") else grupo(n[:-7] if n.endswith("_camina") else n)]
+        k = len(cuadros) // 4 if n.endswith(("_camina", "_festeja", "_patea")) else 3
+        hoja = pygame.Surface((r.w * k, r.h * 4), pygame.SRCALPHA)
         for i, s in enumerate(cuadros):
-            hoja.blit(s, ((i % 3) * r.w, (i // 3) * r.h), r)
+            hoja.blit(s, ((i % k) * r.w, (i // k) * r.h), r)
         pygame.image.save(hoja, os.path.join(SALIDA, n + ".png"))
     os.makedirs(os.path.join(SALIDA, "caras"), exist_ok=True)
     for n in ("chais", "crackpi", "willy", "bryan", "darcy"):

@@ -41,27 +41,7 @@ INTRO_PAGES = [
     },
 ]
 
-TUTORIAL = [
-    ("WASD / Flechas", "Mover a Chais"),
-    ("ESPACIO", "Lanzar plancha (apunta sola al más cercano)"),
-    ("CLIC IZQ.", "Lanzar plancha hacia el mouse"),
-    ("E", "Hablar / recoger / subir a la Burrita"),
-    ("Q", "Difundir la verdad (onda; 1 carga por fuente oficial)"),
-    ("M", "Mapa grande"),
-    ("V", "Primera / tercera persona (mouse para mirar)"),
-    ("P / ESC", "Pausa"),
-    ("F11  ·  − / +", "Pantalla completa  ·  volumen"),
-]
 
-TUTORIAL_TIPS = [
-    "Globo verde = cree el rumor. Desmiéntelo con una plancha.",
-    "Las fuentes salen con la hora: SENAMHI ya, ENFEN 1:00 pm, INDECI 1:40 pm.",
-    "3 o más creyentes juntos = MONSTRUO que camina al Rectorado.",
-    "Si 3 monstruos llegan al rector, cierra la UNI y pierdes.",
-    "Hey Fit = vida y velocidad.  Donde Willy = pistas.",
-    "Busca a Manchas: ladra y espanta el rumor.",
-    "La flecha amarilla junto a Chais apunta a tu objetivo.",
-]
 
 RUMOR_LINES = [
     "¿Escuchaste el audio?", "¡Se desborda el Rímac!", "Dicen que cierran la UNI",
@@ -98,7 +78,6 @@ TIGER_TAUNTS = [
 CURED_LINES = ["¡Era fake!", "Ah ya, ENFEN no dijo eso", "Verifico antes de reenviar",
                "Uy, qué vergüenza", "¡Al examen entonces!"]
 
-CHAIS_LINES = ["¡Necesito ese punto!", "Fuentes oficiales, causa", "¡Verifica antes de reenviar!"]
 
 WILLY_TIPS = [
     "Willy: «La fuente del SENAMHI la vi tirada en el Estadio, causa.»",
@@ -191,32 +170,16 @@ AULA_LINEAS = ["¿Y si de verdad cierran la UNI?", "Mi tío dice que es fijo..."
                "Pásame el audio", "Yo ya no estudio nada", "¿Quién mandó ese audio?"]
 AULA_PROFE = ["El examen es a las 3:00 pm en punto.", "Nada de audios: solo fuentes oficiales.",
               "El FEN no toma exámenes. ¡A estudiar!"]
-AULA_INICIO = ("Aula R-205: un compañero se creyó el audio del rumor y lo está pasando a todos. "
-               "Desmiéntelo con una plancha [ESPACIO].")
-AULA_TRES = ("¡Ya se lo pasó a otros 3! Si 3 creyentes se juntan, forman un MONSTRUO del rumor. "
-             "Cuéntales la verdad: planchas [ESPACIO] o la verdad [Q], que desmiente a todos los de cerca.")
-AULA_JUNTOS = "¡Se juntaron! Así nace un monstruo del rumor. Acércate y usa la verdad [Q]: desmiente a todos juntos."
-AULA_CURADO = "¡Así se desmiente! Ahora sal del aula y sigue la flecha amarilla."
+AULA_INICIO = "Tu compañero se creyó el rumor. Desmiéntelo: {lanzar} lanza una plancha."
+AULA_TRES = "¡Contagió a 3! Si se juntan, forman un monstruo. {lanzar} plancha · {verdad} verdad en área"
+AULA_JUNTOS = "¡Se juntaron! Acércate y usa {verdad}: desmiente a todos a la vez."
+AULA_CURADO = "¡Así se desmiente! Sal del aula y sigue el círculo hasta tu objetivo."
 COMEDOR_LINEAS = ["¿Ya viste la tele?", "Dicen que mañana no hay comedor...", "Este arroz con pollo está buenazo",
                   "¿Me pasas la chicha?", "Si cierran la UNI, ¿quién me da almuerzo?"]
 COMEDOR_ATIENDE = ["¡Provecho, joven!", "¡Siguiente!", "Hoy hay arroz con pollo"]
 COMEDOR_COLADO = ["¡Oe, no te cueles!", "¡A la cola, causa!", "¡Habla, colado!"]
 COMEDOR_ALMUERZO = "¡Arroz con pollo y chicha morada! Vida al máximo"
 # en el despacho, con las 3 fuentes: (quién habla, línea)
-RECTOR_FINAL = [
-    ("rector", "Chais... afuera todos dicen que voy a cerrar la UNI. ¿Qué me traes?"),
-    ("chais", "Puros audios sin fuente, rector. Aquí están los comunicados oficiales."),
-    ("rector", "ENFEN: no hay desborde. SENAMHI: sin alerta roja. INDECI: no hay evacuación..."),
-    ("rector", "Entonces no hay nada que cerrar. ¡La UNI sigue abierta! Y tú... ¡al examen!"),
-]
-RECTOR_FINAL_COOP = [
-    ("rector", "¿Chais y Crackpi? Afuera todos dicen que voy a cerrar la UNI. ¿Qué me traen?"),
-    ("chais", "Puros audios sin fuente, rector. Aquí están los comunicados oficiales."),
-    ("crackpi", "Ninguno dice que se desborde el Rímac. Lo revisamos los dos."),
-    ("rector", "ENFEN: no hay desborde. SENAMHI: sin alerta roja. INDECI: no hay evacuación..."),
-    ("rector", "Entonces no hay nada que cerrar. ¡La UNI sigue abierta! Y ustedes... ¡al examen!"),
-]
-RECTOR_AYUDARON = ("rector", "Y me cuentan que medio campus salió a ayudarlos. Así se para un rumor.")
 RECTOR_SECRETARIA = "El rector lo espera, joven. ¿Trae las fuentes?"
 RECTOR_SECRETARIA_COOP = "El rector los espera, jóvenes. ¿Traen las fuentes?"
 RECTOR_LINEAS = ["¿Qué es ese alboroto afuera?", "Sin fuentes oficiales no firmo nada."]
@@ -260,7 +223,6 @@ TESISTA_REINTENTO = "¿Lo intentamos otra vez? Me queda poco para sustentar..."
 TESISTA_GANASTE = ["¡Perfecto! Con estos datos el rector va a ver que el audio es falso.",
                    "Voy ahora mismo al Rectorado a mostrarle la tesis."]
 TESISTA_PERDISTE = "Uy... se mezcló mucho spam. Si quieres lo intentamos de nuevo."
-TESISTA_LISTO = "¡Gracias! Ya voy camino al Rectorado."
 
 ENCUESTA_PREGUNTA = "¿Qué haces cuando te llega un audio alarmante?"
 ENCUESTA_REALES = [

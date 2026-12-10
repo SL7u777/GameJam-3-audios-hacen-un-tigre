@@ -108,9 +108,10 @@ def radio_cierre(t, rmax):
 class Entrada:
     """Efecto sobre la escena recién puesta: el blanco se disuelve o el iris se abre."""
 
-    def __init__(self, tipo, dur, centro=None):
+    def __init__(self, tipo, dur, centro=None, previa=None):
         self.tipo, self.dur, self.t = tipo, dur, 0.0
         self.centro = centro or (S.WIDTH // 2, S.HEIGHT // 2)
+        self.previa = previa                     # «cruce»: la pantalla anterior se desliza y se desvanece
 
     @property
     def vivo(self):
@@ -119,7 +120,11 @@ class Entrada:
     def draw(self, surf, dt):
         self.t += dt
         k = min(1.0, self.t / self.dur)
-        if self.tipo == "destello":
+        if self.tipo == "cruce":
+            if self.previa is not None:
+                self.previa.set_alpha(int(255 * (1 - suave(k))))
+                surf.blit(self.previa, (-int(70 * suave(k)), 0))
+        elif self.tipo == "destello":
             destello(surf, 1 - k)
         else:
             iris(surf, self.centro, radio_max(surf, self.centro) * suave(k))
