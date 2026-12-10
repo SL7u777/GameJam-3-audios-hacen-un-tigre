@@ -164,6 +164,7 @@ SUSTI_JEFES_META = (("cadena", 0.2), ("megafono", 0.43), ("captura", 0.7))   # f
 SUSTI_JEFE_CADA = 35         # en Infinito, derrotados entre jefe y jefe (×2 de a dos)
 SUSTI_GUIA = 2.8             # guía rápida de lo nuevo antes de empezar (se salta con cualquier tecla)
 SUSTI_LISTOS = 1.4           # «¿LISTOS?» antes de empezar
+PODER_PUNTOS = 1.5            # puntos mientras dura el poder de Crackpi, Willy, Edy o Darcy (Chais: ×2)
 SUSTI_TIEMPO = 80            # el reloj empieza en 1:20
 SUSTI_TIEMPO_KILL = 0.8      # segundos que da cada derrota
 SUSTI_RELOJ_VEL = 1.15       # el reloj corre un poco más rápido que el tiempo real

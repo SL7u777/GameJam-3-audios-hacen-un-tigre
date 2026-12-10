@@ -70,12 +70,12 @@ class Poderes:
         elif p.pj == "edy":
             p.lluvia_cd = 0.4
             p.say("¡MODO GOLAZO!", "curado", 1.6)
-            play.cartel = ("¡MODO GOLAZO!", "Patea pelotas y llueven goles sobre los monstruos", VERDE, 0.0)
+            play.cartel = ("¡MODO GOLAZO!", "Patea pelotas que llueven sobre los monstruos · puntos ×1.5", VERDE, 0.0)
             play.audio.play("shoot")
         else:
             p.caja_cd = 0.0
             p.say("¡Hagan sus apuestas!", "curado", 1.6)
-            play.cartel = ("¡CAJA SORPRESA!", "Deja cajas que revientan: bombazo, cartas o racimo", ROSA, 0.0)
+            play.cartel = ("¡CAJA SORPRESA!", "Cajas que revientan: bombazo, cartas o racimo · puntos ×1.5", ROSA, 0.0)
             play.audio.play("source")
         play.effects.append({"type": "polvo", "x": p.x, "y": p.y, "t": 0.0})
 
@@ -96,8 +96,8 @@ class Poderes:
             if i == 0:
                 a.speech_delay = 2.2
             self.ayudantes.append(a)
-        play.cartel = ("¡LLEGÓ EL GRUPO!", "Se toman un Hey Fit y lanzan planchas a tu lado"
-                       + (" (uno apoya a tu pata)" if otro else ""), ORO, 0.0)
+        play.cartel = ("¡LLEGÓ EL GRUPO!", "Lanzan planchas a tu lado" + (" (y apoyan a tu pata)" if otro else "")
+                       + " · puntos ×1.5", ORO, 0.0)
         play.audio.play("source")
 
     # --- lógica ----------------------------------------------------------------------

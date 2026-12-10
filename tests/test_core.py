@@ -3480,3 +3480,17 @@ def test_cinematica_del_rectorado_espera_al_companero_que_viene_lejos():
     assert f.guardia_t is not None and f.espera < ESPERA_MAX
     for i, q in enumerate(play.jugadores):                                 # ya en su sitio al ponerse en guardia
         assert math.hypot(q.x - f._puesto(i)[0], q.y - f._puesto(i)[1]) < 20
+
+
+def test_poderes_dan_puntos_x15_y_la_amanecida_x2():
+    s = _susti_listo(("crackpi", "willy"))
+    s.combo = 0
+    assert s.multiplicador == 1.0
+    s.jugadores[1].poder_t = 3.0                                  # Willy con su grupo
+    assert s.multiplicador == S.PODER_PUNTOS == 1.5
+    s.jugadores[1].poder_t = 0.0
+    s.jugadores[0].capi = 3.0                                     # Crackpi capibara
+    assert s.multiplicador == 1.5
+    c = _susti_listo(("chais",))
+    c.combo, c.amanece = 0, 2.0
+    assert c.multiplicador == 2.0

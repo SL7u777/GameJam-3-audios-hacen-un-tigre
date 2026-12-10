@@ -35,10 +35,10 @@ COLOR_JUGADOR = ((255, 150, 160), (130, 200, 255))
 # personaje: (nombre, poder, color del poder, qué hace)
 PERSONAJES = {
     "chais": ("Chais", "AMANECIDA", (255, 170, 60), "Planchas sin límite, disparo rápido y puntos ×2."),
-    "crackpi": ("Crackpi", "CAPIBARA", (130, 200, 255), "Se vuelve capibara: nada le hace daño y aplasta en área."),
-    "willy": ("Willy", "LLEGÓ EL GRUPO", (255, 214, 70), "Llega el grupo de estudio y lanza planchas a tu lado. Te cura."),
-    "edy": ("Edy", "MODO GOLAZO", (120, 230, 140), "Patea pelotas que rebotan y llueven goles sobre los monstruos."),
-    "darcy": ("Darcy", "CAJA SORPRESA", (240, 120, 160), "Deja cajas que revientan: bombazo, lluvia de cartas o racimo."),
+    "crackpi": ("Crackpi", "CAPIBARA", (130, 200, 255), "Capibara: nada le hace daño, aplasta en área. Puntos ×1.5."),
+    "willy": ("Willy", "LLEGÓ EL GRUPO", (255, 214, 70), "Su grupo lanza planchas a tu lado y te cura. Puntos ×1.5."),
+    "edy": ("Edy", "MODO GOLAZO", (120, 230, 140), "Patea pelotas que llueven sobre los monstruos. Puntos ×1.5."),
+    "darcy": ("Darcy", "CAJA SORPRESA", (240, 120, 160), "Cajas que revientan: bombazo, cartas o racimo. Puntos ×1.5."),
 }
 FIN_DUR = {"meta": 4.4, "tiempo": 3.8, "sueño": 4.6}
 AVISO_FIN = 1.6     # últimos segundos del poder: el personaje parpadea
@@ -570,7 +570,7 @@ class SustiScene(PlayScene):
         p.say("¡OÑOOO!", "tigre", 1.8)
         self.effects.append({"type": "polvo", "x": p.x, "y": p.y, "t": 0.0})
         tecla = "ESPACIO" if p is self.jugadores[0] else "J"
-        self.cartel = ("¡MODO CAPIBARA!", f"Crackpi aplasta en área con {tecla} y nada le hace daño", (130, 200, 255), 0.0)
+        self.cartel = ("¡MODO CAPIBARA!", f"Aplasta en área con {tecla}, nada le hace daño y puntos ×1.5", (130, 200, 255), 0.0)
         self.shake = 0.4
         self.audio.play("monster")
 
@@ -1260,9 +1260,13 @@ class SustiScene(PlayScene):
 
     @property
     def multiplicador(self):
-        """Puntos: el combo suma 10 % por derrota seguida (tope ×3) y la AMANECIDA duplica."""
+        """Puntos: el combo suma 10 % por derrota seguida (tope ×3); la AMANECIDA duplica y los demás poderes,
+        mientras duran, dan ×1.5 (si hay dos activos vale el mayor)."""
         k = min(S.COMBO_TOPE, 1 + 0.1 * max(0, self.combo - 1))
-        return k * (2 if self.amanece > 0 else 1)
+        poder = 2.0 if self.amanece > 0 else 1.0
+        if any(q.pj != "chais" and self.poder_activo(q) for q in self.jugadores):
+            poder = max(poder, S.PODER_PUNTOS)
+        return k * poder
 
     def _cuenta(self, m):
         """Cuántos derrotados suma: la Cadena y la Captura cuentan una sola vez, al caer la última parte."""
