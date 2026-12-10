@@ -39,6 +39,12 @@ def _pista(eventos, nombre):
     return b"MTrk" + struct.pack(">I", len(datos)) + datos
 
 
+def _fuerza(c, paso, base):
+    """La «dinámica» por compás también se nota en el MIDI (fuerza de cada nota)."""
+    din = c.get("dinamica")
+    return max(1, min(127, int(base * (din[(paso // 16) % len(din)] if din else 1.0))))
+
+
 def midi(c, vueltas=2):
     mel, pasos = chip.melodia(c["melodia"])
     chords = chip.acordes(c["acordes"])
@@ -53,18 +59,20 @@ def midi(c, vueltas=2):
         for v in range(vueltas):
             for nota, paso, d in eventos:
                 t0 = (paso + v * pasos) * PASO
-                evs.append((t0, bytes([0x90 | canal, nota, fuerza])))
+                evs.append((t0, bytes([0x90 | canal, nota, _fuerza(c, paso, fuerza)])))
                 evs.append((t0 + int(d * PASO * 0.92), bytes([0x80 | canal, nota, 0])))
         pistas.append(_pista(evs, nombre))
     evs = []
-    patron = chip.BATERIAS[c.get("bateria", "pop")]
     for v in range(vueltas):
         for b in range(pasos // 16):
+            estilo = chip._por_compas(c.get("bateria", "pop"), b)
+            patron = "" if estilo == "-" else chip.BATERIAS[estilo]
             for k, ch in enumerate(patron):
                 if ch in BATERIA_GM:
                     t0 = (v * pasos + b * 16 + k) * PASO
                     golpe = BATERIA_GM[ch]
-                    evs.append((t0, bytes([0x99, golpe, 110 if ch == "k" else 95 if ch == "s" else 60])))
+                    base = 110 if ch == "k" else 95 if ch == "s" else 60
+                    evs.append((t0, bytes([0x99, golpe, _fuerza(c, b * 16 + k, base)])))
                     evs.append((t0 + PASO // 2, bytes([0x89, golpe, 0])))
     pistas.append(_pista(evs, "Batería"))
     return b"MThd" + struct.pack(">IHHH", 6, 1, len(pistas), PPQ) + b"".join(pistas)

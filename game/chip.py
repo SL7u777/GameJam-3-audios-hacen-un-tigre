@@ -72,6 +72,8 @@ BAJOS = {
     "pulso": (8, [(0, 0, 1), (1, 0, 1), (2, 0, 1), (3, 1, 1), (4, 0, 1), (5, 0, 1), (6, 0, 1), (7, -1, 1)]),
     "pedal16": (16, [(i, 12 if i in (6, 14) else 0, 1) for i in range(16)]),     # pedal pesado en semicorcheas
     "acecho": (16, [(0, 0, 6), (6, 0, 2), (8, 1, 4), (12, 0, 2), (14, -1, 2)]),   # medio tiempo con vecino cromático
+    "redonda": (16, [(0, 0, 16)]),                                                # una nota larga por compás
+    "latido": (16, [(0, 0, 2), (3, 0, 2), (8, 0, 2), (11, 0, 2)]),               # tun-tun, tun-tun
 }
 BATERIAS = {
     "pop": "k.h.s.hkk.h.s.h.",
@@ -86,7 +88,16 @@ BATERIAS = {
     "merc": "k..k..s.k.k..s.h",          # sincopada y marcial
     "acecho": "k.h.h.h.s.h.h.kh",        # medio tiempo: un solo golpe de caja por compás
     "frenesi": "k.hsk.hsk.hskhss",       # frenética, para aguantar oleadas
+    "latido": "k..k............",        # tun-tun (corazón)
+    "latido2": "k..k....s..k....",       # tun-tun que se acelera
+    "redoble": "s.s.s.s.ssssrrrr",       # redoble que anuncia algo grande
+    "himno": "k...s...k.k.s...",         # marcha triunfal
 }
+
+
+def _por_compas(estilo, b):
+    """Un estilo fijo o una lista con uno por compás (se repite); «-» es silencio."""
+    return estilo[b % len(estilo)] if isinstance(estilo, list) else estilo
 
 
 def _tono(raiz, ints, semi, base):
@@ -97,9 +108,12 @@ def _tono(raiz, ints, semi, base):
 
 
 def bajo(estilo, chords, base=36):
-    largo, patron = BAJOS[estilo]
     ev = []
     for t0, d, raiz, ints in chords:
+        e = _por_compas(estilo, t0 // 16)
+        if e == "-":
+            continue
+        largo, patron = BAJOS[e]
         for rep in range(0, d, largo):
             for off, semi, dd in patron:
                 if rep + off < d:
@@ -196,11 +210,14 @@ def render(c, tempo=1.0, transp=0, vueltas=1, normalizar=True):
     def t_de(paso):
         return (paso + (swing * 2 if paso % 4 == 2 else 0)) * paso_s
 
+    dinamica = c.get("dinamica")                       # volumen de cada compás (crescendos, intros suaves)
+
     def poner(muestras, paso, vuelta):
         i0 = int((t_de(paso) + vuelta * pasos * paso_s) * RATE)
         n = min(len(muestras), len(buf) - i0)
         if n > 0:
-            buf[i0:i0 + n] += muestras[:n]
+            g = dinamica[int(paso // 16) % len(dinamica)] if dinamica else 1.0
+            buf[i0:i0 + n] += muestras[:n] * g
 
     voces = [
         (mel, "mel"),
@@ -225,8 +242,9 @@ def render(c, tempo=1.0, transp=0, vueltas=1, normalizar=True):
                 else:
                     s = _triangulo(f, n) * 0.32 * _env(n, ataque=0.001, caida=2.0, sostener=0.8)
                 poner(s * g, paso % pasos, v + paso // pasos)
-        patron = BATERIAS[c.get("bateria", "pop")]
         for b in range(pasos // 16):
+            estilo = _por_compas(c.get("bateria", "pop"), b)
+            patron = "" if estilo == "-" else BATERIAS[estilo]
             for k, ch in enumerate(patron):
                 if ch != ".":
                     poner(_golpe(ch, int(0.25 * RATE)), b * 16 + k, v)
