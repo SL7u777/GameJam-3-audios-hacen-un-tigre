@@ -70,6 +70,8 @@ BAJOS = {
     "riff": (16, [(0, 0, 2), (2, 0, 2), (4, 6, 2), (6, 7, 2), (8, 0, 2), (10, 12, 2), (12, 6, 2), (14, 7, 2)]),
     "ostinato": (8, [(0, 0, 2), (2, 0, 1), (3, 1, 1), (4, 0, 2), (6, 7, 2)]),
     "pulso": (8, [(0, 0, 1), (1, 0, 1), (2, 0, 1), (3, 1, 1), (4, 0, 1), (5, 0, 1), (6, 0, 1), (7, -1, 1)]),
+    "pedal16": (16, [(i, 12 if i in (6, 14) else 0, 1) for i in range(16)]),     # pedal pesado en semicorcheas
+    "acecho": (16, [(0, 0, 6), (6, 0, 2), (8, 1, 4), (12, 0, 2), (14, -1, 2)]),   # medio tiempo con vecino cromático
 }
 BATERIAS = {
     "pop": "k.h.s.hkk.h.s.h.",
@@ -81,6 +83,9 @@ BATERIAS = {
     "march": "k.r.s.rrk.r.srrr",
     "boss": "k.k.s.k.kk..s.kh",
     "gallop": "k.hks.hkk.hks.hk",
+    "merc": "k..k..s.k.k..s.h",          # sincopada y marcial
+    "acecho": "k.h.h.h.s.h.h.kh",        # medio tiempo: un solo golpe de caja por compás
+    "frenesi": "k.hsk.hsk.hskhss",       # frenética, para aguantar oleadas
 }
 
 
@@ -202,11 +207,13 @@ def render(c, tempo=1.0, transp=0, vueltas=1, normalizar=True):
         (armonia(c.get("armonia", "stab"), chords, mel, c.get("arm_base", 60)), "arm"),
         (bajo(c.get("bajo", "bounce"), chords, c.get("bajo_base", 36)), "bajo"),
     ]
+    mezcla = c.get("mezcla", {})                       # volumen de cada canal (1 = normal)
     for v in range(vueltas):
         for eventos, voz in voces:
+            g = mezcla.get(voz, 1.0)
             for m, paso, d in eventos:
                 n = max(1, int(d * paso_s * RATE * (0.92 if voz != "bajo" else 0.85)))
-                f = hz(m + transp)
+                f = hz(m + transp + (c.get("mel_transp", 0) if voz == "mel" else 0))
                 if voz == "mel":
                     largo = d * paso_s > 0.25
                     s = _pulso(f, n, c.get("duty", 0.5), 0.012 if largo else 0.0) * 0.30
@@ -217,7 +224,7 @@ def render(c, tempo=1.0, transp=0, vueltas=1, normalizar=True):
                     s *= _env(n, caida=8.0, sostener=0.35)
                 else:
                     s = _triangulo(f, n) * 0.32 * _env(n, ataque=0.001, caida=2.0, sostener=0.8)
-                poner(s, paso % pasos, v + paso // pasos)
+                poner(s * g, paso % pasos, v + paso // pasos)
         patron = BATERIAS[c.get("bateria", "pop")]
         for b in range(pasos // 16):
             for k, ch in enumerate(patron):

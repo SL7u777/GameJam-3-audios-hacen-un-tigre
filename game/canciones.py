@@ -185,6 +185,50 @@ MOMENTOS = {
     "9": "Modo SUSTI",
 }
 
+# Propuestas nuevas (10-dic), originales e inspiradas en referencias del equipo: mismo carácter (tonalidad,
+# tempo, peso del bajo, ritmo), no las mismas melodías. Exportar: python tools/exportar_musica.py
+PROPUESTAS = {
+    "p1": {"titulo": "Operación Rectorado", "momento": "Menú",
+           "inspirada": "Resident Evil 4 Remake – The Mercenaries (tema principal): La menor, ~143 BPM, "
+                        "bajo pesado, acordes prestados (Sol menor, Re mayor) que le dan aire épico y oscuro",
+           "bpm": 143, "duty": 0.5, "mel_transp": -12, "mezcla": {"bajo": 1.9, "mel": 0.8, "arm": 0.7},
+           "acordes": ["Am", "F", "Gm", "D", "Am", "F", "Bb C", "E"],
+           "melodia": "A4/4 E5/4 A5/6 G5/2 | F5/3 E5/3 C5/2 A4/8 | D5/4 G5/4 Bb5/6 A5/2 | A5/3 F#5/3 D5/2 A4/8 |"
+                      "A5/2 B5/2 C6/4 E6/4 D6/2 C6/2 | C6/3 A5/3 F5/2 C6/4 A5/4 | D6/4 Bb5/4 E6/4 C6/4 |"
+                      "B5/2 G#5/2 E5/4 G#5/4 B5/4",
+           "bajo": "riff", "armonia": "stab", "bateria": "merc"},
+    "p2": {"titulo": "Rumor en el campus", "momento": "Campaña (fases)",
+           "inspirada": "«The High-Schooler who Spirited Away in a Dream» y «The Lie that Nearly Sealed the "
+                        "Student's Fate» (Otherworldly Paradox): La menor, ~160 BPM, melodía brillante y rápida, "
+                        "Lam–Rem–Fa–Mi (menor armónica)",
+           "bpm": 160, "duty": 0.25, "mezcla": {"bajo": 0.25, "mel": 1.5, "arm": 1.3},
+           "acordes": ["Am", "Dm", "F", "E", "Am", "Dm", "F E", "Am"],
+           "melodia": "E5/1 A5/1 C6/1 E6/1 D6/2 C6/2 B5/2 C6/2 A5/4 | F5/1 A5/1 D6/1 F6/1 E6/2 D6/2 C6/2 D6/2 A5/4 |"
+                      "C6/2 A5/2 F5/2 A5/2 C6/2 F6/2 E6/2 C6/2 | B5/2 G#5/2 E5/2 G#5/2 B5/4 E6/4 |"
+                      "A6/3 G#6/1 A6/2 E6/2 C6/2 E6/2 A5/4 | F6/3 E6/1 D6/2 A5/2 F5/2 A5/2 D6/4 |"
+                      "C6/2 D6/2 E6/2 F6/2 G#6/2 F6/2 E6/2 D6/2 | C6/2 B5/2 A5/8 r/4",
+           "bajo": "drive", "armonia": "arp16", "bateria": "drive"},
+    "p3": {"titulo": "Acecho", "momento": "El Tigre (jefe)",
+           "inspirada": "HUNK's Theme (RE4 Remake, The Mercenaries): La menor, ~160 BPM con sensación de medio "
+                        "tiempo, bajo pedal muy pesado, el acorde de Fa menor como sombra cromática",
+           "bpm": 160, "duty": 0.5, "mel_transp": -12, "mezcla": {"bajo": 2.0, "mel": 0.75, "arm": 0.6},
+           "acordes": ["Am", "Am", "C", "Fm", "Am", "Am", "F", "E"],
+           "melodia": "A5/6 r/2 G#5/2 A5/2 C6/4 | B5/4 G#5/4 E5/8 | E5/2 G5/2 C6/6 B5/2 C6/2 D6/2 |"
+                      "Eb6/4 C6/4 Ab5/6 r/2 | A5/2 r/2 A5/2 C6/2 E6/4 F6/4 | E6/2 D#6/2 E6/2 C6/2 A5/8 |"
+                      "F6/4 E6/2 C6/2 A5/4 F5/4 | E5/2 F5/2 G#5/4 B5/4 r/4",
+           "bajo": "pedal16", "armonia": "pad", "bateria": "acecho"},
+    "p4": {"titulo": "Última resistencia", "momento": "Modo SUSTI",
+           "inspirada": "Bite By Night – The Last Dance (Ennard): La menor, ~162 BPM, mucho bajo, va y viene entre "
+                        "Mi y La menor y sube con Fa y Si bemol; energía que no baja hasta el final",
+           "bpm": 168, "duty": 0.25, "mezcla": {"bajo": 1.6, "arm": 0.8},
+           "acordes": ["E", "Am", "E", "Am", "F", "Bb", "G", "E"],
+           "melodia": "B5/2 B5/2 B5/2 G#5/2 E5/4 G#5/4 | A5/2 C6/2 E6/4 D6/2 C6/2 A5/4 |"
+                      "B5/2 D6/2 E6/2 G#6/2 F6/2 E6/2 D6/4 | C6/4 A5/4 E5/8 |"
+                      "A5/2 C6/2 F6/2 E6/2 F6/2 A6/2 G6/4 | F6/2 D6/2 Bb5/4 D6/2 F6/2 Bb6/4 |"
+                      "G6/2 F6/2 D6/2 B5/2 D6/2 G6/2 F6/4 | E6/4 G#6/4 B6/4 r/4",
+           "bajo": "gallop", "armonia": "arp16", "bateria": "frenesi"},
+}
+
 # canción que usa el juego en cada momento (se cambia cuando el equipo escoja)
 ELEGIDAS = {"fase1": "1b", "fase2": "2b", "tigre": "4a", "dorado": "5a", "apuro": "4a",
             "aula": "6a", "rectorado": "8b", "susti": "9a", "susti_jefe": "4c", "elegir": "10a"}
