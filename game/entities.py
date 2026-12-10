@@ -320,7 +320,7 @@ class Monster(Entity):
         if self.mediano:
             return self.mediano.upper()
         if self.mini:
-            return "MINI TIGRE"
+            return getattr(self, "apodo", "MINI TIGRE")
         return "EL TIGRE" if self.tiger else f"x{self.members}"
 
     @property
@@ -474,8 +474,9 @@ class Monster(Entity):
         return None
 
     def _fin(self, a, cd):
-        self.cds[a["tipo"]] = S.MEDIANO_CD[a["tipo"]] if self.mediano else cd * (1.4 if self.mini else 1.0)
-        self.pausa = S.MEDIANO_PAUSA if self.mediano else S.TIGRE_PAUSA * (1.3 if self.mini else 1.0)
+        furia = (S.FURIA_CD, S.FURIA_PAUSA) if self.furia else (1.0, 1.0)      # enfurecido: ataca más seguido
+        self.cds[a["tipo"]] = S.MEDIANO_CD[a["tipo"]] if self.mediano else cd * (1.4 if self.mini else 1.0) * furia[0]
+        self.pausa = S.MEDIANO_PAUSA if self.mediano else S.TIGRE_PAUSA * (1.3 if self.mini else 1.0) * furia[1]
         self.ataque = None
 
     def _zarpazo(self, a, dt, world, player):

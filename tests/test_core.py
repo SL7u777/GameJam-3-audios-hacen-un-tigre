@@ -3494,3 +3494,57 @@ def test_poderes_dan_puntos_x15_y_la_amanecida_x2():
     c = _susti_listo(("chais",))
     c.combo, c.amanece = 0, 2.0
     assert c.multiplicador == 2.0
+
+
+def _tigre_susti(s):
+    s._llega_jefe("tigre")
+    t = next(m for m in s.monsters if m.tiger)
+    p = s.player
+    t.x, t.y = s.world.nearest_free(p.x + 120, p.y, 46)
+    for q in s.jugadores:
+        q.max_hp = q.hp = 1e6
+    return t
+
+
+def test_susti_tigre_enfurecido_encierra_con_sus_cachorros_solo():
+    s = _susti_listo(("chais",))
+    t = _tigre_susti(s)
+    s.update(1 / 30)
+    assert s.encierro is None
+    t.hp = t.max_hp * 0.45
+    s.update(1 / 30)
+    e = s.encierro
+    assert e is not None and t.furia and len(e.hijos) == S.ENCIERRO_HIJOS
+    assert e.encerrado is s.player and "CHAIS" in s.cartel[0]
+    p = s.player
+    p.x, p.y = e.cx + S.ENCIERRO_RADIO + 200, e.cy                       # intenta salir: el círculo lo retiene
+    for _ in range(40):
+        s.update(1 / 30)
+    assert math.hypot(p.x - e.cx, p.y - e.cy) <= S.ENCIERRO_RADIO
+    assert math.hypot(t.x - e.cx, t.y - e.cy) > S.ENCIERRO_RADIO        # el Tigre ronda por fuera
+    for h in e.hijos:
+        h.hit(1e6)
+    for _ in range(3):
+        s.update(1 / 30)
+    salto = next(x for x in e.saltos if x["m"] is t)                    # cayó el último: salta adentro a pelear
+    assert math.hypot(salto["x1"] - e.cx, salto["y1"] - e.cy) < 80
+    for _ in range(60):
+        s.update(1 / 30)
+    assert s.encierro is None and s.encierro_usado
+
+
+def test_susti_tigre_encierra_a_uno_y_caza_al_otro_de_a_dos():
+    s = _susti_listo(("chais", "crackpi"))
+    t = _tigre_susti(s)
+    p1, p2 = s.jugadores
+    p2.x, p2.y = s.world.nearest_free(p1.x - 700, p1.y, p2.radius)
+    t.hp = t.max_hp * 0.45
+    s.update(1 / 30)
+    e = s.encierro
+    assert e.encerrado is p1 and e.otro is p2 and len(e.hijos) == S.ENCIERRO_HIJOS + 1
+    assert s._objetivo(t) is p2 and all(s._objetivo(h) is p1 for h in e.hijos)
+    tiempo = 0.0
+    while s.encierro is not None and tiempo < S.ENCIERRO_MAX + 3:
+        s.update(1 / 30)
+        tiempo += 1 / 30
+    assert s.encierro is None and tiempo > S.ENCIERRO_MAX - 1             # se abre solo si tardan mucho

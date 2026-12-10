@@ -116,6 +116,11 @@ TIGRE_GOLPE_CD = 0.8
 # repertorio del Tigre además del salto; entre un ataque y otro descansa TIGRE_PAUSA
 TIGRE_ATAQUES = ("zarpazo", "embestida", "rugido")
 TIGRE_PAUSA = 1.15
+FURIA_CD, FURIA_PAUSA = 0.55, 0.55   # enfurecido (rojo): recarga sus ataques y descansa en algo más de la mitad
+FURIA_DANO = 1.2              # y en el SUSTI además pega un 20 % más fuerte (en la campaña no)
+# SUSTI: a media vida el Tigre encierra a un jugador con sus cachorros (game/encierro.py)
+ENCIERRO_UMBRAL, ENCIERRO_RADIO, ENCIERRO_MAX = 0.5, 330, 25.0
+ENCIERRO_HIJOS, ENCIERRO_VIDA = 3, 0.12      # cachorros (+1 de a dos) y su vida (× la del Tigre)
 # con las 3 fuentes, al acercarse al Rectorado el Tigre embosca: su sombra te sigue, se fija y cae
 FINAL_RADIO = 650            # con las 3 fuentes, a esta distancia del Rectorado empieza la batalla final
 FINAL_VIDA = 5.0             # el Tigre de la batalla final: vida × esto, peleada por tercios

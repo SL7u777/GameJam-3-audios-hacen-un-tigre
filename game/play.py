@@ -1215,7 +1215,7 @@ class PlayScene:
             return
         if tipo == "rugido":
             self.effects.append({"type": "rugido", "x": dato[0], "y": dato[1], "t": 0.0, "pego": False,
-                                 "k": self.final.dano(m)})
+                                 "k": self._dano_tigre(m)})
             self.shake = max(self.shake, 0.35)
             return
         if tipo == "choque":
@@ -1234,7 +1234,7 @@ class PlayScene:
             ux, uy = dato
             lado = 1 if (p.x - m.x) * -uy + (p.y - m.y) * ux >= 0 else -1
             dano, (ux, uy), dist = S.EMBESTIDA_DANO, (-uy * lado * 0.8 + ux * 0.6, ux * lado * 0.8 + uy * 0.6), 90
-        dano = round(dano * self.final.dano(m))
+        dano = round(dano * self._dano_tigre(m))
         p.damage(dano)
         self.particulas.impacto(p.x, p.y, p.height * 0.5, (255, 170, 90), 12)
         self._golpe_desde(m.x, m.y)
@@ -1243,6 +1243,10 @@ class PlayScene:
         self.shake = max(self.shake, 0.35)
         self.audio.play("hurt")
         self.float_text(p.x, p.y, 70, f"-{dano}", (255, 130, 80))
+
+    def _dano_tigre(self, m):
+        """Cuánto pegan los golpes de este Tigre (la arena de la campaña los ajusta)."""
+        return self.final.dano(m)
 
     def _ondas_rugido(self):
         p = self.player

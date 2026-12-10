@@ -15,6 +15,7 @@ from . import transiciones as TR
 from . import hud_jugador as HJ
 from . import ui
 from .avisos import Avisos
+from .encierro import Encierro
 from .engine3d import blit_billboard, draw_shadow
 from .entities import Embestidora, Monster, Pickup, Plancha
 from .guardado import NOTAS
@@ -352,6 +353,7 @@ class SustiScene(PlayScene):
         self.aparece_t, self.primeros, self.desde = 0.3, 6, 0
         self.amanecida, self.amanece, self.luz = 0.0, 0.0, 0.0
         self.jefe, self.cartel, self.aviso_cabeza = None, None, 0.0
+        self.encierro, self.encierro_usado = None, False
         self.reloj, self.mas_tiempo = float(S.SUSTI_TIEMPO), None
         self.combo, self.combo_t, self.mejor_combo = 0, 0.0, 0
         self.listos, self.viral_t, self.tigre_salio = 0.0, S.VIRAL_CADA * 0.6, False
@@ -780,6 +782,7 @@ class SustiScene(PlayScene):
             m.caza = m.warned = True
         self._horda(dt)
         self._update_monsters(dt, p)
+        self._encerrar(dt)
         for q in self.jugadores:
             with self._como(q):
                 self._jalones(dt)
@@ -1143,6 +1146,43 @@ class SustiScene(PlayScene):
             m.caza = m.warned = True
             self.monsters.append(m)
         self.effects.append({"type": "altavoz", "x": x, "y": y, "t": 0.0})
+
+    def _encerrar(self, dt):
+        """A media vida, el Tigre enfurece y encierra al jugador más cercano con sus cachorros (una vez por pelea)."""
+        if self.encierro is not None:
+            self.encierro.update(dt)
+            if not self.encierro.vivo:
+                self.encierro = None
+            return
+        if self.jefe != "tigre" or self.encierro_usado:
+            return
+        t = next((m for m in self.monsters if m.tiger and not m.mini and m.alive), None)
+        en_pie = [q for q in self.jugadores if q.caido <= 0]
+        if t is None or not en_pie or t.hp > t.max_hp * S.ENCIERRO_UMBRAL:
+            return
+        self.encierro_usado = True
+        quien = min(en_pie, key=lambda q: math.hypot(q.x - t.x, q.y - t.y))
+        self.encierro = Encierro(self, t, quien)
+
+    def _objetivo(self, m):
+        if self.encierro is not None:
+            o = self.encierro.objetivo(m)
+            if o is not None:
+                return o
+        return super()._objetivo(m)
+
+    def _procesar_monstruo(self, m, dt, obj):
+        if self.encierro is not None and self.encierro.controla(m):     # saltando o rondando el círculo
+            m.tick_speech(dt)
+            m.flash = max(0.0, m.flash - dt)
+            return
+        if self.encierro is not None and not self.coop:
+            obj = self.encierro.objetivo(m) or obj
+        super()._procesar_monstruo(m, dt, obj)
+
+    def _dano_tigre(self, m):
+        """En el SUSTI, el Tigre enfurecido (y sus cachorros) pega un poco más fuerte."""
+        return super()._dano_tigre(m) * (S.FURIA_DANO if m.furia else 1.0)
 
     def _golpe_tigre(self, m, tipo, dato):
         p = self.player
@@ -1515,6 +1555,8 @@ class SustiScene(PlayScene):
                 g = self._brillo(r, color)
                 surf.blit(g, g.get_rect(center=(int(x), int(y))), special_flags=pygame.BLEND_RGB_ADD)
         self._draw_peligros(surf)
+        if self.encierro is not None:
+            self.encierro.draw(surf)
         for fo in self.formularios:
             dibujar_formulario(self, surf, fo, self._hoja)
         if self.encandila > 0 and S.DESTELLOS:
