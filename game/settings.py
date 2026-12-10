@@ -94,6 +94,7 @@ IMMUNE_TIME = 25.0
 # segundos entre "audios reenviados" (nuevos creyentes) en cada fase
 SEED_INTERVAL = (22.0, 16.0, 11.0)
 PRIMER_AUDIO = 4.0
+SEED_EXTRA = 0                # gente extra que recibe cada audio nuevo (Apeligrado: +1)
 SEED_NORTE = (0.5, 0.35, 0.0)   # prob. de que el audio caiga en el norte del campus por fase
 VIRAL_MULT = (1.0, 1.25, 1.5)
 
@@ -117,7 +118,8 @@ TIGRE_GOLPE_CD = 0.8
 TIGRE_ATAQUES = ("zarpazo", "embestida", "rugido")
 TIGRE_PAUSA = 1.15
 FURIA_CD, FURIA_PAUSA = 0.55, 0.55   # enfurecido (rojo): recarga sus ataques y descansa en algo más de la mitad
-FURIA_DANO = 1.2              # y en el SUSTI además pega un 20 % más fuerte (en la campaña no)
+FURIA_DANO = 1.2              # y en el SUSTI además pega un 20 % más fuerte
+FURIA_DANO_CAMPANA = 0.8      # en la campaña, como ataca más seguido, cada golpe enfurecido duele menos
 # SUSTI: a media vida el Tigre encierra a un jugador con sus cachorros (game/encierro.py)
 ENCIERRO_UMBRAL, ENCIERRO_RADIO, ENCIERRO_MAX = 0.5, 330, 25.0
 ENCIERRO_HIJOS, ENCIERRO_VIDA = 3, 0.12      # cachorros (+1 de a dos) y su vida (× la del Tigre)

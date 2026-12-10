@@ -1182,7 +1182,7 @@ class SustiScene(PlayScene):
 
     def _dano_tigre(self, m):
         """En el SUSTI, el Tigre enfurecido (y sus cachorros) pega un poco más fuerte."""
-        return super()._dano_tigre(m) * (S.FURIA_DANO if m.furia else 1.0)
+        return self.final.dano(m) * (S.FURIA_DANO if m.furia else 1.0)
 
     def _golpe_tigre(self, m, tipo, dato):
         p = self.player

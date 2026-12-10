@@ -685,7 +685,7 @@ class Final:
         else:
             t.piso = 1.0
         t.say("¡GRRRAAAH!", "tigre", 1.4)
-        play.effects.append({"type": "rugido", "x": t.x, "y": t.y, "t": 0.0, "pego": False, "k": self.dano()})
+        play.effects.append({"type": "rugido", "x": t.x, "y": t.y, "t": 0.0, "pego": False, "k": play._dano_tigre(t)})
         play.effects.append({"type": "polvo", "x": t.x, "y": t.y, "t": 0.0})
         play.audio.play("tiger")
         play.shake = max(play.shake, 0.6)
@@ -988,7 +988,7 @@ class Final:
         self.bajando = None
         t.stun, t.espera, t.pausa = 0.0, 0.5, 0.8
         play.monsters.append(t)
-        play.effects.append({"type": "rugido", "x": t.x, "y": t.y, "t": 0.0, "pego": False, "k": self.dano()})
+        play.effects.append({"type": "rugido", "x": t.x, "y": t.y, "t": 0.0, "pego": False, "k": play._dano_tigre(t)})
         for k in range(3):
             play.effects.append({"type": "polvo", "x": t.x + (k - 1) * 60, "y": t.y + 20, "t": 0.0})
         if self.arena:

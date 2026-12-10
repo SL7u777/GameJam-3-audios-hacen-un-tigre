@@ -1245,8 +1245,9 @@ class PlayScene:
         self.float_text(p.x, p.y, 70, f"-{dano}", (255, 130, 80))
 
     def _dano_tigre(self, m):
-        """Cuánto pegan los golpes de este Tigre (la arena de la campaña los ajusta)."""
-        return self.final.dano(m)
+        """Cuánto pegan los golpes de este Tigre (la arena de la campaña los ajusta; enfurecido ataca más
+        seguido, así que cada golpe duele un poco menos)."""
+        return self.final.dano(m) * (S.FURIA_DANO_CAMPANA if m.furia else 1.0)
 
     def _ondas_rugido(self):
         p = self.player

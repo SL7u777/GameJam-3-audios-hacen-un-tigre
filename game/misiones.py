@@ -381,7 +381,7 @@ class Misiones:
                          escala=esc)
 
     def draw_hud(self, surf):
-        """Aviso grande cuando llega Bryan y cuánto le queda ayudando."""
+        """Aviso grande cuando llega Edy y cuánto le queda ayudando."""
         if not self.ayuda:
             return
         play, f = self.play, self.play.app.fonts_menu

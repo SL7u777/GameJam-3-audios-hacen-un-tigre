@@ -66,7 +66,7 @@ class RumorSystem:
         first = self.rnd.choice(norte if norte and self.rnd.random() < S.SEED_NORTE[ph] else pool)
         first.believe()
         # el audio llega a un grupo: también a 1-2 personas cercanas
-        near = sorted(pool, key=lambda s: (s.x - first.x) ** 2 + (s.y - first.y) ** 2)[1:1 + ph + 1]
+        near = sorted(pool, key=lambda s: (s.x - first.x) ** 2 + (s.y - first.y) ** 2)[1:2 + ph + S.SEED_EXTRA]
         for s in near:
             s.believe()
         self.emit("seed", first)

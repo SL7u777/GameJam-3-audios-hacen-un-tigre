@@ -147,7 +147,7 @@ class Penales(Minijuego):
             self.patear(self.u, self.v)
 
     def adivinar(self, u, v):
-        """Adónde se tira Bryan. Lee cada vez mejor el tiro; los ángulos le quedan lejos."""
+        """Adónde se tira Edy de arquero. Lee cada vez mejor el tiro; los ángulos le quedan lejos."""
         rnd = self.play.rnd
         if rnd.random() < LEE[0] + LEE[1] * self.n:
             gu = u + rnd.uniform(-LEE[2], LEE[2])
@@ -245,7 +245,7 @@ class Penales(Minijuego):
                 pygame.draw.line(surf, piel, (x + 4, y + 3), (x + 7, y - 6), 2)
 
     def _bryan(self):
-        """(imagen, centro, ángulo, polvo) de Bryan según la fase: espera, se agacha, vuela, cae y se levanta."""
+        """(imagen, centro, ángulo, polvo) de Edy (arquero) según la fase: espera, se agacha, vuela, cae y se levanta."""
         poses = self.play.sprites.bryan_pose
         tr, alto = self.tiro, 190
         quieto_x = CX + 40 * math.sin(self.t * 1.8)

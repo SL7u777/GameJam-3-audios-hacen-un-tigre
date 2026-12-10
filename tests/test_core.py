@@ -1111,6 +1111,9 @@ def test_menu_lleva_de_salvar_el_ciclo_a_la_intro():
     assert t.pantalla == "dificultad" and t.opciones()[t.sel][0] == "regular"
     t.elegir(t.opciones()[2])
     assert a.dificultad == "apeligrado" and isinstance(a.scene, IntroScene)
+    from game import dificultad
+    a.dificultad = "regular"                      # que los tests siguientes no jueguen en Apeligrado sin saberlo
+    dificultad.aplicar("regular")
 
 
 def test_galeria_de_finales_y_telon_inicial():
@@ -3548,3 +3551,21 @@ def test_susti_tigre_encierra_a_uno_y_caza_al_otro_de_a_dos():
         s.update(1 / 30)
         tiempo += 1 / 30
     assert s.encierro is None and tiempo > S.ENCIERRO_MAX - 1             # se abre solo si tardan mucho
+
+
+def test_apeligrado_es_mas_duro_y_la_furia_de_campana_pega_menos():
+    from game import dificultad
+    dificultad.aplicar("apeligrado")
+    try:
+        assert S.SEED_INTERVAL[0] <= 12 and S.SEED_EXTRA == 1 and S.PRIMER_AUDIO < 1
+        assert S.MONSTER_DAMAGE_PER_SEC > 15 and S.EMBISTE_DANO_CAMPANA > 10
+    finally:
+        dificultad.aplicar("regular")
+    assert S.SEED_EXTRA == 0 and S.EMBISTE_DANO_CAMPANA == 10
+    play = PlayScene(app(), seed=3)
+    t = Monster(0, 0, 6, tiger=True)
+    normal = play._dano_tigre(t)
+    t.furia = True
+    assert play._dano_tigre(t) == normal * S.FURIA_DANO_CAMPANA          # campaña: enfurecido pega menos
+    s = _susti_listo(("chais",))
+    assert s._dano_tigre(t) == s.final.dano(t) * S.FURIA_DANO            # SUSTI: enfurecido pega más
