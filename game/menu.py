@@ -125,6 +125,9 @@ class TitleScene:
             return [(k, n, d, True) for k, n, d in MODOS] + [("volver", "Volver", "", True)]
         if self.pantalla == "dificultad":
             return [(k, n, d, True) for k, n, d in DIFICULTADES] + [("volver", "Volver", "", True)]
+        if self.pantalla == "seguro":                  # confirmar Apeligrado
+            return [("si_apeligrado", "Sí, que venga el Tigre", "Sin vuelta atrás: suerte, la vas a necesitar.", True),
+                    ("no_apeligrado", "Mejor no", "Vuelves a elegir la dificultad.", True)]
         if self.pantalla == "susti":
             n = getattr(self, "susti_jugadores", 1)
             return [("jugadores", f"Jugadores:  < {n} >",
@@ -186,6 +189,8 @@ class TitleScene:
                 self.sel = len(ops) - 1
             elif self.pantalla == "finales":
                 self.ir("extras", 0)
+            elif self.pantalla == "seguro":
+                self.ir("dificultad", 1)
             else:
                 self.ir("principal", [p[0] for p in PRINCIPAL].index(
                     {"modo": "ciclo", "dificultad": "ciclo"}.get(self.pantalla, self.pantalla)))
@@ -240,8 +245,12 @@ class TitleScene:
             self.app.audio.play("blip")
             n = getattr(self, "susti_jugadores", 1)
             self.app.change(ElegirScene(self.app, clave, n))
-        elif self.pantalla == "dificultad":
-            self.app.dificultad, self.app.modo = clave, self.modo
+        elif self.pantalla == "dificultad" and clave == "apeligrado":
+            self.ir("seguro", 1)                         # empieza en «Mejor no»: nadie entra por accidente
+        elif self.pantalla == "seguro" and clave == "no_apeligrado":
+            self.ir("dificultad", 1)
+        elif self.pantalla in ("dificultad", "seguro"):
+            self.app.dificultad, self.app.modo = ("apeligrado" if clave == "si_apeligrado" else clave), self.modo
             self.app.audio.play("blip")
             self.app.change(IntroScene(self.app))
         elif self.pantalla == "finales":
@@ -391,7 +400,7 @@ class TitleScene:
     def _menu(self, surf):
         f, ops = self.fonts, self.opciones()
         titulos = {"modo": "¿Cómo quieres jugar?", "dificultad": "Elige la dificultad", "finales": "Finales", "extras": "Extras",
-                   "opciones": "Opciones", "susti": "Modo SUSTI sin piedad"}
+                   "opciones": "Opciones", "susti": "Modo SUSTI sin piedad", "seguro": "¿Seguro?"}
         y = 222
         if self.pantalla in titulos:
             tit = ui.text(surf, f, titulos[self.pantalla], (62, y), 24, DORADO, True)
@@ -399,6 +408,12 @@ class TitleScene:
                 n = len(self.app.guardado.finales & {k for k, *_ in FINALES})
                 ui.text(surf, f, f"({n}/{len(FINALES)} vistos)", (tit.right + 14, tit.centery), 18, (226, 214, 200), False, "midleft")
             y += 44
+            if self.pantalla == "seguro":
+                for ln in ("Más audios, más monstruos y un Tigre sin descanso.",
+                           "Aquí la esperanza se reenvía... y se pierde."):
+                    ui.text(surf, f, ln, (62, y), 18, (255, 190, 180), False)
+                    y += 26
+                y += 14
         alto = 44 if self.pantalla != "finales" else 38
         self._rects = []
         for i, (clave, nombre, _, libre) in enumerate(ops):
@@ -419,7 +434,8 @@ class TitleScene:
                 by = round(self._barra_y)
                 surf.blit(self._barra_img, (r.x, by))
                 pisa = abs(math.sin(self.t * 4)) * 2
-                pata(surf, r.x + 17, by + r.h / 2 + 4 - pisa, 0.95)
+                tiembla = math.sin(self.t * 47) * 2 if self.pantalla == "seguro" else 0
+                pata(surf, r.x + 17 + tiembla, by + r.h / 2 + 4 - pisa, 0.95)
             cerca = max(0.0, 1 - abs((self._barra_y if self._barra_y is not None else -999) - r.y) / alto)
             dx += int(18 * cerca)
             color = (255, 236, 160) if elegido and libre else (246, 240, 232) if libre else (140, 128, 132)
@@ -463,7 +479,7 @@ class TitleScene:
                 img = a_alto(sp.chais["frente"][0], 40)
         elif clave == "susti":
             self._icono_calavera(surf, c, elegido, pop)
-        elif clave == "apeligrado":
+        elif clave in ("apeligrado", "si_apeligrado"):
             if elegido:
                 img = a_alto(sp.tiger["derecha"][int(t * 12) % 4], 38)
                 dy = math.sin(t * 40) * 1.5
@@ -632,6 +648,10 @@ class TitleScene:
             return sp.chais_saluda[int(t * 5) % 3], ("¡Chau!" if rt < 1.5 else None), None
         if clave == "pacifista":
             return sp.chais_lee[0], ("Hoy, tranqui." if rt < 1.6 else None), None
+        if clave == "si_apeligrado":
+            return sp.chais["frente"][0], ("Ay, mamá..." if rt < 1.8 else None), ("tiembla", 0)
+        if clave == "no_apeligrado":
+            return sp.chais["frente"][0], ("Uf..." if rt < 1.4 else None), None
         if clave in ("galeria", "bocetos", "finales"):
             frase = {"galeria": "¡Ese soy yo!", "bocetos": "¿Así era antes?", "finales": "¿Cuál me falta?"}[clave]
             return sp.chais_lee[int(t * 2) % 2], (frase if rt < 1.6 else None), None
@@ -699,7 +719,7 @@ class TitleScene:
     def _mover_jugador2(self, dt):
         """En «Con tu Capichais» llega el J2 a acompañar a Chais; si vuelves a «Solo», se va."""
         quiere = ((self.pantalla == "modo" and self._clave_sel() == "pata")
-                  or (self.pantalla == "dificultad" and getattr(self, "modo", "solo") == "pata")
+                  or (self.pantalla in ("dificultad", "seguro") and getattr(self, "modo", "solo") == "pata")
                   or (self.pantalla == "susti" and getattr(self, "susti_jugadores", 1) == 2))
         objetivo = S.WIDTH - 210 if quiere else S.WIDTH + 80
         x = getattr(self, "_p2_x", S.WIDTH + 80)
@@ -835,6 +855,11 @@ class TitleScene:
 
     def draw(self, surf):
         self._fondo(surf)
+        if self.pantalla == "seguro":                      # el campus se tiñe de rojo mientras lo piensas
+            if getattr(self, "_rojo", None) is None:
+                self._rojo = pygame.Surface((S.WIDTH, S.HEIGHT), pygame.SRCALPHA)
+            self._rojo.fill((150, 10, 24, int(55 + 20 * math.sin(self.t * 2.5))))
+            surf.blit(self._rojo, (0, 0))
         self._fusion(surf)
         self._personajes(surf)
         self._titulo(surf)

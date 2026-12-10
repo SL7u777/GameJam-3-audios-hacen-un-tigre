@@ -1109,7 +1109,12 @@ def test_menu_lleva_de_salvar_el_ciclo_a_la_intro():
     assert t.pantalla == "modo"
     t.elegir(t.opciones()[0])
     assert t.pantalla == "dificultad" and t.opciones()[t.sel][0] == "regular"
+    t.elegir(t.opciones()[2])                     # Apeligrado pide confirmación y arranca en «Mejor no»
+    assert t.pantalla == "seguro" and t.opciones()[t.sel][0] == "no_apeligrado"
+    t.elegir(t.opciones()[t.sel])
+    assert t.pantalla == "dificultad" and not isinstance(a.scene, IntroScene)
     t.elegir(t.opciones()[2])
+    t.elegir(next(o for o in t.opciones() if o[0] == "si_apeligrado"))
     assert a.dificultad == "apeligrado" and isinstance(a.scene, IntroScene)
     from game import dificultad
     a.dificultad = "regular"                      # que los tests siguientes no jueguen en Apeligrado sin saberlo
