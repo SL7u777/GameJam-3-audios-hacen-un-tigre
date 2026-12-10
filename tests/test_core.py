@@ -2551,7 +2551,7 @@ def test_coop_pantalla_dividida_y_fuentes_compartidas():
     p2.x, p2.y = play.world.nearest_free(p1.x + 400, p1.y, 20)
     play.monsters.append(Monster(p2.x + 120, p2.y, 3))
     p2.ammo = 5
-    play.handle_event(_tecla(pygame.K_RCTRL))                  # dispara el J2
+    play.handle_event(_tecla(pygame.K_j))                  # dispara el J2
     assert p2.ammo == 4 and math.hypot(play.planchas[-1].x - p2.x, play.planchas[-1].y - p2.y) < 30
     assert play._objetivo(play.monsters[0]) is p2
     for _ in range(30):
@@ -2659,7 +2659,7 @@ def test_coop_crackpi_interactua_y_pasa_planchas():
     p1, p2 = play.player, play.player2
     p2.x, p2.y = POI["copiadora"][0] + 10, POI["copiadora"][1]
     p2.ammo = 0
-    play.handle_event(_tecla(pygame.K_RSHIFT))
+    play.handle_event(_tecla(pygame.K_k))
     assert p2.ammo == 12                                         # usó la fotocopiadora
     p2.x, p2.y = play.world.nearest_free(800, 1500, 20)
     p1.x, p1.y = p2.x + 30, p2.y
@@ -2728,10 +2728,10 @@ def test_coop_crackpi_verdad_manchas_y_recompensas_para_quien_actua():
     st = Student(p2.x + 40, p2.y, 0, play.rnd)
     st.believe()
     play.students.append(st)
-    play.handle_event(_tecla(pygame.K_RETURN))                   # Crackpi revela la verdad
+    play.handle_event(_tecla(pygame.K_l))                   # Crackpi revela la verdad
     assert p2.wave_charges == 0 and p1.wave_charges == 1 and st.state != BELIEVER
     play.manchas.x, play.manchas.y = p2.x + 20, p2.y
-    play.handle_event(_tecla(pygame.K_RSHIFT))                   # Crackpi llama a Manchas
+    play.handle_event(_tecla(pygame.K_k))                   # Crackpi llama a Manchas
     assert play.manchas.following and play.manchas.dueno is p2
     for _ in range(90):
         play.update(1 / 30)
@@ -3440,3 +3440,22 @@ def test_extras_galeria_bocetos_creditos():
         a.scene = e
         e.handle_event(_tecla(pygame.K_ESCAPE))
         assert isinstance(a.scene, TitleScene) and a.scene.pantalla == "extras"
+
+
+def test_crackpi_pasa_dialogos_y_acepta_con_su_boton_de_interactuar():
+    """En cooperativo el J2 avanza el diálogo y elige con su botón (K); ENTER pasa el diálogo pero no es poder."""
+    play = PlayScene(app(), seed=3, coop=True)
+    elegido = []
+    play.hablar("Darcy", ["darcy"], ["Hola.", "¿Juegas?"], opciones=[("Sí", lambda: elegido.append("si")),
+                                                                      ("No", None)])
+    for tecla in (pygame.K_k, pygame.K_RETURN, pygame.K_k, pygame.K_k, pygame.K_k, pygame.K_k):
+        if play.dialogo is None:
+            break
+        play.handle_event(_tecla(tecla))
+    assert elegido == ["si"] and play.dialogo is None
+    from game import ui
+    assert ui.confirma(pygame.K_e) and ui.confirma(pygame.K_k) and ui.confirma(pygame.K_j)
+    assert not ui.confirma(pygame.K_w)
+    from game.play import tecla_j2
+    assert not any(tecla_j2(t, S.J2_PODER + S.J2_USAR + S.J2_LANZAR + S.J2_EXTRA)
+                   for t in (pygame.K_RETURN, pygame.K_RSHIFT, pygame.K_RCTRL, pygame.K_RALT))

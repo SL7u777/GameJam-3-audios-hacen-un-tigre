@@ -223,8 +223,7 @@ class Penales(Minijuego):
                 self._nuevo_tiro()
 
     def handle_event(self, ev):
-        if ev.type == pygame.KEYDOWN and (ev.key in (pygame.K_SPACE, pygame.K_RETURN, pygame.K_e, pygame.K_KP_ENTER)
-                                          or any(ev.key == pygame.key.key_code(n) for n in S.J2_LANZAR + S.J2_USAR)):
+        if ev.type == pygame.KEYDOWN and ui.confirma(ev.key):
             self.accion()
         elif ev.type == pygame.MOUSEBUTTONDOWN and ev.button == 1:
             self.accion()
@@ -806,7 +805,7 @@ class Trilero(Minijuego):
                 self.cursor = min(2, self.cursor + 1)
             elif ev.key in (pygame.K_1, pygame.K_2, pygame.K_3):
                 self.elegir(ev.key - pygame.K_1)
-            elif ev.key in (pygame.K_RETURN, pygame.K_SPACE, pygame.K_e, pygame.K_KP_ENTER):
+            elif ui.confirma(ev.key):
                 self.elegir(self.cursor)
         elif ev.type == pygame.MOUSEBUTTONDOWN and ev.button == 1:
             for slot in range(3):

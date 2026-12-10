@@ -695,7 +695,7 @@ class SustiScene(PlayScene):
             if not rapido or q.shoot_cd > 0 or q.capi > 0:
                 continue
             if i == 1:
-                if k[pygame.K_j] or k[pygame.K_RCTRL]:
+                if k[pygame.K_j]:
                     with self._como(q):
                         self.shoot()
             elif k[pygame.K_SPACE]:

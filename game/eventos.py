@@ -334,23 +334,23 @@ class Eventos:
                    icono=imagen(play.sprites, "monstruo", 30))
 
     def _controles(self):
-        """Arriba, abajo y confirmar de quien responde (en cooperativo, el J2 usa flechas y J/K)."""
+        """Arriba, abajo y texto de ayuda de quien responde (en cooperativo, el J2 usa flechas y J o K)."""
         if self.play.coop and self.objetivo is self.play.jugadores[1]:
-            return (pygame.K_UP,), (pygame.K_DOWN,), (pygame.K_j, pygame.K_k), "FLECHAS y J"
-        return (pygame.K_w, pygame.K_UP), (pygame.K_s, pygame.K_DOWN), (pygame.K_SPACE, pygame.K_e, pygame.K_RETURN), "W/S y ESPACIO"
+            return (pygame.K_UP,), (pygame.K_DOWN,), "FLECHAS y J"
+        return (pygame.K_w, pygame.K_UP), (pygame.K_s, pygame.K_DOWN), "W/S y ESPACIO"
 
     def handle_event(self, ev):
         e = self.entrevista
         if ev.type == pygame.KEYDOWN:
             teclas = {pygame.K_1: 0, pygame.K_2: 1, pygame.K_3: 2,
                       pygame.K_KP1: 0, pygame.K_KP2: 1, pygame.K_KP3: 2}
-            sube, baja, ok, _ = self._controles()
+            sube, baja, _ = self._controles()
             if ev.key in teclas:
                 self.responder(teclas[ev.key])
             elif e and e["res"] is None and ev.key in sube + baja:
                 e["sel"] = (e["sel"] + (1 if ev.key in baja else -1)) % 3
                 self.play.audio.play("toc")
-            elif e and ev.key in ok:
+            elif e and ui.confirma(ev.key):
                 self.responder(e["sel"])
         elif ev.type == pygame.MOUSEMOTION and e:
             for i, r in enumerate(self.rects):
@@ -436,5 +436,5 @@ class Eventos:
             barra = pygame.Rect(area.x, CAJA.bottom - 34, area.w - 260, 14)
             col = S.CHAT if frac > 0.5 else (S.AMARILLO if frac > 0.25 else (230, 60, 60))
             ui.bar(surf, barra, frac, col)
-            ui.text(surf, f, f"Elige con {self._controles()[3]}", (CAJA.right - 32, CAJA.bottom - 27), 16,
+            ui.text(surf, f, f"Elige con {self._controles()[2]}", (CAJA.right - 32, CAJA.bottom - 27), 16,
                     (190, 176, 168), False, "midright")

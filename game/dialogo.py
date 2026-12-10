@@ -163,7 +163,7 @@ class Dialogo:
                 self.sel = (self.sel + 1) % len(self.opciones)
             elif self.eligiendo and pygame.K_1 <= k < pygame.K_1 + len(self.opciones):
                 self.elegir(k - pygame.K_1)
-            elif k in (pygame.K_e, pygame.K_RETURN, pygame.K_SPACE, pygame.K_KP_ENTER):
+            elif ui.confirma(k):                            # el J2 también, con su botón de interactuar
                 self.avanzar()
             elif k == pygame.K_ESCAPE:
                 if self.eligiendo:

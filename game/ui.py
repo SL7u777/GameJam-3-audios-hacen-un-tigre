@@ -31,6 +31,19 @@ class Fonts:
         return self._cache[key]
 
 
+CONFIRMA_J1 = (pygame.K_e, pygame.K_RETURN, pygame.K_SPACE, pygame.K_KP_ENTER)
+
+
+def es_j2(key, *grupos):
+    """¿La tecla es de alguno de esos grupos del J2 (S.J2_LANZAR, S.J2_USAR...)?"""
+    return any(key == pygame.key.key_code(n) for g in grupos for n in g)
+
+
+def confirma(key):
+    """Aceptar o pasar el diálogo: E, ENTER o ESPACIO del J1, o lanzar / interactuar del J2."""
+    return key in CONFIRMA_J1 or es_j2(key, S.J2_LANZAR, S.J2_USAR)
+
+
 def wrap(text, font, width):
     lines = []
     for para in text.split("\n"):
