@@ -190,10 +190,14 @@ class TitleScene:
             elif self.pantalla == "finales":
                 self.ir("extras", 0)
             elif self.pantalla == "seguro":
-                self.ir("dificultad", 1)
+                self._volver_de_seguro()
             else:
                 self.ir("principal", [p[0] for p in PRINCIPAL].index(
                     {"modo": "ciclo", "dificultad": "ciclo"}.get(self.pantalla, self.pantalla)))
+
+    def _volver_de_seguro(self):
+        self.ir("dificultad", 1)
+        self.app.musica.poner("titulo")                  # mejor no: vuelve la música del menú
 
     def elegir(self, op):
         clave, _, _, libre = op
@@ -247,8 +251,10 @@ class TitleScene:
             self.app.change(ElegirScene(self.app, clave, n))
         elif self.pantalla == "dificultad" and clave == "apeligrado":
             self.ir("seguro", 1)                         # empieza en «Mejor no»: nadie entra por accidente
+            self.app.musica.parar(60)                    # la música se corta en seco y suena el susto
+            self.app.audio.play("miedo")
         elif self.pantalla == "seguro" and clave == "no_apeligrado":
-            self.ir("dificultad", 1)
+            self._volver_de_seguro()
         elif self.pantalla in ("dificultad", "seguro"):
             self.app.dificultad, self.app.modo = ("apeligrado" if clave == "si_apeligrado" else clave), self.modo
             self.app.audio.play("blip")

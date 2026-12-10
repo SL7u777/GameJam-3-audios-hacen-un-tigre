@@ -119,6 +119,9 @@ class Audio:
             "estocada": _concat(_tone([700], 0.12, 0.35, "tri", 14, noise=0.6, slide=3000),
                                 _tone([140, 210], 0.25, 0.5, "square", 9, noise=0.3, slide=-200)),
             "derrumbe": _tone([55, 62], 1.1, 0.55, "square", 2.4, noise=0.7, slide=-15),
+            "miedo": _concat(_tone([46, 49], 0.22, 0.75, "square", 10, noise=0.65, slide=-40),   # golpe seco
+                             _tone([1], 0.06, 0.0),
+                             _tone([220, 311, 466], 1.6, 0.28, "tri", 1.6, slide=-35)),       # acorde disonante que cae
             "risa": _RISA,
             "carcajada": _CARCAJADA,
             "risa_rev": _RISA[::-1],

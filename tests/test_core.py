@@ -1111,8 +1111,10 @@ def test_menu_lleva_de_salvar_el_ciclo_a_la_intro():
     assert t.pantalla == "dificultad" and t.opciones()[t.sel][0] == "regular"
     t.elegir(t.opciones()[2])                     # Apeligrado pide confirmación y arranca en «Mejor no»
     assert t.pantalla == "seguro" and t.opciones()[t.sel][0] == "no_apeligrado"
+    assert a.musica.actual is None or not a.musica.ok                  # la música se cortó en seco
     t.elegir(t.opciones()[t.sel])
     assert t.pantalla == "dificultad" and not isinstance(a.scene, IntroScene)
+    assert a.musica.actual == "titulo" or not a.musica.ok               # «Mejor no»: vuelve la música
     t.elegir(t.opciones()[2])
     t.elegir(next(o for o in t.opciones() if o[0] == "si_apeligrado"))
     assert a.dificultad == "apeligrado" and isinstance(a.scene, IntroScene)
