@@ -3459,3 +3459,24 @@ def test_crackpi_pasa_dialogos_y_acepta_con_su_boton_de_interactuar():
     from game.play import tecla_j2
     assert not any(tecla_j2(t, S.J2_PODER + S.J2_USAR + S.J2_LANZAR + S.J2_EXTRA)
                    for t in (pygame.K_RETURN, pygame.K_RSHIFT, pygame.K_RCTRL, pygame.K_RALT))
+
+
+def test_cinematica_del_rectorado_espera_al_companero_que_viene_lejos():
+    """Si uno llega al Rectorado y el otro está lejos, el de lejos entra corriendo (fuera de cuadro si está lejísimos)
+    y los dos se ponen en guardia juntos: nadie posa mientras camina."""
+    from game.final import ESPERA_MAX
+    play = PlayScene(app(), seed=3, coop=True)
+    play.students.clear()
+    play.rumor.seed_t = 1e9
+    p1, p2 = play.jugadores
+    p1.max_hp = p1.hp = p2.max_hp = p2.hp = 1e6
+    p2.x, p2.y = play.world.nearest_free(400, 900, p2.radius)             # al otro lado del campus
+    f = _al_final(play)
+    assert f.estado == "bloqueo"
+    t = 0.0
+    while f.guardia_t is None and t < 15:
+        play.update(1 / 30)
+        t += 1 / 30
+    assert f.guardia_t is not None and f.espera < ESPERA_MAX
+    for i, q in enumerate(play.jugadores):                                 # ya en su sitio al ponerse en guardia
+        assert math.hypot(q.x - f._puesto(i)[0], q.y - f._puesto(i)[1]) < 20

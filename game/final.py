@@ -45,6 +45,8 @@ DUR = {"bloqueo": 3.4, "cae": 3.6, "cerco": 2.9, "fuente": 1.75, "escapa": 7.8, 
        "remate": 9.2}
 REVIENTA = 0.8                    # en el remate: cuándo empieza a deshacerse
 GUARDIA = 2.0                     # cuando cae el Tigre: desde cuándo se ponen en guardia
+ESPERA_MAX = 5.0                  # cuánto espera la escena al compañero que viene de lejos
+CARRERA, LEJISIMOS = 2.2, 1200.0   # el que viene lejos corre; si está lejísimos entra desde fuera de cuadro
 SALTOS_HUYE = ((3.3, 0.5, (1470, 3520), 90), (3.9, 0.5, (1660, 3520), 110), (4.5, 0.6, (2100, 3500), 200))
 ULTIMO = (0.45, 0.8, 1.25)        # final normal: se para rugiendo, salta y en el aire le estallan las 3 fuentes
 PULSOS = (1.35, 1.8, 2.25)        # cada fuente le arranca un audio y lo encoge
@@ -188,6 +190,7 @@ class Final:
 
     def _empezar(self):
         play = self.play
+        self.espera = 0.0
         self.verdadero = play.misiones.completas
         self.incompleta = play.secreto.ayudo and not self.verdadero      # final secreto
         _K[0] = ESCALAS[1]
@@ -454,8 +457,9 @@ class Final:
         return (INICIO[0] + (i * 2 - 1) * 40, INICIO[1]) if self.play.coop else INICIO
 
     def _acercar_jugadores(self, dt):
-        """Mientras la cámara mira la puerta, los jugadores bajan solos a la plaza."""
-        play = self.play
+        """Mientras la cámara mira la puerta, los jugadores bajan solos a la plaza; el que viene de lejos corre.
+        Devuelve si ya llegaron todos."""
+        play, listos = self.play, True
         for i, q in enumerate(play.jugadores):
             tx, ty = self._puesto(i)
             costado = 950 if q.x < 1300 else 1650
@@ -464,9 +468,34 @@ class Final:
             elif q.y < 3470 and not 990 < q.x < 1610:
                 tx, ty = costado, 3530
             d = math.hypot(tx - q.x, ty - q.y)
+            lejos = math.hypot(self._puesto(i)[0] - q.x, self._puesto(i)[1] - q.y) > 400
+            lento, q.lento = q.lento, (CARRERA if lejos else 1.0)
             q.update(dt, ((tx - q.x) / d, (ty - q.y) / d) if d > 12 and q.caido <= 0 else (0, 0), play.world)
-            if d <= 12:                                  # llegó: mira hacia la puerta (y al Tigre)
+            q.lento = lento
+            if lejos and q.caido <= 0 and play.rnd.random() < dt * 9:     # polvo de la carrera
+                play.particulas.pasito(q.x, q.y)
+            if d <= 12 and (tx, ty) == self._puesto(i):  # llegó: mira hacia la puerta (y al Tigre)
                 q.mira = q.facing = (0.0, -1.0)
+            elif q.caido <= 0:
+                listos = False
+        return listos
+
+    def _traer_de_lejos(self):
+        """Quien está lejísimos al empezar la cinemática entra corriendo desde fuera de cuadro: nunca aparece de golpe."""
+        play = self.play
+        for i, q in enumerate(play.jugadores):
+            px, py = self._puesto(i)
+            d = math.hypot(q.x - px, q.y - py)
+            if d < LEJISIMOS:
+                continue
+            ux, uy = (q.x - px) / d, (q.y - py) / d
+            for r in (900, 1050, 1200):                  # el punto más cercano a la plaza que no se vea
+                x, y = play.world.nearest_free(px + ux * r, py + uy * r, q.radius)
+                pr = play.cam.project(x, y, 0)
+                if not pr or not (-80 < pr[0] < S.WIDTH + 80 and -80 < pr[1] < S.HEIGHT + 80):
+                    q.x, q.y = x, y
+                    q.riding = None
+                    break
 
     def _entrar_jugadores(self):
         play = self.play
@@ -503,6 +532,8 @@ class Final:
                 self.muralla[(i * 3 + 1) % len(self.muralla)].say(linea, "monstruo", 1.8)
         if self._en(2.2):
             self.subtitulo = f"{self.play.player.nombre.title()}: «¿Y ahora cómo entro...?»"
+        if self._en(0.6):                                # la cámara ya se fue a la puerta
+            self._traer_de_lejos()
         self._acercar_jugadores(dt)
         if self.t >= DUR["bloqueo"]:
             self._cambiar("cae")
@@ -511,7 +542,13 @@ class Final:
     def _cae(self, dt):
         play = self.play
         self._mirar(VISTA_PUERTA, dt, 2.0)
-        self._acercar_jugadores(dt)
+        if not self._acercar_jugadores(dt) and self.t >= GUARDIA - 0.05:
+            self.espera += dt                            # se ponen en guardia juntos: esperan al que viene corriendo
+            if self.espera < ESPERA_MAX:
+                self.t = GUARDIA - 0.05
+                self.t_ant = min(self.t_ant, self.t)
+            else:
+                self._entrar_jugadores()
         for m in self.muralla:
             m.anim_t += dt
         if self._en(0.7):
