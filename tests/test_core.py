@@ -1118,6 +1118,7 @@ def test_menu_lleva_de_salvar_el_ciclo_a_la_intro():
     t.elegir(t.opciones()[2])
     t.elegir(next(o for o in t.opciones() if o[0] == "si_apeligrado"))
     assert a.dificultad == "apeligrado" and isinstance(a.scene, IntroScene)
+    assert a.musica.actual == "titulo" or not a.musica.ok               # la historieta no queda en silencio
     from game import dificultad
     a.dificultad = "regular"                      # que los tests siguientes no jueguen en Apeligrado sin saberlo
     dificultad.aplicar("regular")

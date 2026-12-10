@@ -39,6 +39,7 @@ class IntroScene(Scene):
 
     def __init__(self, app):
         super().__init__(app)
+        app.musica.poner("titulo")       # sigue la del menú; si se cortó (el «¿Seguro?» de Apeligrado), vuelve
         self.page = 0
         self.chars = 0.0
         self.pt = 0.0                 # tiempo dentro de la página
