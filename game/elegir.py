@@ -99,6 +99,7 @@ class ElegirScene:
             return
         self.listo[j], self.elige[j], self.suelta[j] = True, self.t, None
         self.app.audio.play("pickup")
+        self.app.audio.play("voz_" + pj)
         if all(self.listo):
             self.cuenta = 0.0
 

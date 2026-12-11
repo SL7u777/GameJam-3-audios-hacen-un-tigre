@@ -1,7 +1,7 @@
 """Exporta canciones a WAV (como suenan en el juego) y a MIDI (para abrirlas en FL Studio u otro programa).
 
-Uso:  python tools/exportar_musica.py [carpeta_salida] [ids, p. ej. p1 p2 4a]
-Sin ids exporta las PROPUESTAS. En el MIDI cada canal va en su pista: melodía, armonía, bajo y batería (canal 10).
+Uso:  python tools/exportar_musica.py [carpeta_salida] [ids, p. ej. 9c 4a]
+Sin ids exporta las que usa el juego (ELEGIDAS). En el MIDI cada canal va en su pista: melodía, armonía, bajo y batería (canal 10).
 """
 import os
 import struct
@@ -12,7 +12,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from game import chip  # noqa: E402
-from game.canciones import CANCIONES, PROPUESTAS  # noqa: E402
+from game.canciones import CANCIONES, ELEGIDAS  # noqa: E402
 
 PPQ, PASO = 480, 120                       # 4 semicorcheas por negra
 BATERIA_GM = {"k": 36, "s": 38, "h": 42, "r": 37, "o": 46}
@@ -97,21 +97,19 @@ def nombre_archivo(cid, c):
 
 
 def main():
-    salida = sys.argv[1] if len(sys.argv) > 1 else "propuestas_musica"
-    ids = sys.argv[2:] or list(PROPUESTAS)
-    todas = {**CANCIONES, **PROPUESTAS}
+    salida = sys.argv[1] if len(sys.argv) > 1 else "musica_exportada"
+    ids = sys.argv[2:] or list(dict.fromkeys(ELEGIDAS.values()))
     os.makedirs(salida, exist_ok=True)
-    lineas = ["Propuestas de música (melodías originales, inspiradas en referencias del equipo).",
+    lineas = ["Música del juego (melodías originales).",
               "Cada una viene en WAV (como suena en el juego) y en MIDI (para FL Studio: arrastra el .mid",
               "a la ventana; cada pista trae un instrumento sugerido que puedes cambiar).", ""]
     for cid in ids:
-        c = todas[cid]
+        c = CANCIONES[cid]
         base = os.path.join(salida, nombre_archivo(cid, c))
         wav(base + ".wav", c)
         with open(base + ".mid", "wb") as f:
             f.write(midi(c))
-        lineas += [f"{cid}  {c['titulo']}  ({c.get('momento', '')}, {c['bpm']} BPM)",
-                   f"    Inspirada en: {c.get('inspirada', '-')}", ""]
+        lineas += [f"{cid}  {c['titulo']}  ({c['bpm']} BPM)", f"    {c.get('nota', '')}", ""]
         print("ok", os.path.basename(base))
     with open(os.path.join(salida, "LEEME.txt"), "w", encoding="utf-8") as f:
         f.write("\n".join(lineas))

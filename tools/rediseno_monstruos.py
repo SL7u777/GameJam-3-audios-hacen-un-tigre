@@ -1,6 +1,6 @@
-"""Propuesta de rediseño de los monstruos (pixel art con el mismo generador que el juego).
+"""Diseño de los monstruos: audio, viral, nota de voz y Cadena (pixel art con el mismo generador que el juego).
 
-Uso:  python tools/rediseno_monstruos.py <salida.png>   -> plantilla: actual vs propuesta
+Uso:  python tools/rediseno_monstruos.py <salida.png>   -> plantilla: antes vs ahora
       python tools/rediseno_monstruos.py --aplicar      -> escribe las hojas nuevas en assets/criaturas
 Cada diseño es f(v, f) como en generar_criaturas.py (v: frente / lado / espalda; f: cuadro 0-1).
 """
@@ -263,8 +263,8 @@ def plantilla(salida):
     lienzo.fill((28, 22, 38))
     f_tit = pygame.font.SysFont("arial", 30, True)
     f_txt = pygame.font.SysFont("arial", 18, True)
-    lienzo.blit(f_tit.render("Rediseño de monstruos: actual vs propuesta", True, (250, 200, 90)), (24, 16))
-    for x, t in ((260, "ACTUAL"), (470, "PROPUESTA: frente (2 cuadros), perfil y espalda")):
+    lienzo.blit(f_tit.render("Rediseño de monstruos: antes vs ahora", True, (250, 200, 90)), (24, 16))
+    for x, t in ((260, "ANTES"), (470, "AHORA: frente (2 cuadros), perfil y espalda")):
         lienzo.blit(f_txt.render(t, True, (200, 190, 220)), (x, 56))
     frentes = []
     for j, (titulo, actual, fn) in enumerate(DISENOS):

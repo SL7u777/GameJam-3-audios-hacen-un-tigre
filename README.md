@@ -49,8 +49,8 @@ ENFEN, SENAMHI e INDECI** antes de las 3:00 pm.
 - **Salvar el ciclo:** la campaña. **Solo**, o **Con tu Capichais**: dos jugadores en pantalla dividida (Chais y
   Crackpi). Tres dificultades: Pacifista, Regular y Apeligrado. Tiene misiones secundarias (penales con Edy, la encuesta
   de Danna, el trilero de Darcy) y finales secreto y verdadero.
-- **Modo SUSTI sin piedad:** de noche, contra reloj y contra oleadas de monstruos, con minijefes (el Megáfono y la
-  Cadena reenviada), mejoras y un poder por personaje. Clásico (derrota a 150 y llega el Tigre) o Infinito.
+- **Modo SUSTI sin piedad:** de noche, contra reloj y contra oleadas de monstruos, con minijefes (el Megáfono, la
+  Cadena reenviada y la Captura viral), mejoras y un poder por personaje. Clásico (derrota a 150 y llega el Tigre) o Infinito.
   Se desbloquea al conseguir el final bueno o el secreto.
 - **Extras:** los finales que ya viste, la galería de personajes y monstruos, los bocetos del desarrollo y los créditos.
 
@@ -68,7 +68,7 @@ ENFEN, SENAMHI e INDECI** antes de las 3:00 pm.
 | Difundir la verdad (campaña) / poder (SUSTI) | Q | L |
 | Voltereta (sólo SUSTI) | SHIFT | I |
 
-**V** primera/tercera persona (en primera persona el mouse mira, también arriba y abajo) · **M / TAB** mapa grande ·
+**V** primera/tercera persona, sólo con un jugador (en primera persona el mouse mira, también arriba y abajo) · **M / TAB** mapa grande ·
 **P / ESC** pausa · **F11** pantalla completa · **− / +** volumen.
 
 | ![](docs/capturas/06_primera_persona.png) | ![](docs/capturas/05_mapa.png) |
@@ -76,17 +76,28 @@ ENFEN, SENAMHI e INDECI** antes de las 3:00 pm.
 
 ## Instalación y ejecución
 
-**Ejecutable para Windows:** abrir `Tres audios hacen un tigre.exe`. No necesita instalar nada; el progreso se guarda
-junto al ejecutable.
+**Ejecutable para Windows:** descargar `Tres audios hacen un tigre.exe` desde la sección **Releases** de este
+repositorio y abrirlo. No necesita instalar nada; el progreso se guarda junto al ejecutable. Si Windows muestra
+«Windows protegió su PC», elige **Más información → Ejecutar de todas formas** (pasa con cualquier .exe sin firma).
 
-**Desde el código** (Python 3.9 o superior):
+**Desde el código** (Python 3.9 a 3.13):
 
 ```bash
 pip install -r requirements.txt
 python main.py
 ```
 
-En Windows, si `python` no funciona, usa `py main.py`. Para generar el .exe: `pip install pyinstaller pillow` y
+En Windows, si `python` no funciona, usa `py main.py` (o `pyw main.py` para abrirlo sin consola).
+
+**Con Python 3.14 o más nuevo**, pygame todavía no tiene versión para él y `pip` falla al compilarlo. Instala
+Python 3.12 junto al que ya tienes (`py install 3.12`, o el instalador de python.org) y úsalo:
+
+```bash
+py -3.12 -m pip install -r requirements.txt
+pyw -3.12 main.py
+```
+
+Para generar el .exe: `pip install pyinstaller pillow` y
 `python tools/construir_exe.py` (sale en `../ejecutable/`).
 
 ## Dónde está Pygame
@@ -157,7 +168,8 @@ menú y los Extras, y partidas completas jugadas por un bot.
 ## Créditos y referencias
 
 - Hecho por **Sergio Sebastian Ninasivincha** e **Isaac Martel Balvin**.
-- Referencias: **Resident Evil 4** y **la UNI** misma.
+- Referencias: **Resident Evil 4**, **Super Smash Bros.** (el narrador que anuncia personajes y resultados en el
+  modo SUSTI) y **la UNI** misma.
 - Proverbio: 三人成虎 (*sān rén chéng hǔ*), «Tres personas hacen un tigre», de las *Estrategias de los Reinos Combatientes*.
 - Contexto: alertas oficiales de El Niño costero 2026 de la Comisión Multisectorial ENFEN.
 - El profe del sombrero es un homenaje a los científicos de la UNI. Referencia: **Modesto Montoya**, físico nuclear

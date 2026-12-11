@@ -45,6 +45,7 @@ FIN_DUR = {"meta": 4.4, "tiempo": 3.8, "sueño": 4.6}
 AVISO_FIN = 1.6     # últimos segundos del poder: el personaje parpadea
 BANNER_Y = int(S.HEIGHT * 0.7)
 FIN_BANNER = {"meta": 1.0, "tiempo": 1.3, "sueño": 2.2}
+VOZ_FIN = {"meta": "voz_mision", "tiempo": "voz_tiempo", "sueño": "voz_sueno"}
 JEFES = {"cadena": "CADENA REENVIADA", "megafono": "MEGÁFONO", "captura": "CAPTURA VIRAL", "tigre": "EL TIGRE"}
 SUB_JEFE = {"cadena": "Sólo la cabeza recibe daño.", "megafono": "Acércate entre grito y grito.",
             "captura": "Cada golpe final la parte en dos.", "tigre": "Todo su repertorio."}
@@ -726,6 +727,9 @@ class SustiScene(PlayScene):
                 self.cartel = None
         if self.ending:
             self.ending["t"] += dt
+            fin = self.ending["fin"]
+            if self.ending["t"] - dt < FIN_BANNER[fin] <= self.ending["t"]:
+                self.audio.play(VOZ_FIN[fin])
             self._animar_final(dt)
             if self.ending["t"] > FIN_DUR[self.ending["fin"]]:
                 self.app.change(SustiFinScene(self.app, self.resultado), TR.Entrada("iris", 0.6))
@@ -748,11 +752,13 @@ class SustiScene(PlayScene):
         if self.listos < S.SUSTI_LISTOS:
             if antes == 0.0:
                 self.audio.play("blip")
+                self.audio.play("voz_listos")
             self._elegir_musica(0.0)
             self.update_camera(dt)
             return
         if antes < S.SUSTI_LISTOS:
             self.audio.play("gong")
+            self.audio.play("voz_adelante")
         self.time += dt
         self._t_anim = getattr(self, "_t_anim", 0.0) + dt
         self._reloj(dt)
@@ -978,8 +984,9 @@ class SustiScene(PlayScene):
                     m._girar(dx, dy, min(1.0, dt * 6))
 
     def _elegir_musica(self, frac):
-        n = ("dorado" if self.amanece > 0 or self.player.dorado > 0 else
-             "susti_jefe" if self.partes_jefe() else "susti")
+        poder = any(self.poder_activo(q) or q.dorado > 0 for q in self.jugadores)
+        jefe = ("tigre" if self.jefe == "tigre" else "susti_jefe") if self.partes_jefe() else "susti"
+        n = "poder" if poder else jefe
         self._musica[0] = n
         self.app.musica.poner(n)
 
@@ -1360,9 +1367,8 @@ class SustiScene(PlayScene):
                 quien.capi_barra = min(1.0, quien.capi_barra + extra)
                 listo = quien.capi_barra >= 1 and not lleno
             if listo:
-                nombre, poder, col, _ = PERSONAJES[quien.pj]
-                de = f" de {nombre}" if self.coop else ""
-                self.toast(f"¡Barra de CAOS{de} llena! Presiona {self.tecla_poder(quien)}: {poder}", 3, col)
+                quien.caos_desde = self.time
+                self.audio.play("pickup")
         self.effects.append({"type": "polvo", "x": m.x, "y": m.y, "t": 0.0})
         r = self.rnd.random()
         if r < S.SUSTI_SUELTA_PLANCHAS:
@@ -1660,11 +1666,30 @@ class SustiScene(PlayScene):
         dibujar_minimapa(surf, self, f)
         self._draw_combo(surf)
         self._draw_mejoras(surf)
+        self._avisos_caos(surf)
         self._draw_cartel(surf)
         if self.guia > 0:
             self._draw_guia(surf)
         else:
             self._draw_listos(surf)
+
+    def _avisos_caos(self, surf):
+        """Al llenarse la barra de CAOS, su tecla parpadea unos segundos en la esquina (y vuelve si no la usa)."""
+        visible = False
+        for i, q in enumerate(self.jugadores):
+            frac, activo = self.barra_poder(q)
+            desde = getattr(q, "caos_desde", None)
+            if desde is None or frac < 1 or activo or q.caido > 0 or id(q) in self.elecciones:
+                continue
+            e = (self.time - desde) % HJ.AVISO_CADA
+            if e >= HJ.AVISO_CAOS:
+                continue
+            visible = True
+            x, y = (12, 198) if not self.coop else (10 if i == 0 else S.WIDTH - 10 - HJ.AVISO_W, 10)
+            HJ.aviso_caos(surf, self.fonts, self.sprites, q.pj, self.tecla_poder(q), PERSONAJES[q.pj][2],
+                          COLOR_JUGADOR[i], self.time, x, y, e)
+        if not self.coop:
+            self.avisos.y_amb = 198 + HJ.AVISO_H + 14 if visible else 196
 
     def _sin_limite(self, q):
         return (self.amanece > 0 and q is self.chais_q) or q.dorado > 0 or q.pj == "edy" and q.poder_t > 0
@@ -1728,6 +1753,7 @@ class SustiScene(PlayScene):
         r = pygame.Rect(S.WIDTH // 2 - w // 2, S.HEIGHT - 46, w, 34)
         ui.panel(surf, r)
         ui.text(surf, f, obj, r.center, 16, (255, 240, 200), True, "center")
+        self._avisos_caos(surf)
         self._draw_cartel(surf)
         if self.guia > 0:
             self._draw_guia(surf)

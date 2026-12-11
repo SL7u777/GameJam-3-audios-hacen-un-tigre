@@ -583,6 +583,10 @@ def test_retro_songs_have_full_bars():
         _, pasos = chip.melodia(c["melodia"])
         assert pasos == 16 * len(c["acordes"]), cid
     assert all(v in CANCIONES for v in ELEGIDAS.values())
+    musica = app().musica
+    vuelta = 16 * 16 * 60 / 140 / 4
+    assert abs(musica._chip("rendirse").get_length() - 2 * vuelta) < 0.1      # dos vueltas: la segunda, un tono arriba
+    assert CANCIONES[ELEGIDAS["desmentido"]]["una_vez"]
 
 
 def test_variantes_aumentan_con_la_hora():
@@ -2281,8 +2285,9 @@ def test_final_verdadero_tigre_viral_y_aliados():
     t.piso = 1.0
     t.hit(t.max_hp)
     _poner_fuente(play)
-    assert f.estado == "viral"
+    assert f.estado == "viral" and play.app.musica.actual == "supremo"      # suspenso: va a rematarlos
     assert _hasta(play, lambda: f.estado == "decide", 13, dibujar=True)
+    assert play.app.musica.actual == "rendirse"                              # entraron los refuerzos
     assert len(f.aliados) == 12 and f.tigre.viral_final                  # 9 + 3 futbolistas de Edy
     d = f.deci
     for paso in ("esquiva", "cubre", "atrapa", "carga", "golpe"):
@@ -2293,6 +2298,7 @@ def test_final_verdadero_tigre_viral_y_aliados():
             assert d.refuerzo == 1.0 and f.con_espada
     assert f.estado == "remate" and p.dorado > 0 and not d.gratis and f.derrotas == 0   # sin Vaquita, sin fallo gratis
     assert _hasta(play, lambda: f.estado == "fin", 14, dibujar=True)
+    assert play.app.musica.actual == "desmentido"                            # cierre que no se repite
     assert not f.en_arena
     play.ganar()
     assert clave_final(True, "rector", play.stats) == "verdadero"
@@ -3577,3 +3583,41 @@ def test_apeligrado_es_mas_duro_y_la_furia_de_campana_pega_menos():
     assert play._dano_tigre(t) == normal * S.FURIA_DANO_CAMPANA          # campaña: enfurecido pega menos
     s = _susti_listo(("chais",))
     assert s._dano_tigre(t) == s.final.dano(t) * S.FURIA_DANO            # SUSTI: enfurecido pega más
+
+
+def test_susti_aviso_caos_al_llenar_la_barra_y_sin_tapar_el_hud():
+    from game import hud_jugador as HJ
+    from game.entities import Monster
+    from game.susti import SustiScene
+    s = SustiScene(app(), "meta", seed=3, personajes=("edy",))
+    q = s.player
+    q.capi_barra = 0.999
+    m = Monster(q.x + 40, q.y, 3)
+    m.ultimo = q
+    s._monster_defeated(m)
+    assert q.capi_barra >= 1 and q.caos_desde == s.time
+    dibujadas = []
+    real = HJ.aviso_caos
+    HJ.aviso_caos = lambda *a: dibujadas.append(real(*a))
+    try:
+        for jug, tapas in ((1, [pygame.Rect(12, 12, 330, 176), pygame.Rect(S.WIDTH // 2 - 290, 80, 580, 60)]),
+                           (2, [pygame.Rect(S.WIDTH // 2 - 290, 8, 580, 130),
+                                pygame.Rect(12, S.HEIGHT - 112, S.WIDTH - 24, 100)])):
+            s = SustiScene(app(), "meta", seed=3, jugadores=jug)
+            s.amanecida = 1.0
+            for q in s.jugadores:
+                q.capi_barra, q.caos_desde = 1.0, s.time - 1
+            dibujadas.clear()
+            s.draw(pygame.Surface((S.WIDTH, S.HEIGHT)))
+            assert len(dibujadas) == jug
+            for r in dibujadas:
+                assert pygame.Rect(0, 0, S.WIDTH, S.HEIGHT).contains(r) and r.collidelist(tapas) == -1
+            if jug == 1:
+                assert s.avisos.y_amb > dibujadas[0].bottom
+            for q in s.jugadores:
+                q.caos_desde = s.time - HJ.AVISO_CAOS - 1
+            dibujadas.clear()
+            s.draw(pygame.Surface((S.WIDTH, S.HEIGHT)))
+            assert not dibujadas
+    finally:
+        HJ.aviso_caos = real

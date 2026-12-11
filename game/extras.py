@@ -274,7 +274,7 @@ class ExtrasScene:
             ui.text(surf, self.fonts, nombre, (x, 496), 24, (255, 236, 160), True, "center")
             ui.text(surf, self.fonts, apellido, (x, 524), 20, (236, 214, 180), True, "center")
         y = 560
-        for titulo, texto in (("Referencias", "Resident Evil 4  ·  La UNI"),
+        for titulo, texto in (("Referencias", "Resident Evil 4  ·  Super Smash Bros.  ·  La UNI"),
                               ("Curso", "Computación Gráfica  ·  Universidad Nacional de Ingeniería, 2026"),
                               ("Hecho con", "Python y Pygame")):
             ui.text(surf, self.fonts, titulo.upper(), (S.WIDTH // 2 - 20, y), 16, DORADO, True, "topright")

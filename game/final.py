@@ -831,6 +831,7 @@ class Final:
             self._al_techo()
         elif self.verdadero:
             self._cambiar("viral")
+            self.play.app.musica.poner("supremo")
         elif self.incompleta:
             self.subtitulo = "¿Se levanta otra vez...?"
             self._cambiar("levanta")
@@ -1780,6 +1781,7 @@ class Final:
             play.audio.play("gong")
             play.shake = max(play.shake, 0.4)
             self.subtitulo = "¡Pero no están solos!"
+            play.app.musica.poner("rendirse")
             self.x_tigre = (t.x, t.y)
             self.ref.empezar()                          # corren a rodearlo y a pegarle
             hincha = next((a["e"] for a in self.aliados if a["rol"] == "futbolista"), None)
@@ -2113,7 +2115,7 @@ class Final:
             self.ref.reiniciar()
         self._cambiar("decide")
         self.deci.empezar()
-        play.app.musica.poner("tigre", forzar=True)
+        play.app.musica.poner("rendirse" if self.verdadero else "tigre", forzar=True)
 
     def _a_remate(self):
         """Tras arremeter: en el secreto escapa malherido; en el verdadero se deshace."""
@@ -2184,6 +2186,8 @@ class Final:
         if self._en(estalla):
             self._romper_espada((255, 214, 90))
             play.audio.play("win")
+            if self.verdadero:
+                play.app.musica.poner("desmentido")
         if self._en(estalla + DESMIENTE):
             self.cartel = ["¡DESMENTIDO!", "El Tigre Supremo se deshizo", 0.0]
         if self.t > estalla and int(self.t * 3) != int(self.t_ant * 3):

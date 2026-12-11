@@ -3,12 +3,14 @@
 Si la PC no tiene dispositivo de audio, el juego sigue funcionando en silencio.
 """
 import math
+import os
 import random
 from array import array
 
 import pygame
 
 RATE = 22050
+VOCES = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets", "voces")
 
 
 def _tone(freqs, dur, vol=0.4, wave="square", decay=4.0, noise=0.0, slide=0.0):
@@ -134,6 +136,12 @@ class Audio:
             self.sounds[k] = self._sonido(buf)
             if not self.ok:
                 return
+        if os.path.isdir(VOCES):
+            for f in os.listdir(VOCES):
+                try:
+                    self.sounds["voz_" + os.path.splitext(f)[0]] = pygame.mixer.Sound(os.path.join(VOCES, f))
+                except Exception:
+                    pass
 
     def _sonido(self, buf):
         freq, _size, channels = pygame.mixer.get_init()

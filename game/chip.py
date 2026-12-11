@@ -92,6 +92,7 @@ BATERIAS = {
     "latido2": "k..k....s..k....",       # tun-tun que se acelera
     "redoble": "s.s.s.s.ssssrrrr",       # redoble que anuncia algo grande
     "himno": "k...s...k.k.s...",         # marcha triunfal
+    "remate": "ko..............",        # un golpe final y silencio
 }
 
 
@@ -127,14 +128,15 @@ def armonia(estilo, chords, mel, base=60):
     ev = []
     for t0, d, raiz, ints in chords:
         tonos = [base + raiz + i for i in ints]
-        if estilo in ("arp16", "arp8"):
-            paso = 1 if estilo == "arp16" else 2
+        e = _por_compas(estilo, t0 // 16)
+        if e in ("arp16", "arp8"):
+            paso = 1 if e == "arp16" else 2
             for k, s in enumerate(range(0, d, paso)):
                 ev.append((tonos[k % len(tonos)] + 12, t0 + s, paso))
-        elif estilo == "stab":
+        elif e == "stab":
             for k, s in enumerate(range(2, d, 4)):
                 ev.append((tonos[1 + k % 2], t0 + s, 1))
-        elif estilo == "pad":
+        elif e == "pad":
             ev.append((tonos[1], t0, d))
     return ev
 
@@ -237,7 +239,7 @@ def render(c, tempo=1.0, transp=0, vueltas=1, normalizar=True):
                     s *= _env(n, caida=4.0, sostener=0.6)
                 elif voz == "arm":
                     eco = c.get("armonia") == "echo"
-                    s = _pulso(f, n, 0.125 if not eco else c.get("duty", 0.5), 0.0) * (0.10 if eco else 0.12)
+                    s = _pulso(f, n, c.get("arm_duty", 0.125) if not eco else c.get("duty", 0.5), 0.0) * (0.10 if eco else 0.12)
                     s *= _env(n, caida=8.0, sostener=0.35)
                 else:
                     s = _triangulo(f, n) * 0.32 * _env(n, ataque=0.001, caida=2.0, sostener=0.8)
@@ -247,7 +249,7 @@ def render(c, tempo=1.0, transp=0, vueltas=1, normalizar=True):
             patron = "" if estilo == "-" else BATERIAS[estilo]
             for k, ch in enumerate(patron):
                 if ch != ".":
-                    poner(_golpe(ch, int(0.25 * RATE)), b * 16 + k, v)
+                    poner(_golpe(ch, int(0.25 * RATE)) * mezcla.get("bat", 1.0), b * 16 + k, v)
     buf = buf[:total * vueltas]
     if not normalizar:
         return buf

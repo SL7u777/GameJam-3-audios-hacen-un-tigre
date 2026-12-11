@@ -63,8 +63,11 @@ class Musica:
                 audio = chip.render(c, tempo=1.3, transp=1, vueltas=4)
                 if nombre == "apuro":
                     audio = np.concatenate([chip.jingle_apuro(c), audio])
+            elif "segunda" in c:
+                otra = dict(c, **c["segunda"])
+                audio = np.concatenate([chip.render(c), chip.render(otra, transp=otra["transp"])])
             else:
-                audio = chip.render(c, vueltas=2)
+                audio = chip.render(c, vueltas=1 if c.get("una_vez") else 2)
             self.loops[nombre] = self._a_sonido(audio)
         return self.loops[nombre]
 
@@ -91,15 +94,17 @@ class Musica:
                 pygame.mixer.music.play(-1, fade_ms=800)
             else:
                 pygame.mixer.music.fadeout(600)
+                veces = -1
                 if ("apuro" if nombre == "apuro2" else nombre) in ELEGIDAS:
                     sonido = self._chip(nombre)
+                    veces = 0 if CANCIONES.get(ELEGIDAS.get(nombre), {}).get("una_vez") else -1
                 else:
                     clave = (nombre, self.estilo)
                     if clave not in self.loops:
                         self.loops[clave] = self._sintetizar(nombre, self.estilo)
                     sonido = self.loops[clave]
                 self.canal.set_volume(volumen)
-                self.canal.play(sonido, loops=-1, fade_ms=300)
+                self.canal.play(sonido, loops=veces, fade_ms=300)
         except Exception:
             self.ok = False
 

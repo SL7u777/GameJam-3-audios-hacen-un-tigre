@@ -190,3 +190,38 @@ def barra_caos(surf, fonts, sprites, pj, rect, frac, activo, color, tecla, t):
         tag = pygame.Rect(barra.right + 6, rect.centery - 11, 32, 22)
         pygame.draw.rect(surf, color, tag, border_radius=6)
         ui.text(surf, fonts, tecla, tag.center, 14, (20, 16, 30), True, "center", shadow=False)
+
+
+AVISO_W, AVISO_H = 160, 96
+AVISO_CAOS, AVISO_CADA = 4.0, 12.0
+
+
+def aviso_caos(surf, fonts, sprites, pj, tecla, color, borde, t, x, y, e=1.0):
+    """Insignia grande y parpadeante con el ícono del poder y la tecla para soltarlo (entra con un golpe)."""
+    caja = pygame.Rect(x, y, AVISO_W, AVISO_H)
+    if e < 0.2:
+        caja = caja.inflate(int(40 * (0.2 - e) / 0.2), int(24 * (0.2 - e) / 0.2))
+        caja.clamp_ip(surf.get_rect())
+    prendido = int(t * 4) % 2 == 0
+    k = 0.5 + 0.5 * math.sin(t * 12)
+    brillo = tuple(min(255, int(c + (255 - c) * 0.6 * k)) for c in color)
+    halo = pygame.Surface(caja.inflate(14, 14).size, pygame.SRCALPHA)
+    pygame.draw.rect(halo, (*color, int(80 + 170 * k)), halo.get_rect(), 7, border_radius=16)
+    surf.blit(halo, caja.inflate(14, 14))
+    ui.panel(surf, caja, border=brillo if prendido else borde)
+    r = 26
+    centro = (caja.x + 14 + r, caja.y + 10 + r)
+    icono_poder(surf, sprites, pj, centro, r, t)
+    pygame.draw.circle(surf, brillo, centro, r, 3)
+    tag = pygame.Rect(caja.x + 2 * r + 26, caja.y + 14, 62, 46)
+    pygame.draw.rect(surf, (20, 16, 30), tag.move(0, 4), border_radius=9)
+    pygame.draw.rect(surf, brillo if prendido else color, tag, border_radius=9)
+    pygame.draw.rect(surf, (255, 255, 255), tag, 2, border_radius=9)
+    ui.text(surf, fonts, tecla, tag.center, 28, (20, 16, 30), True, "center", shadow=False)
+    if prendido:
+        ui.text(surf, fonts, "¡CAOS LISTO!", (caja.centerx, caja.bottom - 16), 16, brillo, True, "center")
+    if e < 0.15:
+        flash = pygame.Surface(caja.size, pygame.SRCALPHA)
+        flash.fill((255, 255, 255, int(220 * (1 - e / 0.15))))
+        surf.blit(flash, caja)
+    return caja
