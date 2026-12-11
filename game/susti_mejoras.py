@@ -37,7 +37,8 @@ MEJORAS = {
     "caja_grande": ("Caja premium", lambda n: "Sorpresas más fuertes: más radio, cartas y bombitas."),
     "vaquita": ("Bendición de Vaquita", lambda n: "Una vez te salva de caer (de a dos, al primero que caiga)."),
 }
-EQUIPO = {"mochila", "reloj", "racha", "vaquita"}         # de a dos: cuentan para los dos
+DOBLES = {"cafe", "bond", "zapatillas", "taper"}         # de a dos rinden el doble: los monstruos se adaptan el doble
+EQUIPO = {"mochila", "reloj", "racha", "vaquita"} | DOBLES   # de a dos: cuentan para los dos
 PROPIAS = {"amanecida_larga": "chais", "segundo_aire": "chais", "capi_grande": "crackpi", "capi_terco": "crackpi",
            "grupo_grande": "willy", "apuntes": "willy", "mas_lluvia": "edy", "golazo_largo": "edy",
            "mecha_corta": "darcy", "caja_grande": "darcy"}
@@ -66,7 +67,7 @@ class Mejoras:
         for mej in {id(m): m for m in (getattr(q, "mejoras", self) for q in play.jugadores)}.values() \
                 if equipo else [self]:
             mej.nivel[k] += 1
-        play.mult += S.MEJORA_VIDA                   # los monstruos se adaptan a un equipo más fuerte
+        play.mult += S.MEJORA_VIDA * (2 if quien is not None and k in DOBLES else 1)   # se adaptan al equipo
         if k == "mochila":
             S.PLAYER_MAX_AMMO += 10
         for p in play.jugadores if equipo else [quien]:

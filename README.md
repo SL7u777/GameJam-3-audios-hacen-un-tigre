@@ -50,7 +50,8 @@ ENFEN, SENAMHI e INDECI** antes de las 3:00 pm.
   Crackpi). Tres dificultades: Pacifista, Regular y Apeligrado. Tiene misiones secundarias (penales con Edy, la encuesta
   de Danna, el trilero de Darcy) y finales secreto y verdadero.
 - **Modo SUSTI sin piedad:** de noche, contra reloj y contra oleadas de monstruos, con minijefes (el Megáfono, la
-  Cadena reenviada y la Captura viral), mejoras y un poder por personaje. Clásico (derrota a 150 y llega el Tigre) o Infinito.
+  Cadena reenviada y la Captura viral: al bajarlos, el CAOS de todos se llena), mejoras y un poder por personaje.
+  Clásico (derrota a 150 y llega el Tigre) o Infinito.
   Se desbloquea al conseguir el final bueno o el secreto.
 - **Extras:** los finales que ya viste, la galería de personajes y monstruos, los bocetos del desarrollo y los créditos.
 
@@ -76,11 +77,21 @@ ENFEN, SENAMHI e INDECI** antes de las 3:00 pm.
 
 ## Instalación y ejecución
 
-**Ejecutable para Windows:** descargar `Tres audios hacen un tigre.exe` desde la sección **Releases** de este
-repositorio y abrirlo. No necesita instalar nada; el progreso se guarda junto al ejecutable. Si Windows muestra
-«Windows protegió su PC», elige **Más información → Ejecutar de todas formas** (pasa con cualquier .exe sin firma).
+Hay tres formas de jugarlo; elige la que te acomode.
 
-**Desde el código** (Python 3.9 a 3.13):
+**1. Ejecutable ya listo (Windows):** en la sección **Releases** de este repositorio (columna derecha de GitHub),
+abre la última versión y descarga `Tres audios hacen un tigre.exe` desde *Assets*. No necesita instalar nada; el
+progreso se guarda junto al ejecutable. Si Windows muestra «Windows protegió su PC», elige **Más información →
+Ejecutar de todas formas** (pasa con cualquier .exe sin firma).
+
+**2. Generar tú mismo el .exe** desde el código (sale en `../ejecutable/`):
+
+```bash
+pip install -r requirements.txt pyinstaller pillow
+python tools/construir_exe.py
+```
+
+**3. Desde el código** (Python 3.9 a 3.13):
 
 ```bash
 pip install -r requirements.txt
@@ -96,9 +107,6 @@ Python 3.12 junto al que ya tienes (`py install 3.12`, o el instalador de python
 py -3.12 -m pip install -r requirements.txt
 pyw -3.12 main.py
 ```
-
-Para generar el .exe: `pip install pyinstaller pillow` y
-`python tools/construir_exe.py` (sale en `../ejecutable/`).
 
 ## Dónde está Pygame
 

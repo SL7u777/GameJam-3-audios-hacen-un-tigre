@@ -1043,7 +1043,8 @@ class SustiScene(PlayScene):
         bono = 500 if self.jefe == "tigre" else 300
         self.puntos += bono
         self.sumar_tiempo(S.SUSTI_TIEMPO_JEFE)
-        self.toast(f"¡{JEFES[self.jefe]} cayó! +{bono} puntos  +{S.SUSTI_TIEMPO_JEFE} s", 3, (170, 255, 190))
+        self.toast(f"¡{JEFES[self.jefe]} cayó! +{bono} puntos  +{S.SUSTI_TIEMPO_JEFE} s  ¡CAOS lleno!", 3, (170, 255, 190))
+        self._llenar_caos()
         if self.modo == "infinito":
             orden = ["cadena", "megafono", "captura", "tigre"]
             nuevo = orden[(orden.index(self.jefe) + 1) % 4]
@@ -1053,6 +1054,18 @@ class SustiScene(PlayScene):
         self.jefe, self.desde = None, self.derrotados
         for it in self.pickups:
             it.active = True
+
+    def _llenar_caos(self):
+        """Premio por bajar a un jefe: la barra de CAOS de todos queda llena."""
+        for q in self.jugadores:
+            if self.poder_activo(q) or self.barra_poder(q)[0] >= 1:
+                continue
+            if q.pj == "chais":
+                self.amanecida = 1.0
+            else:
+                q.capi_barra = 1.0
+            q.caos_desde = self.time
+        self.audio.play("pickup")
 
     def _acercar(self, dt):
         """Último recurso: si un monstruo lleva rato sin acercarse (atascado) y no se ve en pantalla,

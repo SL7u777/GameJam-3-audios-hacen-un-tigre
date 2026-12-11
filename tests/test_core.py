@@ -3621,3 +3621,14 @@ def test_susti_aviso_caos_al_llenar_la_barra_y_sin_tapar_el_hud():
             assert not dibujadas
     finally:
         HJ.aviso_caos = real
+
+
+def test_susti_jefe_caido_llena_el_caos_de_los_dos_y_da_tiempo():
+    from game.susti import SustiScene
+    s = SustiScene(app(), "meta", seed=3, jugadores=2, personajes=("chais", "edy"))
+    s.amanecida, s.jugadores[1].capi_barra = 0.2, 0.1
+    s.jefe, reloj = "megafono", s.reloj
+    s._jefe_caido()
+    assert all(s.barra_poder(q)[0] >= 1 for q in s.jugadores)
+    assert all(q.caos_desde == s.time for q in s.jugadores)
+    assert s.reloj > reloj and s.jefe is None

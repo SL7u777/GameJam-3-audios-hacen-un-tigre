@@ -31,7 +31,7 @@ NIVELES = {
         "CAMP_MEGA_HP": 400, "CAMP_MEGA_GRITO": 16, "CAMP_MEGA_PULSO": 12,
     },
 }
-NIVELES["susti"] = dict(NIVELES["apeligrado"], MONSTER_SPEED=78, MONSTER_DAMAGE_PER_SEC=20, TIGER_SPEED=76, TIGER_HP=1000,
+NIVELES["susti"] = dict(NIVELES["apeligrado"], MONSTER_SPEED=81, MONSTER_DAMAGE_PER_SEC=20, TIGER_SPEED=76, TIGER_HP=1000,
                         PICKUP_RESPAWN=20.0, PLANCHA_PACK=8, PLAYER_MAX_AMMO=S.PLAYER_MAX_AMMO)
 BASE = {k: getattr(S, k) for nivel in NIVELES.values() for k in nivel}
 
